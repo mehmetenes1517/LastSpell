@@ -10,7 +10,7 @@
 size = Vector2(20, 7)
 
 [sub_resource type="RectangleShape2D" id="Rect_melee"]
-size = Vector2(14, 14)
+size = Vector2(24, 24)
 
 [sub_resource type="RectangleShape2D" id="Rect_interact"]
 size = Vector2(16, 16)

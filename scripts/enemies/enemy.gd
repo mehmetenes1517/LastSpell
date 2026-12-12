@@ -37,6 +37,9 @@ var _applied_knockback: Vector2 = Vector2.ZERO
 var _flash: float = 0.0
 var _bob_t: float = 0.0
 var _jitter: float = 0.0          ## >0 iken sprite titrer
+var _avoid_dir: Vector2 = Vector2.ZERO
+var _avoid_timer: float = 0.0
+var _avoid_side: float = 1.0
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var base_sprite_offset: Vector2 = sprite.offset
@@ -65,6 +68,7 @@ func _physics_process(delta: float) -> void:
 	# toparlanma) her karede yeniden eklenip düşman olması gerekenden çok uzağa fırlıyordu.
 	velocity -= _applied_knockback
 	_enemy_process(delta)
+	_apply_corner_avoidance(delta)
 	velocity += _knockback
 	_applied_knockback = _knockback
 	_knockback = _knockback.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
@@ -170,6 +174,63 @@ func can_see(point: Vector2) -> bool:
 	var q: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
 		global_position + Vector2(0, -6), point + Vector2(0, -6), 1, [get_rid()])
 	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Köşelere / sütunlara takılmamak için 3 ön ışın + açık açı seçimi (tüm düşmanlar için OOP)
+func _apply_corner_avoidance(delta: float) -> void:
+	var speed: float = velocity.length()
+	if speed < 5.0:
+		_avoid_timer = 0.0
+		return
+	var desired: Vector2 = velocity / speed
+	var foot: Vector2 = global_position + Vector2(0, -3)
+	var ortho: Vector2 = desired.orthogonal()
+	var feel_dist: float = 15.0
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+
+	var blocked: bool = is_on_wall()
+	if not blocked:
+		for lat: float in [-5.0, 0.0, 5.0]:
+			var from_p: Vector2 = foot + ortho * lat
+			var q: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+				from_p, from_p + desired * feel_dist, 1, [get_rid()])
+			if not space.intersect_ray(q).is_empty():
+				blocked = true
+				break
+
+	if blocked:
+		var best_dir: Vector2 = desired
+		var best_score: float = -INF
+		for deg: float in [40.0, -40.0, 75.0, -75.0, 110.0, -110.0]:
+			var cand: Vector2 = desired.rotated(deg_to_rad(deg))
+			var clear: float = _ray_clearance(space, foot, cand, 24.0)
+			# Açık mesafe + hedefe yakınlık + titremeyi önleyen taraf tutarlılığı
+			var side_bonus: float = 3.0 if signf(deg) == _avoid_side else 0.0
+			var score: float = clear + cand.dot(desired) * 10.0 + side_bonus
+			if score > best_score:
+				best_score = score
+				best_dir = cand
+		if best_dir != desired:
+			_avoid_side = 1.0 if desired.cross(best_dir) >= 0.0 else -1.0
+			_avoid_dir = best_dir
+			_avoid_timer = 0.24
+
+	if _avoid_timer > 0.0:
+		_avoid_timer -= delta
+		# Hedefe doğru ön tamamen açıldıysa erken bırak
+		if not blocked and _ray_clearance(space, foot, desired, 18.0) >= 17.5:
+			_avoid_timer = 0.0
+		else:
+			velocity = _avoid_dir * speed
+
+
+func _ray_clearance(space: PhysicsDirectSpaceState2D, origin: Vector2, dir: Vector2, max_d: float) -> float:
+	var q: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(origin, origin + dir * max_d, 1, [get_rid()])
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		return max_d
+	var hp: Vector2 = hit.get("position") as Vector2
+	return origin.distance_to(hp)
 
 
 func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:

@@ -46,6 +46,7 @@ const SCN_WOE: PackedScene = preload("res://scenes/enemies/seething_woe.tscn")
 const SCN_RECIPROCANT: PackedScene = preload("res://scenes/enemies/still_reciprocant.tscn")
 const SCN_CAJOLER: PackedScene = preload("res://scenes/enemies/smiling_cajoler.tscn")
 const SCN_WITNESS: PackedScene = preload("res://scenes/enemies/still_witness.tscn")
+const SCN_BOSS_UNSEVERED: PackedScene = preload("res://scenes/enemies/unsevered_boss.tscn")
 
 ## Düşman havuzu: [sahne, ağırlık, ilk görüleceği min. etkin derinlik, oda başına en fazla]
 ## Etkin derinlik = odanın başlangıca uzaklığı + (seviye - 1) * 2  -> ileri seviyelerde güçlüler erken çıkar
@@ -155,6 +156,13 @@ func _play_arrival() -> void:
 	player.arrive()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _transitioning:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
+
+
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("regenerate_dungeon"):
 		generate(0)
@@ -177,9 +185,12 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 	print("Zindan seed: ", rng.seed, "  seviye: ", level)
 
 	var gen: DungeonGenerator = DungeonGenerator.new(rng)
-	gen.min_rooms = min_rooms
-	gen.max_rooms = max_rooms
-	layout = gen.generate()
+	if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH:
+		layout = gen.generate_rush()
+	else:
+		gen.min_rooms = min_rooms
+		gen.max_rooms = max_rooms
+		layout = gen.generate()
 
 	_clear()
 	_assign_room_types()
@@ -200,7 +211,8 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		if hud.minimap != null:
 			hud.minimap.setup(layout)
 		hud.set_level(level, MAX_LEVELS)
-		hud.show_message("SEVİYE %d / %d" % [level, MAX_LEVELS], 2.0)
+		var mode_tag: String = " [RUSH]" if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH else ""
+		hud.show_message("SEVİYE %d / %d%s" % [level, MAX_LEVELS, mode_tag], 2.0)
 	generated.emit(layout)
 	level_started.emit(level)
 
@@ -439,7 +451,8 @@ func _place_torches(walls: Dictionary) -> void:
 # ---------- İçerik ----------
 
 func _effective_depth(r: DungeonLayout.Room) -> int:
-	return r.distance + (level - 1) * 2
+	var rush_bonus: int = 2 if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH else 0
+	return r.distance + (level - 1) * 2 + rush_bonus
 
 
 func _populate_rooms() -> void:
@@ -473,13 +486,15 @@ func _spawn_checkpoint(pos: Vector2) -> void:
 
 
 func _build_boss_room(c: Vector2) -> void:
-	var boss: BossPlaceholder = BossPlaceholder.new()
-	_add_rect_collision(boss, boss.size, Vector2(0, -boss.size.y * 0.5))
-	boss.position = c + Vector2(0, -16)
+	# Boss odasında sığınak/kapak için 4 köşe sütunu
+	for s: Vector2 in [Vector2(-96, -56), Vector2(96, -56), Vector2(-96, 56), Vector2(96, 56)]:
+		_spawn_block(TestBlock.Kind.WALL, c + s, Vector2(16, 24))
+	var boss: UnseveredBoss = SCN_BOSS_UNSEVERED.instantiate() as UnseveredBoss
+	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
 	boss.defeated.connect(func() -> void:
 		if hud != null:
-			hud.show_message("KARANLIK GERİLEDİ  -  DEMO SONU", 5.0)
+			hud.show_message("AYRILMAMIŞLAR PARÇALANDI  -  BÖLÜM 1 TAMAMLANDI", 5.0)
 		game_completed.emit())
 
 

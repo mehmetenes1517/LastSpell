@@ -31,6 +31,40 @@ func generate() -> DungeonLayout:
 	return _try_generate()
 
 
+## Hızlı / Brainrot modu: Başlangıç -> 1 Savaş Odası -> Portal / Boss (toplam 3 oda).
+## Başlangıç odasında zaten kontrol noktası (Checkpoint) bulunduğu için ekstra ara oda gerekmez.
+func generate_rush() -> DungeonLayout:
+	var layout: DungeonLayout = DungeonLayout.new()
+
+	var p_start: Vector2i = Vector2i.ZERO
+	var dir1: Vector2i = [Vector2i.UP, Vector2i.RIGHT, Vector2i.LEFT].pick_random()
+	var p_combat: Vector2i = p_start + dir1
+	var next_dirs: Array[Vector2i] = []
+	for d: Vector2i in DIRS:
+		if p_combat + d != p_start:
+			next_dirs.append(d)
+	var p_end: Vector2i = p_combat + next_dirs[rng.randi() % next_dirs.size()]
+
+	var r_start: DungeonLayout.Room = DungeonLayout.Room.new(p_start)
+	r_start.type = DungeonLayout.RoomType.START
+	var r_combat: DungeonLayout.Room = DungeonLayout.Room.new(p_combat)
+	r_combat.type = DungeonLayout.RoomType.NORMAL
+	var r_end: DungeonLayout.Room = DungeonLayout.Room.new(p_end)
+	r_end.type = DungeonLayout.RoomType.BOSS
+
+	layout.rooms[p_start] = r_start
+	layout.rooms[p_combat] = r_combat
+	layout.rooms[p_end] = r_end
+	layout.start_pos = p_start
+	layout.checkpoint_pos = p_start
+	layout.boss_pos = p_end
+
+	layout.connect_rooms(p_start, p_combat)
+	layout.connect_rooms(p_combat, p_end)
+	_compute_distances(layout)
+	return layout
+
+
 func _try_generate() -> DungeonLayout:
 	var layout: DungeonLayout = DungeonLayout.new()
 	var target: int = rng.randi_range(min_rooms, max_rooms)

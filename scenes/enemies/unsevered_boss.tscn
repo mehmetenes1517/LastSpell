@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/unsevered_boss.gd" id="1_boss"]
+[ext_resource type="SpriteFrames" path="res://Assets/Animations/unsevered_boss_frames.tres" id="2_frames"]
+
+[sub_resource type="RectangleShape2D" id="Rect_pedestal"]
+size = Vector2(40, 18)
+
+[node name="UnseveredBoss" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("1_boss")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -9)
+shape = SubResource("Rect_pedestal")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+sprite_frames = ExtResource("2_frames")
+animation = &"idle"
+offset = Vector2(0, -30)

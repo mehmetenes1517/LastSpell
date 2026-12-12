@@ -52,7 +52,7 @@ signal warrior_time_up()
 @export var warrior_speed: float = 115.0
 @export var melee_cooldown: float = 0.35
 @export var melee_active_time: float = 0.12
-@export var melee_reach: float = 14.0
+@export var melee_reach: float = 10.0
 
 @export_group("Vuruş Hissi (kamera)")
 ## Not: sarsıntı trauma^2 ile ölçeklenir (0.5 -> %25, 0.7 -> %49 şiddet)
@@ -570,10 +570,9 @@ func _set_facing(dir: Vector2) -> void:
 
 
 func _update_facing_nodes() -> void:
-	# Gövde merkezi ayakların ~8px üstünde
-	var center: Vector2 = Vector2(0, -8)
-	melee_hitbox.position = center + facing * melee_reach
-	interact_area.position = center + facing * 9.0
+	# Ayak hizasına (y=-5) hizalı geniş kargı alanı: dip dibe (0px) düşmanları da kaçırmaz
+	melee_hitbox.position = Vector2(0, -5) + facing * melee_reach
+	interact_area.position = Vector2(0, -8) + facing * 9.0
 
 
 func switch_form() -> void:
