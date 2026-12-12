@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4oks7643lqyx"
-path="res://.godot/imported/_t_doors.png-9a3c33cb9f0543df35e19af76a61dad0.ctex"
+uid="uid://bjyr2snmd3bu2"
+path="res://.godot/imported/checkpoint.png-6d063aefe181678fce3e98cfb926f282.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://_t_doors.png"
-dest_files=["res://.godot/imported/_t_doors.png-9a3c33cb9f0543df35e19af76a61dad0.ctex"]
+source_file="res://Assets/Animations/checkpoint.png"
+dest_files=["res://.godot/imported/checkpoint.png-6d063aefe181678fce3e98cfb926f282.ctex"]
 
 [params]
 

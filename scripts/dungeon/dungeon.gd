@@ -3,7 +3,7 @@ class_name Dungeon
 extends Node2D
 ## DungeonGenerator'ın ürettiği yerleşimi TileMapLayer'lara ve oda içeriklerine dönüştürür.
 ## 5 seviye: her seviye yeni bir zindan. Seviye sonunda portal, 5. seviyede boss.
-## G: yeni oyun (1. seviye) | R: son yaktığın ateşte yeniden doğ
+## G: yeni oyun (1. seviye) | R: son yaktığın kontrol noktasında yeniden doğ
 
 signal generated(layout: DungeonLayout)
 signal level_started(level: int)
@@ -92,7 +92,7 @@ const ROOM_TINTS: Dictionary = {
 
 @export_group("Düşmanlar")
 ## Oda başına düşman sayısı çarpanı (1.0 = varsayılan)
-@export_range(0.5, 3.0, 0.1) var enemy_density: float = 0.8
+@export_range(0.5, 3.0, 0.1) var enemy_density: float = 0.9
 
 @onready var floor_layer: TileMapLayer = $FloorLayer
 @onready var wall_layer: TileMapLayer = $World/WallLayer
@@ -109,6 +109,8 @@ var _current_cell: Vector2i = Vector2i(9999, 9999)
 var level: int = 1
 var room_overlay: RoomOverlay
 var portal: Portal
+## Oyuncunun seviyeye ilk geldiği yer: görsel giriş portalı
+var entry_portal: Portal
 var _guards_left: int = 0
 var _fade_rect: ColorRect
 var _transitioning: bool = false
@@ -143,11 +145,21 @@ func _ready() -> void:
 	if bg != null:
 		bg.color = VOID_COLOR
 	generate(seed_value)
+	_play_arrival()
+
+
+## Giriş portalı açılır, oyuncu içinden çıkar
+func _play_arrival() -> void:
+	if entry_portal != null:
+		entry_portal.arrive()
+	player.arrive()
 
 
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("regenerate_dungeon"):
 		generate(0)
+		player.set_gold(0)
+		_play_arrival()
 		return
 	var cell: Vector2i = world_to_cell(player.global_position)
 	if cell != _current_cell:
@@ -179,7 +191,7 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 	_place_gates()
 
 	var start_room: DungeonLayout.Room = layout.get_room(layout.start_pos)
-	# Başlangıç ateşinin hemen altında doğar; ateş yakılana kadar doğma noktası burasıdır
+	# Giriş portalının hemen önünde doğar; bir kontrol noktası yakılana kadar doğma noktası burasıdır
 	player.global_position = tile_to_world(_room_center(start_room)) + Vector2(0, 14)
 	player.respawn_point = player.global_position
 	player.respawn()
@@ -222,6 +234,7 @@ func _clear() -> void:
 	decor_layer.clear()
 	_floor.clear()
 	portal = null
+	entry_portal = null
 	_guards_left = 0
 	for c: Node in content.get_children():
 		c.queue_free()
@@ -229,8 +242,8 @@ func _clear() -> void:
 
 # ---------- Geometri ----------
 
-## Başlangıç/boss dışındaki odalara tip verir. Son seviyede boss öncesi ateş odası korunur;
-## diğer seviyelerde bu oda normal bir odaya döner ve son oda portal odası olur.
+## Başlangıç/boss dışındaki odalara tip verir. Son oda: son seviyede boss, diğerlerinde portal odası;
+## ondan hemen önceki oda her seviyede bir kontrol noktası odasıdır.
 func _assign_room_types() -> void:
 	var counts: Dictionary = {}
 	var last_level: bool = level >= MAX_LEVELS
@@ -244,8 +257,7 @@ func _assign_room_types() -> void:
 					r.type = DungeonLayout.RoomType.PORTAL
 				continue
 			DungeonLayout.RoomType.CHECKPOINT:
-				if last_level:
-					continue
+				continue
 		r.type = _pick_room_type(r, counts)
 
 
@@ -436,11 +448,16 @@ func _populate_rooms() -> void:
 		var c: Vector2 = tile_to_world(_room_center(r))
 		match r.type:
 			DungeonLayout.RoomType.START:
-				_spawn_bonfire(c + Vector2(0, -4))
+				# Oyuncu giriş portalından çıkar; kontrol noktası sağda, tabela solda
+				entry_portal = Portal.new()
+				entry_portal.entry = true
+				entry_portal.position = c + Vector2(0, -6)
+				content.add_child(entry_portal)
+				_spawn_checkpoint(c + Vector2(40, 2))
 				_spawn_block(TestBlock.Kind.SIGN, c + Vector2(-48, -20), Vector2(16, 14),
-					"Ateşi yak (E). Ölürsen son yaktığın ateşte doğarsın.")
+					"Kontrol noktasını yak (E). Ölürsen son yaktığın noktada doğarsın.")
 			DungeonLayout.RoomType.CHECKPOINT:
-				_spawn_bonfire(c + Vector2(0, 4))
+				_spawn_checkpoint(c + Vector2(0, 4))
 			DungeonLayout.RoomType.BOSS:
 				_build_boss_room(c)
 			DungeonLayout.RoomType.PORTAL:
@@ -449,11 +466,10 @@ func _populate_rooms() -> void:
 				_populate_typed_room(r)
 
 
-func _spawn_bonfire(pos: Vector2) -> void:
-	var bonfire: Bonfire = Bonfire.new()
-	_add_rect_collision(bonfire, Vector2(18, 5), Vector2(0, -2.5))
-	bonfire.position = pos
-	content.add_child(bonfire)
+func _spawn_checkpoint(pos: Vector2) -> void:
+	var cp: Checkpoint = Checkpoint.new()
+	cp.position = pos
+	content.add_child(cp)
 
 
 func _build_boss_room(c: Vector2) -> void:
@@ -483,7 +499,7 @@ func _build_portal_room(r: DungeonLayout.Room, c: Vector2) -> void:
 	for s: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 		_try_spawn_at(center + Vector2i(s.x * 7, s.y * 4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 	var depth: int = _effective_depth(r) + 2
-	var count: int = int(round(float(1 + level) * enemy_density))
+	var count: int = _scaled_count(2 + level)
 	var guards: Array[Enemy] = _spawn_enemies(inner, used, count, depth, [_pick_elite(depth)])
 	_guards_left = guards.size()
 	for g: Enemy in guards:
@@ -524,6 +540,7 @@ func _start_level_transition() -> void:
 	await tw_out.finished
 	generate(0, level + 1)
 	await get_tree().create_timer(0.15).timeout
+	_play_arrival()
 	var tw_in: Tween = create_tween()
 	tw_in.tween_property(_fade_rect, "color:a", 0.0, 0.55)
 	await tw_in.finished
@@ -546,36 +563,44 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 			var oy: int = maxi(3, inner.size.y / 2 - 3)
 			for s: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 				_try_spawn_at(center + Vector2i(s.x * ox, s.y * oy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
-			count = rng.randi_range(2, 3) + bonus
+			count = rng.randi_range(3, 5) + bonus
 		DungeonLayout.RoomType.HALL:
 			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık
 			for dy: int in [-4, 4]:
 				for dx: int in [-8, -4, 4, 8]:
 					_try_spawn_at(center + Vector2i(dx, dy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
-			count = rng.randi_range(1, 2) + bonus
+			count = rng.randi_range(2, 3) + bonus
 		DungeonLayout.RoomType.STOREROOM:
 			# Depo: sandık dolu, az düşman (sandıkların arasından çıkarlar)
 			for i: int in rng.randi_range(8, 13):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
-			count = rng.randi_range(0, 1)
+			count = rng.randi_range(1, 2)
 		DungeonLayout.RoomType.PASSAGE:
 			# Küçük, sakin geçit: nefes alma odası
 			for i: int in rng.randi_range(0, 2):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.WALL, Vector2(16, 24))
-			count = 1 if rng.randf() < 0.35 else 0
+			count = 1 if rng.randf() < 0.5 else 0
 		DungeonLayout.RoomType.ELITE:
 			# Elit odası: zorunlu güçlü düşman + eskortlar
 			for s: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0)]:
 				_try_spawn_at(center + Vector2i(s.x * 7, -4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 				_try_spawn_at(center + Vector2i(s.x * 7, 4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 			forced = [_pick_elite(depth)]
-			count = 1 + bonus
-	count = int(round(float(count) * enemy_density))
+			count = 2 + bonus
+	count = _scaled_count(count)
 	# Başlangıca bitişik odalar daha hafif
 	if r.distance <= 1:
 		count = mini(count, 2)
 		forced = []
 	_spawn_enemies(inner, used, count, depth, forced)
+
+
+## Düşman sayısını yoğunluk çarpanıyla ölçekler. Küçük sayılarda da çarpanın etkisi görünsün diye
+## kesirli kısım olasılıkla yukarı yuvarlanır (ör. 2 x 1.2 = 2.4 -> %40 ihtimalle 3).
+func _scaled_count(n: int) -> int:
+	var x: float = float(n) * enemy_density
+	var base: int = floori(x)
+	return base + (1 if rng.randf() < x - float(base) else 0)
 
 
 ## Güçlü düşman seçer (etkin derinliğe uygun olanlardan)

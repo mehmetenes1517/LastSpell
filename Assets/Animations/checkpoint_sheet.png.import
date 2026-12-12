@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bhflyk2p3upsr"
-path="res://.godot/imported/_prev_SmilingCajoler.png-504a660af130c19c445c78a4ee1ad191.ctex"
+uid="uid://c7pdit77mva2e"
+path="res://.godot/imported/checkpoint_sheet.png-8ad8306deba76cacb274c0ed5f8e503a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://_prev_SmilingCajoler.png"
-dest_files=["res://.godot/imported/_prev_SmilingCajoler.png-504a660af130c19c445c78a4ee1ad191.ctex"]
+source_file="res://Assets/Animations/checkpoint_sheet.png"
+dest_files=["res://.godot/imported/checkpoint_sheet.png-8ad8306deba76cacb274c0ed5f8e503a.ctex"]
 
 [params]
 

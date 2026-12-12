@@ -54,9 +54,18 @@ func hit_by_spell(_spell: Node) -> void:
 func hit_by_melee(_attacker: Node) -> void:
 	if kind == Kind.CRATE:
 		print("Sandık kırıldı!")
+		_drop_gold()
 		queue_free()
 	else:
 		_hit_flash = 0.15
+
+
+## Kırılan sandıktan altın saçılır
+func _drop_gold() -> void:
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	GoldCoin.burst(parent, global_position + Vector2(0, -6), randi_range(2, 4), 5)
 
 
 func interact(_player: Node) -> void:

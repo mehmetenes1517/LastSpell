@@ -6,6 +6,8 @@ extends CanvasLayer
 @onready var form_label: Label = $Margin/VBox/FormLabel
 @onready var darkness_bar: ProgressBar = $Margin/VBox/DarknessBar
 @onready var level_label: Label = get_node_or_null("Margin/VBox/LevelLabel") as Label
+@onready var gold_label: Label = get_node_or_null("Margin/VBox/GoldLabel") as Label
+@onready var stamina_bar: ProgressBar = get_node_or_null("Margin/VBox/StaminaBar") as ProgressBar
 @onready var health_bar: ProgressBar = get_node_or_null("Margin/VBox/HealthBar") as ProgressBar
 @onready var status_label: Label = $Margin/VBox/StatusLabel
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
@@ -26,9 +28,12 @@ func bind_player(p: Player) -> void:
 	player = p
 	player.form_changed.connect(_on_form_changed)
 	player.darkness_changed.connect(_on_darkness_changed)
-	player.checkpoint_set.connect(func(_pos: Vector2) -> void: show_message("ATEŞ YAKILDI"))
-	player.respawned.connect(func() -> void: show_message("Son ateşte uyandın"))
+	player.checkpoint_set.connect(func(_pos: Vector2) -> void: show_message("KONTROL NOKTASI YAKILDI"))
+	player.respawned.connect(func() -> void: show_message("Son kontrol noktasında uyandın"))
 	player.health_changed.connect(_on_health_changed)
+	player.stamina_changed.connect(_on_stamina_changed)
+	player.gold_changed.connect(_on_gold_changed)
+	_on_gold_changed(player.gold)
 	player.died.connect(func() -> void: show_message("ÖLDÜN", 1.0))
 	player.warrior_time_up.connect(func() -> void: show_message("RUH BEDENE ÇEKİLDİ", 1.0))
 	_on_health_changed(player.health, player.max_health)
@@ -59,6 +64,31 @@ func show_message(text: String, duration: float = 1.6) -> void:
 func _on_form_changed(form: Player.Form) -> void:
 	form_label.text = "Form: BÜYÜCÜ" if form == Player.Form.WIZARD else "Form: OVERN"
 	status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
+
+
+var _gold_shown: int = 0
+var _gold_tween: Tween
+
+
+func _on_gold_changed(total: int) -> void:
+	if gold_label == null:
+		return
+	gold_label.text = "Altın: %d" % total
+	# Kazanınca küçük parlama
+	if total > _gold_shown:
+		if _gold_tween != null:
+			_gold_tween.kill()
+		gold_label.modulate = Color(1.6, 1.5, 0.8)
+		_gold_tween = create_tween()
+		_gold_tween.tween_property(gold_label, "modulate", Color.WHITE, 0.25)
+	_gold_shown = total
+
+
+func _on_stamina_changed(value: float, max_value: float) -> void:
+	if stamina_bar == null:
+		return
+	stamina_bar.max_value = max_value
+	stamina_bar.value = value
 
 
 func _on_health_changed(value: int, max_value: int) -> void:

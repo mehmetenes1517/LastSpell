@@ -9,8 +9,11 @@ signal form_changed(form: Form)
 signal darkness_changed(value: float, max_value: float)
 signal interacted(target: Node)
 signal respawned()
-signal checkpoint_set(position: Vector2)
 signal health_changed(health: int, max_health: int)
+signal stamina_changed(value: float, max_value: float)
+signal dashed()
+signal gold_changed(total: int)
+signal checkpoint_set(position: Vector2)
 signal damaged(amount: int)
 signal died()
 ## Karanlık barı doldu, savaşçı zorla bedene çekildi
@@ -23,6 +26,25 @@ const SPELL_SCENE: PackedScene = preload("res://scenes/spell.tscn")
 @export var invulnerable_time: float = 0.8    ## hasar sonrası dokunulmazlık
 @export var hurt_knockback: float = 170.0
 @export var death_delay: float = 1.4         ## ölüm animasyonu -> yeniden doğma
+
+@export_group("Stamina / Koşu / Dash")
+## Büyücü yaşlı: az, savaşçı (Overn) dayanıklı: çok. Her form kendi havuzunu kullanır.
+@export var mage_stamina_max: float = 40.0
+@export var warrior_stamina_max: float = 100.0
+@export var mage_sprint_drain: float = 16.0       ## saniyede (koşarken)
+@export var warrior_sprint_drain: float = 16.0
+@export var mage_regen: float = 14.0              ## saniyede
+@export var warrior_regen: float = 28.0
+@export var regen_delay: float = 0.7              ## harcamadan sonra dolum başlamadan bekleme
+@export var sprint_multiplier: float = 1.45       ## hafif koşu
+@export var exhaustion_recover_ratio: float = 0.3 ## tükenince tekrar koşabilmek için gereken oran
+@export var mage_dash_cost: float = 22.0
+@export var warrior_dash_cost: float = 20.0
+@export var mage_dash_speed: float = 240.0
+@export var warrior_dash_speed: float = 330.0
+@export var mage_dash_time: float = 0.16
+@export var warrior_dash_time: float = 0.18
+@export var dash_cooldown: float = 0.3
 
 @export_group("Büyücü")
 @export var wizard_speed: float = 55.0
@@ -69,6 +91,8 @@ var _knockback: Vector2 = Vector2.ZERO
 var _attack_timer: float = 0.0
 ## Savaşçı dışarıdayken geride kalan donmuş büyücü bedeni
 var _frozen_mage: FrozenMage
+## Toplanan altın (seviyeler arası ve ölümde korunur; yeni oyunda sıfırlanır)
+var gold: int = 0
 ## Seviye geçişi gibi anlarda girdiyi kapatır
 var controls_locked: bool = false
 ## Büyücü bedenine sarılan düşman (Gülümseyen Ayartıcı). Doluyken büyücü kıpırdayamaz.
@@ -79,7 +103,7 @@ var _pull_time: float = 0.0
 var _emerge_tween: Tween
 var _attack_flash: float = 0.0
 
-## Ölünce / R'ye basınca dönülecek nokta (başlangıç odası veya son bonfire)
+## Ölünce / R'ye basınca dönülecek nokta (seviyenin başlangıcı veya son yakılan kontrol noktası)
 var respawn_point: Vector2 = Vector2.ZERO
 
 @onready var melee_hitbox: Area2D = $MeleeHitbox
@@ -95,6 +119,17 @@ const WARRIOR_X_OFFSET: Dictionary = {"down": 1.0, "up": 1.0, "left": -1.0, "rig
 var _is_casting: bool = false
 var _is_attacking: bool = false
 
+## Stamina havuzları (form -> değer)
+var _stamina: Dictionary = {}
+var _regen_wait: Dictionary = {}
+var _exhausted: Dictionary = {}
+var _sprinting: bool = false
+var _dash_timer: float = 0.0
+var _dash_cd: float = 0.0
+var _dash_dir: Vector2 = Vector2.DOWN
+var _fx_timer: float = 0.0
+var _last_stamina_emit: float = -1.0
+
 
 func _ready() -> void:
 	melee_shape.disabled = true
@@ -103,16 +138,21 @@ func _ready() -> void:
 	warrior_sprite.animation_finished.connect(_on_warrior_animation_finished)
 	_update_facing_nodes()
 	health = max_health
+	_refill_stamina()
 	add_to_group("player")
 	form_changed.emit(form)
 	darkness_changed.emit(darkness, darkness_max)
 	health_changed.emit(health, max_health)
+	_emit_stamina(true)
+	gold_changed.emit(gold)
 
 
 func _physics_process(delta: float) -> void:
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	_attack_flash = maxf(_attack_flash - delta, 0.0)
 	_invuln_timer = maxf(_invuln_timer - delta, 0.0)
+	_dash_timer = maxf(_dash_timer - delta, 0.0)
+	_dash_cd = maxf(_dash_cd - delta, 0.0)
 
 	if is_dead:
 		velocity = Vector2.ZERO
@@ -125,7 +165,7 @@ func _physics_process(delta: float) -> void:
 		_update_sprites()
 		return
 
-	_process_input()
+	_process_input(delta)
 	_apply_hold_and_pull(delta)
 
 	# Geri savrulma: girdinin üstüne eklenir, hızla söner
@@ -133,9 +173,11 @@ func _physics_process(delta: float) -> void:
 	_knockback = _knockback.lerp(Vector2.ZERO, 1.0 - exp(-12.0 * delta))
 
 	_process_darkness(delta)
+	_update_stamina(delta)
 	if form == Form.WARRIOR:
 		_apply_leash(delta)
 	move_and_slide()
+	_update_movement_fx(delta)
 	_update_sprites()
 	# Dokunulmazlıkta yanıp sönme
 	modulate.a = 0.35 if _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 else 1.0
@@ -145,7 +187,8 @@ func _physics_process(delta: float) -> void:
 ## Düşmanlar çağırır. from_pos: vuranın konumu (geri savrulma yönü için).
 ## knockback=false: savrulma yok (ör. sis bulutu, donmuş bedene sarılma)
 func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void:
-	if is_dead or _invuln_timer > 0.0:
+	# Dash sırasında dokunulmazsın
+	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0:
 		return
 	health = maxi(health - amount, 0)
 	_invuln_timer = invulnerable_time
@@ -248,7 +291,9 @@ func _facing_name() -> String:
 
 func _update_sprites() -> void:
 	var dir_name: String = _facing_name()
-	var moving: bool = velocity.length() > 1.0
+	var dashing: bool = _dash_timer > 0.0
+	var moving: bool = velocity.length() > 1.0 or dashing
+	var fast: bool = _sprinting or dashing
 	var is_wizard: bool = form == Form.WIZARD
 	# Sarılırken büyücü, düşmanın sarılma animasyonunun içinde çizilir
 	mage_sprite.visible = is_wizard and held_by == null
@@ -258,12 +303,33 @@ func _update_sprites() -> void:
 		_is_attacking = false
 		mage_sprite.offset.x = MAGE_X_OFFSET[dir_name]
 		if not _is_casting:
-			_play_if_changed(mage_sprite, ("walk_" if moving else "idle_") + dir_name)
+			_play_if_changed(mage_sprite, _move_anim(mage_sprite, moving, fast, dir_name))
 	else:
 		_is_casting = false
 		warrior_sprite.offset.x = WARRIOR_X_OFFSET[dir_name]
 		if not _is_attacking:
-			_play_if_changed(warrior_sprite, ("walk_" if moving else "idle_") + dir_name)
+			_play_if_changed(warrior_sprite, _move_anim(warrior_sprite, moving, fast, dir_name))
+	_apply_run_pose(mage_sprite if is_wizard else warrior_sprite, fast, dashing)
+
+
+## Koşarken "run_<yön>" animasyonu varsa onu, yoksa yürüme animasyonunu hızlandırarak kullanır.
+func _move_anim(sprite: AnimatedSprite2D, moving: bool, fast: bool, dir_name: String) -> String:
+	if not moving:
+		sprite.speed_scale = 1.0
+		return "idle_" + dir_name
+	if fast and sprite.sprite_frames.has_animation("run_" + dir_name):
+		sprite.speed_scale = 1.0
+		return "run_" + dir_name
+	sprite.speed_scale = 1.7 if fast else 1.0
+	return "walk_" + dir_name
+
+
+## Koşu/dash duruşu: hareket yönüne hafif eğilme
+func _apply_run_pose(sprite: AnimatedSprite2D, fast: bool, dashing: bool) -> void:
+	var target: float = 0.0
+	if fast and (facing == Vector2.LEFT or facing == Vector2.RIGHT):
+		target = facing.x * (0.17 if dashing else 0.08)
+	sprite.rotation = lerp_angle(sprite.rotation, target, 1.0 - exp(-18.0 * get_physics_process_delta_time()))
 
 
 func _play_if_changed(sprite: AnimatedSprite2D, anim: String) -> void:
@@ -281,9 +347,31 @@ func _on_warrior_animation_finished() -> void:
 		_is_attacking = false
 
 
-func _process_input() -> void:
+func _process_input(delta: float) -> void:
+	# Dash sürerken yön ve girdi kilitli
+	if _dash_timer > 0.0:
+		velocity = _dash_dir * _dash_speed()
+		_sprinting = false
+		return
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = input_dir * _current_speed()
+	var holding_sprint: bool = Input.is_action_pressed("sprint")
+	# Shift'e yürümeden basmak = dash
+	if Input.is_action_just_pressed("sprint") and input_dir == Vector2.ZERO:
+		_try_dash()
+		if _dash_timer > 0.0:
+			velocity = _dash_dir * _dash_speed()
+			return
+	# Shift basılı + hareket = koşu (stamina harcar)
+	_sprinting = holding_sprint and input_dir != Vector2.ZERO and not _exhausted[form] and _stamina[form] > 0.0
+	var speed: float = _current_speed()
+	if _sprinting:
+		speed *= sprint_multiplier
+		_stamina[form] = maxf(_stamina[form] - _sprint_drain() * delta, 0.0)
+		_regen_wait[form] = regen_delay
+		if _stamina[form] <= 0.0:
+			_exhausted[form] = true
+			_sprinting = false
+	velocity = input_dir * speed
 	if input_dir != Vector2.ZERO:
 		_set_facing(input_dir)
 
@@ -337,6 +425,131 @@ func _apply_leash(delta: float) -> void:
 			velocity -= n * minf((dist - tether_range) * 8.0, 200.0)
 
 
+# ---------- Stamina / dash ----------
+
+func _stamina_max_for(f: Form) -> float:
+	return warrior_stamina_max if f == Form.WARRIOR else mage_stamina_max
+
+
+func _regen_for(f: Form) -> float:
+	return warrior_regen if f == Form.WARRIOR else mage_regen
+
+
+func _sprint_drain() -> float:
+	return warrior_sprint_drain if form == Form.WARRIOR else mage_sprint_drain
+
+
+func _dash_cost() -> float:
+	return warrior_dash_cost if form == Form.WARRIOR else mage_dash_cost
+
+
+func _dash_speed() -> float:
+	return warrior_dash_speed if form == Form.WARRIOR else mage_dash_speed
+
+
+func _dash_duration() -> float:
+	return warrior_dash_time if form == Form.WARRIOR else mage_dash_time
+
+
+func _refill_stamina() -> void:
+	for f: Form in [Form.WIZARD, Form.WARRIOR]:
+		_stamina[f] = _stamina_max_for(f)
+		_regen_wait[f] = 0.0
+		_exhausted[f] = false
+	_emit_stamina(true)
+
+
+func get_stamina() -> float:
+	return _stamina[form]
+
+
+func _emit_stamina(force: bool = false) -> void:
+	var v: float = _stamina[form]
+	if force or absf(v - _last_stamina_emit) > 0.05:
+		_last_stamina_emit = v
+		stamina_changed.emit(v, _stamina_max_for(form))
+
+
+## Harcama beklemesi bitince her iki havuz da (donmuş beden dahil) dolar
+func _update_stamina(delta: float) -> void:
+	for f: Form in [Form.WIZARD, Form.WARRIOR]:
+		var maxv: float = _stamina_max_for(f)
+		if not (f == form and _sprinting):
+			_regen_wait[f] = maxf(_regen_wait[f] - delta, 0.0)
+			if _regen_wait[f] <= 0.0:
+				_stamina[f] = minf(_stamina[f] + _regen_for(f) * delta, maxv)
+		if _exhausted[f] and _stamina[f] >= maxv * exhaustion_recover_ratio:
+			_exhausted[f] = false
+	_emit_stamina()
+
+
+func _try_dash() -> void:
+	if _dash_cd > 0.0 or is_dead or controls_locked:
+		return
+	# Sarılırken dash atılamaz
+	if held_by != null and is_instance_valid(held_by) and form == Form.WIZARD:
+		return
+	if _stamina[form] < _dash_cost():
+		return
+	_stamina[form] -= _dash_cost()
+	_regen_wait[form] = regen_delay
+	_dash_dir = facing
+	_dash_timer = _dash_duration()
+	_dash_cd = _dash_duration() + dash_cooldown
+	_fx_timer = 0.0
+	_spawn_dust(3)
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.kick(_dash_dir, 55.0)
+		cam.add_trauma(0.08)
+	dashed.emit()
+	_emit_stamina(true)
+
+
+## Koşu tozu ve dash artçı görüntüleri
+func _update_movement_fx(delta: float) -> void:
+	_fx_timer -= delta
+	if _fx_timer > 0.0:
+		return
+	if _dash_timer > 0.0:
+		_fx_timer = 0.035
+		_spawn_afterimage()
+	elif _sprinting and velocity.length() > 1.0:
+		_fx_timer = 0.09
+		_spawn_dust(1)
+
+
+func _spawn_dust(count: int) -> void:
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	for i: int in count:
+		var puff: DustPuff = DustPuff.new()
+		puff.radius = randf_range(2.0, 3.2)
+		puff.drift = -velocity.normalized() * 8.0 + Vector2(randf_range(-6.0, 6.0), randf_range(-5.0, 1.0))
+		puff.global_position = global_position + Vector2(randf_range(-3.0, 3.0), -1.0)
+		parent.add_child(puff)
+
+
+func _spawn_afterimage() -> void:
+	var sprite: AnimatedSprite2D = mage_sprite if form == Form.WIZARD else warrior_sprite
+	var tex: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if tex == null or get_parent() == null:
+		return
+	var ghost: Sprite2D = Sprite2D.new()
+	ghost.texture = tex
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.offset = sprite.offset
+	ghost.rotation = sprite.rotation
+	ghost.z_index = -1
+	ghost.modulate = Color(0.65, 0.8, 1.0, 0.55) if form == Form.WIZARD else Color(1.0, 0.5, 0.5, 0.55)
+	get_parent().add_child(ghost)
+	ghost.global_position = sprite.global_position
+	var tw: Tween = ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(ghost.queue_free)
+
+
 func _current_speed() -> float:
 	return warrior_speed if form == Form.WARRIOR else wizard_speed
 
@@ -361,6 +574,7 @@ func _update_facing_nodes() -> void:
 
 
 func switch_form() -> void:
+	_sprinting = false
 	if form == Form.WIZARD:
 		_release_warrior()
 	else:
@@ -519,7 +733,25 @@ func interact() -> void:
 			return
 
 
-## Bonfire'da dinlenince çağrılır.
+func add_gold(amount: int) -> void:
+	gold += amount
+	gold_changed.emit(gold)
+
+
+func set_gold(amount: int) -> void:
+	gold = amount
+	gold_changed.emit(gold)
+
+
+## Seviyeye ilk gelişte (giriş portalından çıkarken) oynatılan efekt
+func arrive() -> void:
+	_play_emerge_fx()
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.add_trauma(0.12)
+
+
+## Kontrol noktası yakılınca çağrılır: doğma noktası bu olur, can ve karanlık barı dolar/sıfırlanır.
 func set_checkpoint(pos: Vector2) -> void:
 	respawn_point = pos
 	darkness = 0.0
@@ -528,7 +760,7 @@ func set_checkpoint(pos: Vector2) -> void:
 	checkpoint_set.emit(pos)
 
 
-## Son checkpoint'te yeniden doğ (ölünce de çağrılır).
+## Son kontrol noktasında yeniden doğ (ölünce de çağrılır).
 func respawn() -> void:
 	is_dead = false
 	_invuln_timer = 0.0
@@ -539,6 +771,9 @@ func respawn() -> void:
 	heal_full()
 	held_by = null
 	_pull_time = 0.0
+	_dash_timer = 0.0
+	_dash_cd = 0.0
+	_sprinting = false
 	_clear_frozen_mage()
 	global_position = respawn_point
 	velocity = Vector2.ZERO
@@ -546,6 +781,7 @@ func respawn() -> void:
 	form = Form.WIZARD
 	facing = Vector2.DOWN
 	_update_facing_nodes()
+	_refill_stamina()
 	form_changed.emit(form)
 	darkness_changed.emit(darkness, darkness_max)
 	warrior_sprite.modulate = Color.WHITE
