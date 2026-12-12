@@ -1,0 +1,184 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/test_block.gd" id="1_block"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3_hud"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/pale.tscn" id="4_pale"]
+
+[sub_resource type="StyleBoxFlat" id="Style_fill"]
+bg_color = Color(0.55, 0.08, 0.15, 1)
+
+[node name="Main" type="Node2D"]
+
+[node name="Ground" type="ColorRect" parent="."]
+z_index = -10
+offset_left = -200.0
+offset_top = -128.0
+offset_right = 200.0
+offset_bottom = 128.0
+color = Color(0.82, 0.84, 0.8, 1)
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="WallTop" type="StaticBody2D" parent="World"]
+position = Vector2(0, -112)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(400, 16)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/WallTop"]
+
+[node name="WallBottom" type="StaticBody2D" parent="World"]
+position = Vector2(0, 128)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(400, 16)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/WallBottom"]
+
+[node name="WallLeft" type="StaticBody2D" parent="World"]
+position = Vector2(-192, 112)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 224)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/WallLeft"]
+
+[node name="WallRight" type="StaticBody2D" parent="World"]
+position = Vector2(192, 112)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 224)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/WallRight"]
+
+[node name="DividerTop" type="StaticBody2D" parent="World"]
+position = Vector2(80, -16)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 96)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/DividerTop"]
+
+[node name="MagicBarrier" type="StaticBody2D" parent="World"]
+position = Vector2(80, 16)
+script = ExtResource("1_block")
+kind = 1
+size = Vector2(16, 32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/MagicBarrier"]
+
+[node name="DividerBottom" type="StaticBody2D" parent="World"]
+position = Vector2(80, 112)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 96)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/DividerBottom"]
+
+[node name="Pillar1" type="StaticBody2D" parent="World"]
+position = Vector2(-120, -40)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Pillar1"]
+
+[node name="Pillar2" type="StaticBody2D" parent="World"]
+position = Vector2(20, 60)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Pillar2"]
+
+[node name="Pillar3" type="StaticBody2D" parent="World"]
+position = Vector2(140, -40)
+script = ExtResource("1_block")
+kind = 0
+size = Vector2(16, 32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Pillar3"]
+
+[node name="Crate1" type="StaticBody2D" parent="World"]
+position = Vector2(-100, 40)
+script = ExtResource("1_block")
+kind = 2
+size = Vector2(14, 14)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Crate1"]
+
+[node name="Crate2" type="StaticBody2D" parent="World"]
+position = Vector2(-84, 40)
+script = ExtResource("1_block")
+kind = 2
+size = Vector2(14, 14)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Crate2"]
+
+[node name="Crate3" type="StaticBody2D" parent="World"]
+position = Vector2(40, -60)
+script = ExtResource("1_block")
+kind = 2
+size = Vector2(14, 14)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Crate3"]
+
+[node name="Sign1" type="StaticBody2D" parent="World"]
+position = Vector2(-40, -60)
+script = ExtResource("1_block")
+kind = 3
+size = Vector2(16, 14)
+message = "WASD: hareket | Sol tık: saldırı/büyü\nSpace/Shift: form değiştir | E: etkileşim"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Sign1"]
+
+[node name="Sign2" type="StaticBody2D" parent="World"]
+position = Vector2(140, 60)
+script = ExtResource("1_block")
+kind = 3
+size = Vector2(16, 14)
+message = "Büyülü engeli geçtin! Büyücü formu işe yaradı."
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="World/Sign2"]
+
+[node name="Pale1" parent="World" instance=ExtResource("4_pale")]
+position = Vector2(-90, 80)
+
+[node name="Pale2" parent="World" instance=ExtResource("4_pale")]
+position = Vector2(-60, 0)
+
+[node name="Player" parent="World" instance=ExtResource("2_player")]
+position = Vector2(-140, 80)
+
+[node name="HUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("3_hud")
+player = NodePath("../World/Player")
+
+[node name="Margin" type="MarginContainer" parent="HUD"]
+offset_right = 160.0
+offset_bottom = 60.0
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+
+[node name="VBox" type="VBoxContainer" parent="HUD/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="FormLabel" type="Label" parent="HUD/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.1, 0.1, 0.15, 1)
+theme_override_font_sizes/font_size = 10
+text = "Form: BÜYÜCÜ"
+
+[node name="DarknessBar" type="ProgressBar" parent="HUD/Margin/VBox"]
+custom_minimum_size = Vector2(100, 8)
+layout_mode = 2
+theme_override_styles/fill = SubResource("Style_fill")
+show_percentage = false
+
+[node name="StatusLabel" type="Label" parent="HUD/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.05, 0.1, 1)
+theme_override_font_sizes/font_size = 10

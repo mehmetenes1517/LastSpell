@@ -1,0 +1,58 @@
+[gd_scene format=3 uid="uid://3vapfhd7k8at"]
+
+[ext_resource type="Script" uid="uid://bysj3pjl8ogxu" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="Script" uid="uid://rx2tmpp5k70q" path="res://scripts/game_camera.gd" id="2_cam"]
+[ext_resource type="SpriteFrames" uid="uid://dwx3jejp4jv1m" path="res://Assets/Animations/mage_frames.tres" id="3_mage"]
+[ext_resource type="SpriteFrames" uid="uid://canpso6fjwsc8" path="res://Assets/Animations/warrior_frames.tres" id="4_warrior"]
+
+[sub_resource type="RectangleShape2D" id="Rect_body"]
+size = Vector2(20, 7)
+
+[sub_resource type="RectangleShape2D" id="Rect_melee"]
+size = Vector2(14, 14)
+
+[sub_resource type="RectangleShape2D" id="Rect_interact"]
+size = Vector2(12, 12)
+
+[node name="Player" type="CharacterBody2D" unique_id=1757486738]
+collision_layer = 2
+motion_mode = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=184182609]
+position = Vector2(0, -3.5)
+shape = SubResource("Rect_body")
+
+[node name="MageSprite" type="AnimatedSprite2D" parent="." unique_id=1524208290]
+texture_filter = 1
+sprite_frames = ExtResource("3_mage")
+animation = &"idle_down"
+offset = Vector2(2, -15)
+
+[node name="WarriorSprite" type="AnimatedSprite2D" parent="." unique_id=424793581]
+visible = false
+texture_filter = 1
+sprite_frames = ExtResource("4_warrior")
+animation = &"idle_down"
+offset = Vector2(1, -15)
+
+[node name="MeleeHitbox" type="Area2D" parent="." unique_id=1605146630]
+collision_layer = 0
+collision_mask = 5
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="MeleeHitbox" unique_id=1381281822]
+shape = SubResource("Rect_melee")
+disabled = true
+
+[node name="InteractArea" type="Area2D" parent="." unique_id=1289292417]
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea" unique_id=167983288]
+shape = SubResource("Rect_interact")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1254899359]
+position = Vector2(0, -8)
+process_callback = 0
+script = ExtResource("2_cam")
