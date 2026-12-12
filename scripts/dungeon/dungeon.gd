@@ -100,7 +100,7 @@ const ROOM_TINTS: Dictionary = {
 
 @export_group("Düşmanlar")
 ## Oda başına düşman sayısı çarpanı (1.0 = varsayılan)
-@export_range(0.5, 3.0, 0.1) var enemy_density: float = 0.9
+@export_range(0.5, 3.0, 0.1) var enemy_density: float = 1.0
 
 @onready var floor_layer: TileMapLayer = $FloorLayer
 @onready var wall_layer: TileMapLayer = $World/WallLayer
@@ -131,6 +131,9 @@ var _locked_cell: Vector2i = Vector2i(9999, 9999)
 var _is_room_locked: bool = false
 var _lock_gates: Array[RoomLockGate] = []
 var _boss_merchant_gate: RoomLockGate = null
+var _run_start_ms: int = 0
+var _warden_core_dropped: bool = false
+var _run_deaths: int = 0
 var _puzzle_placed_this_level: bool = false
 
 
@@ -163,6 +166,9 @@ func _ready() -> void:
 		bg.color = VOID_COLOR
 	if player != null and not player.respawned.is_connected(_on_player_respawned):
 		player.respawned.connect(_on_player_respawned)
+	if player != null:
+		player.died.connect(func() -> void: _run_deaths += 1)
+	_run_start_ms = Time.get_ticks_msec()
 	var start_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
 	generate(seed_value, start_lvl)
 	_play_arrival()
@@ -247,6 +253,9 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		hud.set_level(level, MAX_LEVELS)
 	if player.hollow_skills != null and player.hollow_skills.grimoire != null:
 		player.hollow_skills.grimoire.unlock_for_level(level)
+	if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG and player.boss_cores.is_empty():
+		player.add_boss_core("debug_warden_1", "Warden Core")
+		player.add_boss_core("debug_warden_2", "Warden Core")
 	generated.emit(layout)
 	level_started.emit(level)
 
@@ -290,6 +299,7 @@ func _clear() -> void:
 	_is_room_locked = false
 	_lock_gates.clear()
 	_boss_merchant_gate = null
+	_warden_core_dropped = false
 	for c: Node in content.get_children():
 		c.queue_free()
 
@@ -574,6 +584,9 @@ func _assign_room_rects() -> void:
 			DungeonLayout.RoomType.PASSAGE: size = Vector2i(rng.randi_range(12, 15), rng.randi_range(9, 11))
 			DungeonLayout.RoomType.ELITE: size = Vector2i(20, 14)
 			_: size = Vector2i(rng.randi_range(14, 22), rng.randi_range(10, 15))
+		# Rush: the single combat room also hosts the Bond puzzle, so give it room for a 4+ pack
+		if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH and r.distance == 1:
+			size = Vector2i(maxi(size.x, 18), maxi(size.y, 12))
 		r.rect = Rect2i(p * CELL + (CELL - size) / 2, size)
 
 
@@ -839,7 +852,45 @@ func _build_boss_room(r: DungeonLayout.Room, c: Vector2) -> void:
 		if _boss_merchant_gate != null and is_instance_valid(_boss_merchant_gate):
 			_boss_merchant_gate.unlock_and_free(true)
 			_boss_merchant_gate = null
-		game_completed.emit())
+		game_completed.emit()
+		_spawn_severing_portal(c + Vector2(0, -20)))
+
+
+## After the final boss: a Severing Portal rises where it stood. The merchant room behind
+## the boss is unsealed at the same time, so the player can shop before stepping through.
+func _spawn_severing_portal(pos: Vector2) -> void:
+	await get_tree().create_timer(1.6).timeout
+	if not is_inside_tree():
+		return
+	var sp: Portal = Portal.new()
+	sp.position = pos
+	content.add_child(sp)
+	sp.open()
+	sp.entered.connect(_on_severing_portal_entered)
+	if hud != null:
+		var msg: String = "THE SEAL BREAKS - step through the portal to sever the bond"
+		if layout.has_merchant:
+			msg = "THE SEAL BREAKS - the merchant awaits. Step through the portal to end it."
+		hud.show_message(msg, 4.0)
+
+
+func _on_severing_portal_entered(body: Node2D) -> void:
+	var p: Player = body as Player
+	if _transitioning or p == null or p.is_dead:
+		return
+	if p.form != Player.Form.WIZARD:
+		# Same rule as floor portals: only the Wizard can pass
+		return
+	_transitioning = true
+	player.controls_locked = true
+	var secs: int = int((Time.get_ticks_msec() - _run_start_ms) / 1000)
+	var stats: Array = [
+		["Time", "%d:%02d" % [secs / 60, secs % 60]],
+		["Deaths", str(_run_deaths)],
+		["Gold", str(player.gold)],
+		["Hollow Souls", str(player.hollow_souls)],
+	]
+	VictoryScreen.show_victory(self, stats)
 
 
 ## Seviye sonu: ortada mühürlü portal, çevresinde bekçiler. Hepsi ölünce portal açılır.
@@ -863,8 +914,15 @@ func _build_portal_room(r: DungeonLayout.Room, c: Vector2) -> void:
 	_guards_left = queued
 
 
-func _on_guard_died(_enemy: Enemy) -> void:
+func _on_guard_died(enemy: Enemy) -> void:
 	_guards_left = maxi(_guards_left - 1, 0)
+	# Last portal guardian of floors 1-4 drops a Warden Core (spendable on the Bond Tree)
+	if _guards_left == 0 and not _warden_core_dropped and level < MAX_LEVELS and enemy != null:
+		_warden_core_dropped = true
+		HollowDrop.burst(content, enemy.global_position + Vector2(0, -4), HollowDrop.Kind.BOSS_CORE, 1, 1,
+			"warden_core_%d" % level, "Warden Core")
+		if hud != null:
+			hud.show_message("WARDEN CORE - spend it in the Grimoire's Bond Tree [TAB]", 3.0)
 	_check_portal_open()
 
 
@@ -932,7 +990,7 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 			_try_spawn_traps(inner, center, used, 2)
 			for i: int in rng.randi_range(1, 3):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
-			count = rng.randi_range(3, 5) + bonus
+			count = rng.randi_range(4, 7) + bonus
 		DungeonLayout.RoomType.HALL:
 			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık + güvenli kenar tuzakları
 			for dy: int in [-4, 4]:
@@ -941,7 +999,7 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 			_try_spawn_traps(inner, center, used, 2)
 			for i: int in rng.randi_range(1, 2):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
-			count = rng.randi_range(2, 3) + bonus
+			count = rng.randi_range(3, 5) + bonus
 		DungeonLayout.RoomType.STOREROOM:
 			# Depo: yalnızca sandıklar ve eski vazolar kırılabilir (Altın düşürür)
 			for i: int in rng.randi_range(8, 13):
@@ -957,7 +1015,7 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 			# Çoğu oda gibi boş, sessiz ve eski taşlı geçit (tuzak yok -> dar odada sıkışma olmaz)
 			for i: int in rng.randi_range(0, 2):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
-			count = 1 if rng.randf() < 0.45 else 0
+			count = rng.randi_range(1, 3)
 		DungeonLayout.RoomType.ELITE:
 			# Elit odası: zorunlu güçlü düşman + eskortlar + güvenli kenar tuzakları
 			for s: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0)]:
@@ -965,14 +1023,16 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 				_try_spawn_at(center + Vector2i(s.x * 7, 4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 			_try_spawn_traps(inner, center, used, 2)
 			forced = [_pick_elite(depth)]
-			count = 2 + bonus
+			count = rng.randi_range(3, 4) + bonus
 	count = _scaled_count(count)
-	# Başlangıca bitişik odalar daha hafif (Rush modunda tek savaş odası asla boş kalmaz)
-	if r.distance <= 1:
-		count = mini(count, 2)
-		forced = []
 	if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH:
-		count = maxi(count, 2)
+		# Rush: the single combat room is always next to the start, so skip the "near start"
+		# softening and guarantee a meaty pack for 4+ link domino chains.
+		count = maxi(count, 4)
+	elif r.distance <= 1:
+		# Rooms next to the start stay a little lighter (no forced elite)
+		count = mini(count, 3)
+		forced = []
 	_queue_room_enemies(r.grid_pos, inner, used, count, depth, forced, false)
 
 
@@ -1008,22 +1068,33 @@ func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count:
 			scene = _pick_enemy(depth, type_counts)
 		if scene == null:
 			continue
+		var spot: Vector2i = Vector2i(-99999, -99999)
 		for attempt: int in 24:
 			var t: Vector2i = Vector2i(
 				rng.randi_range(inner.position.x + 1, inner.end.x - 2),
 				rng.randi_range(inner.position.y + 1, inner.end.y - 2))
-			if used.has(t):
+			if not used.has(t):
+				spot = t
+				break
+		if spot.x == -99999:
+			# Crowded room (puzzle + crates): fall back to scanning every free tile
+			var free_tiles: Array[Vector2i] = []
+			for y: int in range(inner.position.y + 1, inner.end.y - 1):
+				for x: int in range(inner.position.x + 1, inner.end.x - 1):
+					if not used.has(Vector2i(x, y)):
+						free_tiles.append(Vector2i(x, y))
+			if free_tiles.is_empty():
 				continue
-			# Düşmanlar üst üste binmesin
-			for dx: int in range(-1, 2):
-				for dy: int in range(-1, 2):
-					used[t + Vector2i(dx, dy)] = true
-			planned.append({
-				"scene": scene,
-				"pos": Vector2(t * TILE) + Vector2(TILE * 0.5, TILE),
-				"is_guard": is_guard,
-			})
-			break
+			spot = free_tiles[rng.randi() % free_tiles.size()]
+		# Düşmanlar üst üste binmesin
+		for dx: int in range(-1, 2):
+			for dy: int in range(-1, 2):
+				used[spot + Vector2i(dx, dy)] = true
+		planned.append({
+			"scene": scene,
+			"pos": Vector2(spot * TILE) + Vector2(TILE * 0.5, TILE),
+			"is_guard": is_guard,
+		})
 	if not planned.is_empty():
 		_pending_encounters[cell] = planned
 		_encounter_templates[cell] = planned.duplicate(true)

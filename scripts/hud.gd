@@ -218,7 +218,7 @@ func _on_inventory_changed() -> void:
 		shard_count_label.text = str(player.hollow_shards)
 	if soul_count_label != null:
 		soul_count_label.text = str(player.hollow_souls)
-	var cores: int = player.boss_cores.size()
+	var cores: int = player.core_charges
 	if core_icon != null:
 		core_icon.visible = cores > 0
 	if core_count_label != null:

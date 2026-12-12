@@ -124,6 +124,17 @@ func on_obelisk_slashed(obelisk: _BondObelisk, _attacker: Node) -> void:
 func on_shrine_hit(shrine: _LockedShrine) -> void:
 	if solved:
 		return
+	# The whole point of THE BOND: the frozen body holds the plate, Overn breaks the seal.
+	# A Wizard standing on the plate and clicking the shrine must not solve it.
+	var p: Player = get_tree().get_first_node_in_group("player") as Player
+	var by_overn: bool = p != null and p.form == Player.Form.WARRIOR
+	if _plate_pressed and not by_overn:
+		Sfx.play_at(self, shrine.global_position, SFX_CLANG, -4.0, 0.05, 1.6)
+		HitSparks.spawn(get_parent(), shrine.global_position + Vector2(0, -14), Color(0.7, 0.78, 0.92), 5)
+		if _hint_cd <= 0.0:
+			_hint_cd = 1.0
+			DamageNumber.spawn(get_parent(), shrine.global_position + Vector2(0, -24), "OVERN!", Color(1.0, 0.45, 0.4), 8)
+		return
 	if not _plate_pressed:
 		Sfx.play_at(self, shrine.global_position, SFX_CLANG, -4.0, 0.05, 1.6)
 		HitSparks.spawn(get_parent(), shrine.global_position + Vector2(0, -14), Color(0.7, 0.78, 0.92), 5)
@@ -138,6 +149,7 @@ func _complete_puzzle(reward_pos: Vector2) -> void:
 	if solved:
 		return
 	solved = true
+	_plate_pressed = false
 	Sfx.play_at(self, reward_pos, SFX_SOLVE, -1.0, 0.03, 1.15)
 	var world: Node = get_parent()
 	if _obelisk_a != null and is_instance_valid(_obelisk_a):
@@ -165,12 +177,22 @@ func _complete_puzzle(reward_pos: Vector2) -> void:
 func _draw() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if kind == Kind.BODY_PLATE:
-		# Baskı plakası ile sunak arasında ince rün bağlantı çizgisi
-		var line_col: Color = Color(0.55, 0.98, 1.0, 0.72) if (_plate_pressed or solved) else Color(0.35, 0.42, 0.55, 0.35)
+		var src_up: Rect2 = Rect2(0.0, 0.0, 16.0, 16.0)
+		var plate_rect: Rect2 = Rect2(_plate_pos - Vector2(8.0, 8.0), Vector2(16.0, 16.0))
+		if solved:
+			# Spent: the power is gone. Faint broken rune line + unpressed, darkened plate.
+			var dead_col: Color = Color(0.3, 0.33, 0.4, 0.28)
+			var seg: Vector2 = (_shrine_pos - _plate_pos) / 6.0
+			for i: int in [0, 2, 4]:
+				draw_line(_plate_pos + seg * i, _plate_pos + seg * (i + 1), dead_col, 1.0)
+			draw_texture_rect_region(PLATE_TEX, plate_rect, src_up, Color(0.55, 0.58, 0.65))
+			return
+		# Thin rune line between the pressure plate and the shrine
+		var line_col: Color = Color(0.55, 0.98, 1.0, 0.72) if _plate_pressed else Color(0.35, 0.42, 0.55, 0.35)
 		draw_line(_plate_pos, _shrine_pos, line_col, 2.0 if _plate_pressed else 1.0)
-		var f: int = 1 if (_plate_pressed or solved) else 0
+		var f: int = 1 if _plate_pressed else 0
 		var src: Rect2 = Rect2(float(f * 16), 0.0, 16.0, 16.0)
-		draw_texture_rect_region(PLATE_TEX, Rect2(_plate_pos - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), src, Color.WHITE)
+		draw_texture_rect_region(PLATE_TEX, plate_rect, src, Color.WHITE)
 	elif kind == Kind.OBELISK_SEAL and not solved:
 		var pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.005)
 		draw_arc(Vector2.ZERO, 12.0 + pulse * 1.5, 0.0, TAU, 24, Color(0.48, 0.9, 1.0, 0.25 + 0.2 * pulse), 1.2)

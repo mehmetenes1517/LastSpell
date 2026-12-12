@@ -125,6 +125,13 @@ var hollow_shards: int = 0
 var hollow_souls: int = 0
 ## Boss çekirdekleri (core_id -> görünen ad). Tüccarda harcanmaz, kalıcı kalır!
 var boss_cores: Dictionary = {}
+## Spendable Boss Cores for the Grimoire's Bond Tree (+1 per core picked up)
+var core_charges: int = 0
+## Bond Tree "Unbroken Vessel": frozen body takes half damage + shield on Rip-Out
+var vessel_enabled: bool = false
+const VESSEL_SHIELD_TIME: float = 1.5
+var _vessel_shield: float = 0.0
+var _vessel_debt: float = 0.0
 ## Seviye geçişi gibi anlarda girdiyi kapatır
 var controls_locked: bool = false
 ## Büyücü bedenine sarılan düşman (Gülümseyen Ayartıcı). Doluyken büyücü kıpırdayamaz.
@@ -253,6 +260,7 @@ func _physics_process(delta: float) -> void:
 	_attack_flash = maxf(_attack_flash - delta, 0.0)
 	_invuln_timer = maxf(_invuln_timer - delta, 0.0)
 	_dash_timer = maxf(_dash_timer - delta, 0.0)
+	_vessel_shield = maxf(_vessel_shield - delta, 0.0)
 	_dash_cd = maxf(_dash_cd - delta, 0.0)
 
 	if is_dead:
@@ -302,6 +310,10 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void
 	# Dash, şiddetli Yank-Back veya İhanet atılışı sırasında dokunulmazsın
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0 or _yanking_back or _betrayal_active:
 		return
+	if vessel_enabled and _is_body_hit(from_pos):
+		amount = _vessel_filter(amount)
+		if amount <= 0:
+			return
 	health = maxi(health - amount, 0)
 	_invuln_timer = invulnerable_time
 	var dir: Vector2 = (global_position - from_pos).normalized()
@@ -321,6 +333,30 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void
 		cam.hitstop(0.05)
 	if health <= 0:
 		_die()
+
+
+## Is this hit aimed at the frozen Wizard body (Overn out, source closer to the body)?
+func _is_body_hit(from_pos: Vector2) -> bool:
+	if form != Form.WARRIOR or _frozen_mage == null or not is_instance_valid(_frozen_mage):
+		return false
+	return from_pos.distance_to(_frozen_mage.global_position) < from_pos.distance_to(global_position)
+
+
+## Unbroken Vessel: shield right after Rip-Out, otherwise half damage. Fractions carry over,
+## so a stream of 1-damage hits only costs every second hit.
+func _vessel_filter(amount: int) -> int:
+	var body_pos: Vector2 = _frozen_mage.global_position
+	if _vessel_shield > 0.0:
+		if get_parent() != null:
+			HitSparks.spawn(get_parent(), body_pos + Vector2(0, -14), Color(1.0, 0.9, 0.55), 5)
+		return 0
+	_vessel_debt += float(amount) * 0.5
+	var dealt: int = floori(_vessel_debt)
+	_vessel_debt -= float(dealt)
+	if dealt <= 0 and get_parent() != null:
+		HitSparks.spawn(get_parent(), body_pos + Vector2(0, -14), Color(1.0, 0.9, 0.55), 3)
+		_invuln_timer = invulnerable_time * 0.5
+	return dealt
 
 
 ## Büyücünün bedeni: büyücü kontroldeyse oyuncunun kendisi, Overn dışarıdaysa donmuş beden.
@@ -866,6 +902,8 @@ func _release_warrior() -> void:
 	get_parent().add_child(_frozen_mage)
 	_frozen_mage.reset_physics_interpolation()
 	_refresh_held_visual()
+	if vessel_enabled:
+		_vessel_shield = VESSEL_SHIELD_TIME
 
 	form = Form.WARRIOR
 	_attack_timer = 0.0
@@ -1210,7 +1248,20 @@ func add_boss_core(core_id: String, display_name: String = "") -> void:
 	if core_id == "":
 		return
 	boss_cores[core_id] = display_name if display_name != "" else core_id
+	core_charges += 1
 	inventory_changed.emit()
+
+
+func spend_core_charges(amount: int) -> bool:
+	if amount < 0 or core_charges < amount:
+		return false
+	core_charges -= amount
+	inventory_changed.emit()
+	return true
+
+
+func is_vessel_shielded() -> bool:
+	return vessel_enabled and _vessel_shield > 0.0 and has_frozen_mage()
 
 
 func has_boss_core(core_id: String) -> bool:
@@ -1222,6 +1273,7 @@ func reset_inventory() -> void:
 	hollow_shards = 0
 	hollow_souls = 0
 	boss_cores.clear()
+	core_charges = 0
 	gold_changed.emit(gold)
 	inventory_changed.emit()
 

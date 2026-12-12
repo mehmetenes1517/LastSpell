@@ -127,10 +127,14 @@ func _update_danger(delta: float) -> void:
 func _draw() -> void:
 	# Gölge
 	draw_rect(Rect2(-6, -2, 12, 4), Color(0, 0, 0, 0.25))
-	# Ayak altında soğuk hale (tehlikede kızarır)
+	# Ayak altında soğuk hale (tehlikede kızarır; Unbroken Vessel kalkanı aktifken altın-camgöbeği parlar)
 	var r: float = 9.0 + sin(_t * 3.0) * 0.8
 	var ring_col: Color = Color(0.75, 0.75, 0.78, 0.35).lerp(Color(1.0, 0.2, 0.25, 0.85), danger_intensity)
 	draw_arc(Vector2(0, -1), r, 0.0, TAU, 24, ring_col, 1.0 + danger_intensity * 1.2)
+	if link_target is Player and (link_target as Player).is_vessel_shielded():
+		var pulse: float = 0.7 + 0.3 * sin(_t * 14.0)
+		draw_arc(Vector2(0, -14), 14.0 + pulse * 1.2, 0.0, TAU, 28, Color(1.0, 0.9, 0.55, 0.78 * pulse), 1.6)
+		draw_arc(Vector2(0, -14), 11.5, 0.0, TAU, 24, Color(0.55, 0.96, 1.0, 0.45 * pulse), 1.0)
 	# Menzil sınırı (savaşçı sınıra yaklaştıkça belirginleşir)
 	var tension: float = 0.0
 	var corr_ratio: float = 0.0

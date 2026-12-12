@@ -13,6 +13,7 @@ var soul_tether: SoulTetherSkill
 var hollow_husk: HollowHuskSkill
 var blade_bound: BladeBoundSkill
 var reaper_whirl: ReaperWhirlSkill
+var searing_bond: SearingBond
 
 var _last_hint: String = ""
 
@@ -49,6 +50,11 @@ func setup(p_player: Player) -> void:
 	add_child(reaper_whirl)
 	reaper_whirl.setup(player)
 	reaper_whirl.state_changed.connect(_emit_hint)
+
+	searing_bond = SearingBond.new()
+	searing_bond.name = "SearingBond"
+	add_child(searing_bond)
+	searing_bond.setup(player)
 
 	player.form_changed.connect(func(_f: Player.Form) -> void: _emit_hint())
 	player.respawned.connect(reset_runtime_skills)
@@ -96,6 +102,13 @@ func _sync_passives_and_hint() -> void:
 		reaper_whirl.cooldown = maxf(0.55, 1.15 - float(lv_w - 1) * 0.15)
 		reaper_whirl.radius = 46.0 + float(lv_w - 1) * 5.0
 		reaper_whirl.damage = 3 + (1 if lv_w >= 3 else 0) + (1 if lv_w >= 5 else 0)
+	# Bond Tree (Boss Cores)
+	if searing_bond != null:
+		searing_bond.enabled = grimoire.has_tree_node("searing_bond")
+	if soul_tether != null:
+		soul_tether.echo_sever_enabled = grimoire.has_tree_node("echoing_sever")
+	if player != null:
+		player.vessel_enabled = grimoire.has_tree_node("unbroken_vessel")
 	if player != null:
 		player.darkness_recover_time = 3.5 if res_on else 6.0
 	_emit_hint()

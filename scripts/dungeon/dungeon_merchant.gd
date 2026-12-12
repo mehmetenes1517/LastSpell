@@ -11,6 +11,8 @@ const FRAME_SIZE: int = 32
 const IDLE_FRAMES: int = 4
 const VANISH_FRAMES: int = 4
 const VANISH_DURATION: float = 0.56
+## Second melee hit inside this window (seconds) makes him vanish
+const WARN_WINDOW: float = 2.5
 
 var _t: float = 0.0
 var _player_near: bool = false
@@ -18,6 +20,8 @@ var _vanishing: bool = false
 var _vanish_t: float = 0.0
 var _col: CollisionShape2D
 var _hint: Label
+var _warn_t: float = 0.0
+var _flinch: float = 0.0
 
 
 func _ready() -> void:
@@ -49,6 +53,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_warn_t = maxf(_warn_t - delta, 0.0)
+	_flinch = maxf(_flinch - delta * 4.0, 0.0)
 	if _vanishing:
 		_vanish_t += delta
 		_hint.modulate.a = 0.0
@@ -77,17 +83,28 @@ func interact(_player: Node) -> void:
 			h.merchant_ui.open_shop()
 
 
-## Saldırıya uğrarsa savaşmaz: anında beyaz sis bulutuna dağılıp kaybolur!
+## He never fights back. A deliberate melee strike makes him flinch and warn you;
+## a second strike within the warning window and he dissolves into white mist for good.
+## Spells (Soul Tether clicks) and AoE skills (Whirl, Shatter, Razor Chain...) are ignored,
+## so the only shop of the run can't be lost to a stray click or splash.
 func hit_by_melee(_attacker: Node) -> void:
-	_vanish_into_fog()
+	if _vanishing:
+		return
+	if _warn_t > 0.0:
+		_vanish_into_fog()
+		return
+	_warn_t = WARN_WINDOW
+	_flinch = 1.0
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), global_position + Vector2(0, -12), Color(0.92, 0.96, 1.0), 4)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -34), "DON'T!", Color(0.85, 0.95, 1.0), 8)
 
 
 func hit_by_spell(_spell: Node) -> void:
-	_vanish_into_fog()
+	pass
 
 
 func take_skill_damage(_amount: int, _knockback: Vector2, _source: String = "skill", _attacker: Node = null) -> bool:
-	_vanish_into_fog()
 	return false
 
 
@@ -128,4 +145,7 @@ func _draw() -> void:
 	# Satır 0: 4 kare sakin bekleme animasyonu (32x32)
 	var idx: int = int(floor(_t * 4.5)) % IDLE_FRAMES
 	var src: Rect2 = Rect2(float(idx * FRAME_SIZE), 0.0, float(FRAME_SIZE), float(FRAME_SIZE))
-	draw_texture_rect_region(SHEET_TEX, Rect2(-16.0, -30.0, 32.0, 32.0), src)
+	# Flinch: small shake + pale flash right after a warning hit
+	var shake: float = sin(_t * 70.0) * 1.5 * _flinch
+	var tint: Color = Color.WHITE.lerp(Color(1.4, 1.4, 1.6), _flinch)
+	draw_texture_rect_region(SHEET_TEX, Rect2(-16.0 + shake, -30.0, 32.0, 32.0), src, tint)

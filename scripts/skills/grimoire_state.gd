@@ -1,7 +1,8 @@
 class_name GrimoireState
 extends Node
 ## Yaşlı Büyücü'nün güncellenmiş Hollow Grimoire'ı (OOP yetenek & yükseltme yöneticisi).
-## - Yeni büyüler: Zindan Tüccarı'ndan Altın + Hollow Parçası (+ kalıcı Boss Çekirdeği) ile açılır.
+## - Yeni büyüler: Zindan Tüccarı'ndan Altın + Hollow Parçası (+ Hollow Ruhu) ile açılır.
+## - Bond Tree: Yalnızca Boss / Warden Çekirdekleri (Player.core_charges) harcanarak açılır.
 ## - Mevcut büyü yükseltmeleri (Lv 1 -> Maks Lv 5):
 ##   * Lv 1->2 ve Lv 2->3: Altın + 1 düşüş tipi (Hollow Parçası)
 ##   * Lv 3->4 ve Lv 4->5 (3. seviyeden sonra): Altın + 2 düşüş tipi (Hollow Parçası + Hollow Ruhu)
@@ -100,18 +101,47 @@ const PAGES: Array[Dictionary] = [
 		"title": "Unsevered Echo",
 		"side": "overn",
 		"key": "PASSIVE",
-		"unlock_level": 99,
+		"unlock_level": 5,
 		"cost": 40,
 		"shard_cost": 6,
-		"required_core": "unsevered_core",
-		"required_core_name": "Unsevered Core",
+		"soul_cost": 2,
+		"required_core": "",
+		"required_core_name": "",
 		"upgradeable": false,
 		"desc": "+4s Soul Tether duration, +1 bonus damage on chained foes, and faster Corruption purge."
 	},
 ]
 
+## Bond Tree: permanent nodes bought ONLY with Boss Cores (Player.core_charges).
+## Warden Cores drop from each floor's portal guardians, the Unsevered Core from the final boss.
+## Searing Bond is the root; the other two need it first.
+const TREE: Array[Dictionary] = [
+	{
+		"id": "searing_bond",
+		"title": "Searing Bond",
+		"cores": 1,
+		"requires": "",
+		"desc": "The Wizard-Overn bond burns every Hollow that touches it.",
+	},
+	{
+		"id": "echoing_sever",
+		"title": "Echoing Sever",
+		"cores": 1,
+		"requires": "searing_bond",
+		"desc": "Chain finales hit +2 and echo a second, wider shockwave.",
+	},
+	{
+		"id": "unbroken_vessel",
+		"title": "Unbroken Vessel",
+		"cores": 1,
+		"requires": "searing_bond",
+		"desc": "The frozen body takes half damage and is shielded on Rip-Out.",
+	},
+]
+
 var _unlocked: Dictionary = {}      ## page_id -> true
 var _spell_levels: Dictionary = {}  ## page_id -> int (1..5)
+var _tree: Dictionary = {}          ## tree node id -> true
 
 
 func _ready() -> void:
@@ -121,6 +151,7 @@ func _ready() -> void:
 func reset_to_start() -> void:
 	_unlocked.clear()
 	_spell_levels.clear()
+	_tree.clear()
 	_unlocked["soul_tether"] = true
 	_spell_levels["soul_tether"] = 1
 	changed.emit()
@@ -171,7 +202,7 @@ func unlock_for_level(level: int) -> Array[Dictionary]:
 	return newly_unlocked
 
 
-# ---------- Yeni Büyü Satın Alma (Altın + Parça + kalıcı Boss Çekirdeği) ----------
+# ---------- Yeni Büyü Satın Alma (Altın + Parça + Ruh — Boss Çekirdeği GEREKMEZ) ----------
 
 func can_buy_page(page_id: String, player: Player) -> bool:
 	if player == null or is_unlocked(page_id):
@@ -181,10 +212,8 @@ func can_buy_page(page_id: String, player: Player) -> bool:
 		return false
 	var gold_cost: int = int(data.get("cost", 0))
 	var shard_cost: int = int(data.get("shard_cost", 0))
-	var req_core: String = String(data.get("required_core", ""))
-	if player.gold < gold_cost or player.hollow_shards < shard_cost:
-		return false
-	if req_core != "" and not player.has_boss_core(req_core):
+	var soul_cost: int = int(data.get("soul_cost", 0))
+	if player.gold < gold_cost or player.hollow_shards < shard_cost or player.hollow_souls < soul_cost:
 		return false
 	return true
 
@@ -195,8 +224,50 @@ func try_buy_page(page_id: String, player: Player) -> bool:
 	var data: Dictionary = get_page(page_id)
 	player.set_gold(player.gold - int(data.get("cost", 0)))
 	player.spend_hollow_shards(int(data.get("shard_cost", 0)))
-	# Boss Çekirdeği harcanmaz, kalıcı kalır!
+	var soul_cost: int = int(data.get("soul_cost", 0))
+	if soul_cost > 0:
+		player.spend_hollow_souls(soul_cost)
 	return unlock_page(page_id, true)
+
+
+# ---------- Bond Tree (Boss Cores only) ----------
+
+func get_tree_node(node_id: String) -> Dictionary:
+	for n: Dictionary in TREE:
+		if n["id"] == node_id:
+			return n
+	return {}
+
+
+func has_tree_node(node_id: String) -> bool:
+	return _tree.get(node_id, false)
+
+
+## "owned" | "available" (requirements met, may still lack cores) | "locked" (parent missing)
+func tree_node_state(node_id: String) -> String:
+	if has_tree_node(node_id):
+		return "owned"
+	var data: Dictionary = get_tree_node(node_id)
+	var req: String = String(data.get("requires", ""))
+	if req != "" and not has_tree_node(req):
+		return "locked"
+	return "available"
+
+
+func can_buy_tree_node(node_id: String, player: Player) -> bool:
+	if player == null or tree_node_state(node_id) != "available":
+		return false
+	return player.core_charges >= int(get_tree_node(node_id).get("cores", 1))
+
+
+func try_buy_tree_node(node_id: String, player: Player) -> bool:
+	if not can_buy_tree_node(node_id, player):
+		return false
+	if not player.spend_core_charges(int(get_tree_node(node_id).get("cores", 1))):
+		return false
+	_tree[node_id] = true
+	changed.emit()
+	return true
 
 
 # ---------- Mevcut Büyü Yükseltme (Lv 1..5) ----------

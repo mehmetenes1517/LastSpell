@@ -25,6 +25,10 @@ var anchors: Array[Node2D] = []
 var anchor_a: Node2D = null
 var anchor_b: Node2D = null
 var shatter_enabled: bool = false
+## Bond Tree "Echoing Sever": finale +2 damage and a second, wider shockwave
+var echo_sever_enabled: bool = false
+const ECHO_SEVER_RADIUS: float = 84.0
+const ECHO_SEVER_DAMAGE: int = 2
 var razor_chain_enabled: bool = false
 var razor_damage: int = 1
 var _tether_timer: float = 0.0
@@ -481,6 +485,8 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 		chain_hits += 1
 		var is_last: bool = (i == wave.size() - 1) and chain_hits >= 3
 		var dmg_now: int = mirror_dmg + (1 if is_last else 0)
+		if is_last and echo_sever_enabled:
+			dmg_now += ECHO_SEVER_DAMAGE
 
 		_cascade_flashes.append({ "from": from_pos, "to": tgt_pos, "alpha": 1.0 })
 		_pulse_flash = 1.0
@@ -506,9 +512,31 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 			Sfx.play_at(owner_player, tgt_pos, SFX_FINALE, -1.0, 0.02, 0.54)
 			if cam != null:
 				cam.hitstop(0.16, 0.16)
+			if echo_sever_enabled:
+				_echo_sever(world, tgt_pos)
 
 	_cascading = false
 	_validate_anchors()
+
+
+## Echoing Sever: a beat after the finale pop, a second wider ring hits everything around it
+func _echo_sever(world: Node, center: Vector2) -> void:
+	await get_tree().create_timer(0.14, false).timeout
+	if not is_inside_tree() or owner_player == null or not is_instance_valid(owner_player):
+		return
+	CascadePopFx.spawn(world, center, true, 1.9)
+	PvfxBurst.spawn_boss_roar(world, center, 0.7, Color(0.6, 1.0, 1.0, 0.9))
+	Sfx.play_at(owner_player, center, SFX_FINALE, -4.0, 0.02, 0.4)
+	for n: Node in get_tree().get_nodes_in_group("enemy"):
+		var other: Node2D = n as Node2D
+		if other == null or not is_instance_valid(other) or not _is_target_alive(other):
+			continue
+		if _anchor_pos(other).distance_to(center) <= ECHO_SEVER_RADIUS and other.has_method("take_mirrored_damage"):
+			other.take_mirrored_damage(ECHO_SEVER_DAMAGE, center)
+			HitSparks.spawn(world, _anchor_pos(other), Color(0.65, 1.0, 1.0), 4)
+	var cam: GameCamera = GameCamera.get_current(owner_player)
+	if cam != null:
+		cam.add_trauma(0.4)
 
 
 func _on_linked_enemy_died(enemy: Node2D) -> void:

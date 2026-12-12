@@ -153,13 +153,10 @@ func refresh() -> void:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
 	_wallet_label.text = "%dG   |   Shards: %d   |   Souls: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
-	if player.boss_cores.is_empty():
-		_cores_label.text = "Core: None"
+	if player.core_charges <= 0:
+		_cores_label.text = "Bond Cores: 0  (Grimoire [TAB])"
 	else:
-		var names: PackedStringArray = PackedStringArray()
-		for k: String in player.boss_cores:
-			names.append(String(player.boss_cores[k]))
-		_cores_label.text = "Core (kept): " + ", ".join(names)
+		_cores_label.text = "Bond Cores: %d  (Spend in Grimoire [TAB])" % player.core_charges
 
 	for c: Node in _list_box.get_children():
 		c.queue_free()
@@ -170,10 +167,10 @@ func refresh() -> void:
 		if grim.is_unlocked(pid) and bool(p.get("upgradeable", false)):
 			_list_box.add_child(_build_upgrade_row(p, grim))
 
-	_add_section_header("NEW SPELLS  (Boss Core is never consumed)", Color(0.95, 0.78, 0.45))
+	_add_section_header("NEW SPELLS  (Gold + Shards + Souls)", Color(0.95, 0.78, 0.45))
 	for p: Dictionary in GrimoireState.PAGES:
 		var pid: String = String(p["id"])
-		if int(p.get("cost", 0)) <= 0 and int(p.get("shard_cost", 0)) <= 0 and String(p.get("required_core", "")) == "":
+		if int(p.get("cost", 0)) <= 0 and int(p.get("shard_cost", 0)) <= 0 and int(p.get("soul_cost", 0)) <= 0:
 			continue
 		if not grim.is_unlocked(pid):
 			_list_box.add_child(_build_unlock_row(p, grim))
@@ -247,11 +244,10 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	var pid: String = String(page["id"])
 	var gold_cost: int = int(page.get("cost", 0))
 	var shard_cost: int = int(page.get("shard_cost", 0))
-	var req_core: String = String(page.get("required_core", ""))
-	var req_core_name: String = String(page.get("required_core_name", req_core))
+	var soul_cost: int = int(page.get("soul_cost", 0))
 	var can_buy: bool = grim.can_buy_page(pid, player)
 
-	var border: Color = Color(0.55, 0.95, 1.0, 0.9) if req_core != "" else Color(0.35, 0.36, 0.48, 0.8)
+	var border: Color = Color(0.55, 0.95, 1.0, 0.85) if soul_cost > 0 else Color(0.35, 0.36, 0.48, 0.8)
 	var card: PanelContainer = _make_card(Color(0.11, 0.1, 0.15, 0.94), border)
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
@@ -273,6 +269,8 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 		cost_parts.append("%dG" % gold_cost)
 	if shard_cost > 0:
 		cost_parts.append("%d Shards" % shard_cost)
+	if soul_cost > 0:
+		cost_parts.append("%d Souls" % soul_cost)
 	var btn: Button = Button.new()
 	btn.text = "Buy (" + " + ".join(cost_parts) + ")"
 	btn.disabled = not can_buy
@@ -283,12 +281,7 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	top.add_child(btn)
 
 	var desc: Label = Label.new()
-	var desc_txt: String = String(page["desc"])
-	if req_core != "":
-		var has_it: bool = player.has_boss_core(req_core)
-		var tag: String = "✓ Owned (kept)" if has_it else "✗ Required (kept)"
-		desc_txt += "\n[%s: %s]" % [req_core_name, tag]
-	desc.text = desc_txt
+	desc.text = String(page["desc"])
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 7)
 	desc.add_theme_color_override("font_color", Color(0.74, 0.8, 0.88))
