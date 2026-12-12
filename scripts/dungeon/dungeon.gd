@@ -574,14 +574,12 @@ func _populate_rooms() -> void:
 		var c: Vector2 = tile_to_world(_room_center(r))
 		match r.type:
 			DungeonLayout.RoomType.START:
-				# Oyuncu giriş portalından çıkar; kontrol noktası sağda, tabela solda
+				# Oyuncu giriş portalından çıkar; ilk kontrol noktası otomatik yanarak işlevini görsel anlatır
 				entry_portal = Portal.new()
 				entry_portal.entry = true
 				entry_portal.position = c + Vector2(0, -6)
 				content.add_child(entry_portal)
-				_spawn_checkpoint(c + Vector2(40, 2))
-				_spawn_block(TestBlock.Kind.SIGN, c + Vector2(-48, -20), Vector2(16, 14),
-					"Kontrol noktasını yak (E). Ölürsen son yaktığın noktada doğarsın.")
+				_spawn_checkpoint(c + Vector2(40, 2), true)
 			DungeonLayout.RoomType.CHECKPOINT:
 				_spawn_checkpoint(c + Vector2(0, 4))
 			DungeonLayout.RoomType.BOSS:
@@ -592,8 +590,9 @@ func _populate_rooms() -> void:
 				_populate_typed_room(r)
 
 
-func _spawn_checkpoint(pos: Vector2) -> void:
+func _spawn_checkpoint(pos: Vector2, auto_lit: bool = false) -> void:
 	var cp: Checkpoint = Checkpoint.new()
+	cp.start_lit = auto_lit
 	cp.position = pos
 	content.add_child(cp)
 

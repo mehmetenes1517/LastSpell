@@ -9,6 +9,7 @@ const FRAMES: SpriteFrames = preload("res://Assets/Animations/checkpoint_frames.
 const FEET_OFFSET: float = -19.0   ## 24x40 karede ayaklar alt kenardan 1 px yukarıda
 
 @export var spawn_offset: Vector2 = Vector2(0, 18)
+@export var start_lit: bool = false
 
 var is_lit: bool = false
 var is_active: bool = false   ## son yakılan = doğma noktası
@@ -26,7 +27,13 @@ func _ready() -> void:
 	_sprite.offset = Vector2(0, FEET_OFFSET)
 	add_child(_sprite)
 	_sprite.animation_finished.connect(_on_animation_finished)
-	_sprite.play("off")
+	if start_lit:
+		is_lit = true
+		is_active = true
+		_flare = 0.55
+		_sprite.play("ignite")
+	else:
+		_sprite.play("off")
 	if get_node_or_null("CollisionShape2D") == null:
 		var cs: CollisionShape2D = CollisionShape2D.new()
 		cs.name = "CollisionShape2D"
@@ -54,9 +61,6 @@ func interact(player: Node) -> void:
 	if p == null:
 		return
 	if is_lit:
-		var hud: Node = get_tree().get_first_node_in_group("hud")
-		if hud != null and hud.has_method("show_message"):
-			hud.show_message("Bu kontrol noktası zaten yandı", 1.2)
 		return
 	is_lit = true
 	_flare = 0.6
