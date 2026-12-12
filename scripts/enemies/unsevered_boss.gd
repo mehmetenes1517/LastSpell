@@ -77,7 +77,7 @@ func _enemy_process(delta: float) -> void:
 		State.DORMANT:
 			_telegraph_k = 0.0
 			_jitter = 0.0
-			if p_ok and dist < wake_radius:
+			if p_ok and is_in_same_room_as(_target.global_position) and dist < wake_radius:
 				state = State.IDLE
 				_state_timer = 1.0
 				Sfx.play_at(self, global_position, SFX_HUM, -4.0, 0.04, 0.55)

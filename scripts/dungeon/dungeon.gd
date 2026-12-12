@@ -116,7 +116,10 @@ var _guards_left: int = 0
 var _fade_rect: ColorRect
 var _transitioning: bool = false
 var _last_portal_hint_ms: int = 0
-var _cleared_rooms: Dictionary = {}   ## Vector2i -> true
+var _cleared_rooms: Dictionary = {}         ## Vector2i -> true
+var _pending_encounters: Dictionary = {}    ## Vector2i -> Array[Dictionary] (odaya girince doğacak düşmanlar)
+var _encounter_templates: Dictionary = {}   ## Vector2i -> Array[Dictionary] (ölüp doğunca oda sıfırlama yedeği)
+var _active_room_enemies: Array[Enemy] = [] ## Şu an kilitli odada aktif olan düşmanlar
 var _locked_cell: Vector2i = Vector2i(9999, 9999)
 var _is_room_locked: bool = false
 var _lock_gates: Array[RoomLockGate] = []
@@ -266,6 +269,9 @@ func _clear() -> void:
 	entry_portal = null
 	_guards_left = 0
 	_cleared_rooms.clear()
+	_pending_encounters.clear()
+	_encounter_templates.clear()
+	_active_room_enemies.clear()
 	_locked_cell = Vector2i(9999, 9999)
 	_is_room_locked = false
 	_lock_gates.clear()
@@ -274,16 +280,23 @@ func _clear() -> void:
 
 
 func _on_player_respawned() -> void:
-	# Oyuncu kilitli odada ölürse kapıları hemen aç (softlock önlemi)
+	# Oyuncu kilitli odada ölürse kapıları aç ve o odanın henüz bitmemiş düşmanlarını tekrar girişte doğacak şekilde sıfırla
 	if _is_room_locked:
+		var failed_cell: Vector2i = _locked_cell
 		_unlock_current_room(false)
+		for e: Enemy in _active_room_enemies:
+			if is_instance_valid(e):
+				e.queue_free()
+		_active_room_enemies.clear()
+		if _encounter_templates.has(failed_cell):
+			_pending_encounters[failed_cell] = (_encounter_templates[failed_cell] as Array).duplicate(true)
 
 
 func _count_living_enemies_in_cell(cell: Vector2i) -> int:
 	var n: int = 0
 	for node: Node in get_tree().get_nodes_in_group("enemy"):
 		var e: Node2D = node as Node2D
-		if e == null or not is_instance_valid(e):
+		if e == null or not is_instance_valid(e) or e.is_queued_for_deletion():
 			continue
 		if e.has_method("is_alive") and not e.is_alive():
 			continue
@@ -292,12 +305,20 @@ func _count_living_enemies_in_cell(cell: Vector2i) -> int:
 	return n
 
 
+func _has_living_locked_enemies() -> bool:
+	for e: Enemy in _active_room_enemies:
+		if is_instance_valid(e) and not e.is_queued_for_deletion() and e.is_alive():
+			return true
+	return _count_living_enemies_in_cell(_locked_cell) > 0
+
+
 func _update_room_lockdown(cell: Vector2i) -> void:
 	if layout == null or player == null or player.is_dead or _transitioning:
 		return
 	if _is_room_locked:
-		if _count_living_enemies_in_cell(_locked_cell) <= 0:
+		if not _has_living_locked_enemies():
 			_cleared_rooms[_locked_cell] = true
+			_active_room_enemies.clear()
 			_unlock_current_room(true)
 		return
 	if _cleared_rooms.has(cell):
@@ -308,7 +329,7 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 	if r.type == DungeonLayout.RoomType.START or r.type == DungeonLayout.RoomType.CHECKPOINT:
 		_cleared_rooms[cell] = true
 		return
-	# Oyuncu kapı eşiğini güvenle geçip odanın içine girince kilitle (kapının içinde sıkışma olmaz)
+	# Oyuncu kapı eşiğini güvenle geçip odanın içine girince kapıları kilitle ve düşmanları doğur
 	var inner_world: Rect2 = Rect2(
 		Vector2(r.rect.position * TILE) + Vector2(18.0, 18.0),
 		Vector2(r.rect.size * TILE) - Vector2(36.0, 36.0)
@@ -319,8 +340,50 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 		return
 	if player.has_frozen_mage() and not inner_world.has_point(player.get_frozen_mage_pos()):
 		return
-	if _count_living_enemies_in_cell(cell) > 0:
+	var has_pending: bool = _pending_encounters.has(cell) and not (_pending_encounters[cell] as Array).is_empty()
+	var has_living: bool = _count_living_enemies_in_cell(cell) > 0
+	if has_pending or has_living:
 		_lock_room(r)
+		if has_pending:
+			_spawn_room_encounter(r)
+	else:
+		_cleared_rooms[cell] = true
+
+
+func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
+	var cell: Vector2i = r.grid_pos
+	var entries: Array = _pending_encounters.get(cell, [])
+	_pending_encounters.erase(cell)
+	_active_room_enemies.clear()
+	if r.type == DungeonLayout.RoomType.PORTAL:
+		_guards_left = entries.size()
+	var safe_min: Vector2 = Vector2((r.rect.position + Vector2i(2, 2)) * TILE)
+	var safe_max: Vector2 = Vector2((r.rect.end - Vector2i(2, 2)) * TILE)
+	var room_mid: Vector2 = tile_to_world(_room_center(r))
+	for item: Dictionary in entries:
+		var scene: PackedScene = item["scene"] as PackedScene
+		var pos: Vector2 = item["pos"] as Vector2
+		var is_guard: bool = bool(item.get("is_guard", false))
+		# Oyuncunun tam üstünde doğmasın: çok yakınsa odanın karşı tarafına doğru kaydır
+		if player != null and pos.distance_to(player.global_position) < 52.0:
+			var away: Vector2 = (room_mid - player.global_position)
+			if away.length_squared() < 4.0:
+				away = Vector2.UP
+			pos = (player.global_position + away.normalized() * 68.0).clamp(safe_min, safe_max)
+		var enemy: Enemy = scene.instantiate() as Enemy
+		enemy.position = pos
+		enemy._spawn_grace = 0.32
+		content.add_child(enemy)
+		if is_guard:
+			enemy.died.connect(_on_guard_died)
+		_active_room_enemies.append(enemy)
+		# Boşluk sisinden belirme efekti
+		HitSparks.spawn(content, pos + Vector2(0, -10), Color(0.62, 0.94, 1.0), 7)
+		enemy.modulate.a = 0.0
+		enemy.scale = Vector2(0.65, 1.25)
+		var tw: Tween = enemy.create_tween().set_parallel(true)
+		tw.tween_property(enemy, "modulate:a", 1.0, 0.25)
+		tw.tween_property(enemy, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _lock_room(r: DungeonLayout.Room) -> void:
@@ -637,11 +700,9 @@ func _build_portal_room(r: DungeonLayout.Room, c: Vector2) -> void:
 		_try_spawn_at(center + Vector2i(s.x * 7, s.y * 4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 	var depth: int = _effective_depth(r) + 2
 	var count: int = _scaled_count(2 + level)
-	var guards: Array[Enemy] = _spawn_enemies(inner, used, count, depth, [_pick_elite(depth)])
-	_guards_left = guards.size()
-	for g: Enemy in guards:
-		g.died.connect(_on_guard_died)
-	if guards.is_empty():
+	var queued: int = _queue_room_enemies(r.grid_pos, inner, used, count, depth, [_pick_elite(depth)], true)
+	_guards_left = queued
+	if queued == 0:
 		portal.open()
 
 
@@ -723,7 +784,7 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 	if r.distance <= 1:
 		count = mini(count, 2)
 		forced = []
-	_spawn_enemies(inner, used, count, depth, forced)
+	_queue_room_enemies(r.grid_pos, inner, used, count, depth, forced, false)
 
 
 ## Düşman sayısını yoğunluk çarpanıyla ölçekler. Küçük sayılarda da çarpanın etkisi görünsün diye
@@ -745,9 +806,9 @@ func _pick_elite(depth: int) -> PackedScene:
 	return options[rng.randi() % options.size()]
 
 
-## Odaya düşman yerleştirir. forced: önce bu sahneler, kalanı havuzdan. Yerleşenleri döndürür.
-func _spawn_enemies(inner: Rect2i, used: Dictionary, count: int, depth: int, forced: Array = []) -> Array[Enemy]:
-	var spawned: Array[Enemy] = []
+## Odaya girildiğinde doğacak düşmanları planlar (oda kilitlenmeden önce dışarı taşamazlar!).
+func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false) -> int:
+	var planned: Array[Dictionary] = []
 	var type_counts: Dictionary = {}
 	var queue: Array = forced.duplicate()
 	for i: int in count + forced.size():
@@ -768,12 +829,16 @@ func _spawn_enemies(inner: Rect2i, used: Dictionary, count: int, depth: int, for
 			for dx: int in range(-1, 2):
 				for dy: int in range(-1, 2):
 					used[t + Vector2i(dx, dy)] = true
-			var enemy: Enemy = scene.instantiate() as Enemy
-			enemy.position = Vector2(t * TILE) + Vector2(TILE * 0.5, TILE)
-			content.add_child(enemy)
-			spawned.append(enemy)
+			planned.append({
+				"scene": scene,
+				"pos": Vector2(t * TILE) + Vector2(TILE * 0.5, TILE),
+				"is_guard": is_guard,
+			})
 			break
-	return spawned
+	if not planned.is_empty():
+		_pending_encounters[cell] = planned
+		_encounter_templates[cell] = planned.duplicate(true)
+	return planned.size()
 
 
 ## Kapı şeritlerini (oda merkezinden geçen 5 tile'lık artı) boş bırakır.

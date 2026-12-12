@@ -45,6 +45,7 @@ var _jitter: float = 0.0          ## >0 iken sprite titrer
 var _avoid_dir: Vector2 = Vector2.ZERO
 var _avoid_timer: float = 0.0
 var _avoid_side: float = 1.0
+var _spawn_grace: float = 0.0
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var base_sprite_offset: Vector2 = sprite.offset
@@ -72,6 +73,14 @@ func _physics_process(delta: float) -> void:
 	# Önceki karede eklenen savrulmayı çıkar: yoksa yavaşça sönen hızlara (sersemleme,
 	# toparlanma) her karede yeniden eklenip düşman olması gerekenden çok uzağa fırlıyordu.
 	velocity -= _applied_knockback
+	if _spawn_grace > 0.0:
+		_spawn_grace = maxf(_spawn_grace - delta, 0.0)
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_update_visuals()
+		queue_redraw()
+		return
+
 	_enemy_process(delta)
 	_apply_corner_avoidance(delta)
 	velocity += _knockback
@@ -174,8 +183,20 @@ func face(dir: Vector2) -> void:
 		facing_vec = Vector2(0.0, signf(dir.y))
 
 
-## Duvarların arkasındakini görmesin
+func is_in_same_room_as(point: Vector2) -> bool:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+	var d: Dungeon = tree.get_first_node_in_group("dungeon") as Dungeon
+	if d == null:
+		return true
+	return d.world_to_cell(global_position) == d.world_to_cell(point)
+
+
+## Duvarların arkasındakini ve başka odadaki oyuncuyu görmesin
 func can_see(point: Vector2) -> bool:
+	if not is_in_same_room_as(point):
+		return false
 	var q: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
 		global_position + Vector2(0, -6), point + Vector2(0, -6), 1, [get_rid()])
 	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
