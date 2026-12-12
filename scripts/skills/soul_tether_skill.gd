@@ -474,12 +474,16 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 		if not is_inside_tree() or owner_player == null or not is_instance_valid(owner_player):
 			break
 		var entry: Dictionary = wave[i]
-		var target: Node2D = entry.get("target") as Node2D
-		if target == null or not is_instance_valid(target) or not _is_target_alive(target):
+		var raw_target: Variant = entry.get("target")
+		if not is_instance_valid(raw_target):
+			continue
+		var target: Node2D = raw_target as Node2D
+		if target == null or not _is_target_alive(target):
 			continue
 
-		var from_node: Node2D = entry.get("from") as Node2D
-		var from_pos: Vector2 = _anchor_pos(from_node) if (from_node != null and is_instance_valid(from_node)) else (entry.get("from_fallback") as Vector2)
+		var raw_from: Variant = entry.get("from")
+		var from_node: Node2D = (raw_from as Node2D) if is_instance_valid(raw_from) else null
+		var from_pos: Vector2 = _anchor_pos(from_node) if from_node != null else (entry.get("from_fallback") as Vector2)
 		var tgt_pos: Vector2 = _anchor_pos(target)
 
 		chain_hits += 1

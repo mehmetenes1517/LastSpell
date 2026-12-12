@@ -5,6 +5,7 @@ extends Node2D
 ## bodrumda ise yanlış giden ritüelin izleri ve 1. Zindan'a açılan Boşluk Portalı bulunur.
 
 const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
+const VILLAGE_SCENE: String = "res://scenes/village.tscn"
 const TITLE_SCENE: String = "res://scenes/title_screen.tscn"
 const TILESET_TEX: Texture2D = preload("res://Assets/Wizard_House/wizards_house_tileset_256x256.png")
 
@@ -55,6 +56,7 @@ const BASEMENT_OX: int = 24
 
 var _stairs_down: HouseStairs
 var _stairs_up: HouseStairs
+var _front_door: HouseStairs
 var _portal: BasementPortal
 var _fade_rect: ColorRect
 var _transitioning: bool = false
@@ -76,8 +78,13 @@ func _ready() -> void:
 	if hud != null and hud.minimap != null:
 		hud.minimap.visible = false
 
-	# Oyuncuyu 1. Katta yatağının yanına yerleştir (kontrol noktası bildirimi göstermeden)
+	# Oyuncuyu 1. Katta yatağının yanına (veya dış köyden döndüyse ön kapıya) yerleştir
 	var start_pos: Vector2 = _tile_center(3, 3) + Vector2(-8, 12)
+	if GameConfig.house_spawn_at_door:
+		GameConfig.house_spawn_at_door = false
+		start_pos = Vector2(144, 92)
+		if _front_door != null:
+			_front_door.start_cooldown(0.85)
 	player.global_position = start_pos
 	player.respawn_point = start_pos
 	player.facing = Vector2.DOWN
@@ -226,9 +233,12 @@ func _build_first_floor() -> void:
 	# Chest (bottom-left)
 	_add_prop([Vector2i(3, 2)], 1, 1, Vector2(52, 182), true, Vector2(22, 12))
 
-	# Front Door & 2nd Floor Stairs
-	_add_invisible_interact(Vector2(144, 68), Vector2(26, 14),
-		"Only errands outside. I need to sever this bond in the basement first.")
+	# Front Door (exits to Outer Village) & 2nd Floor Stairs
+	_front_door = HouseStairs.new()
+	_front_door.position = Vector2(144, 68)
+	_front_door.configure(Vector2.ZERO, "OAKHAVEN VILLAGE", false, Vector2(24, 14))
+	_front_door.triggered.connect(_on_front_door_triggered)
+	content.add_child(_front_door)
 	_add_invisible_interact(Vector2(240, 68), Vector2(26, 14),
 		"Never went up to the second floor. Don't care to.")
 
@@ -401,6 +411,18 @@ func _on_stairs_triggered(stairs: HouseStairs) -> void:
 	tw_in.tween_property(_fade_rect, "color:a", 0.0, 0.25)
 	await tw_in.finished
 	_transitioning = false
+
+
+func _on_front_door_triggered(_door: HouseStairs) -> void:
+	if _transitioning:
+		return
+	_transitioning = true
+	if player.form != Player.Form.WIZARD:
+		player.switch_form()
+	var tw: Tween = create_tween()
+	tw.tween_property(_fade_rect, "color:a", 1.0, 0.3)
+	await tw.finished
+	get_tree().change_scene_to_file(VILLAGE_SCENE)
 
 
 func _on_portal_entered(_p: Player) -> void:

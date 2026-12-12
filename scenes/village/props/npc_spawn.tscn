@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/village/npc_spawn.gd" id="1_uxvc7"]
+
+[node name="NpcSpawn" type="Marker2D" unique_id=2022101282]
+script = ExtResource("1_uxvc7")

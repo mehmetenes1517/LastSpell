@@ -9,3 +9,5 @@ enum DungeonMode {
 }
 
 static var dungeon_mode: DungeonMode = DungeonMode.FULL
+## True when returning from the Outer Village into the Wizard's House front door
+static var house_spawn_at_door: bool = false
