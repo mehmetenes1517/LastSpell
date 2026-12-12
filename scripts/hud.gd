@@ -7,6 +7,7 @@ extends CanvasLayer
 @onready var gold_counter: GoldCounter = get_node_or_null("Margin/VBox/GoldRow/GoldCounter") as GoldCounter
 @onready var stamina_bar: Range = get_node_or_null("Margin/VBox/StaminaRow/StaminaBar") as Range
 @onready var health_bar: Range = get_node_or_null("Margin/VBox/HealthRow/HealthBar") as Range
+@onready var drop_label: Label = get_node_or_null("Margin/VBox/DropLabel") as Label
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
 
@@ -18,6 +19,7 @@ extends CanvasLayer
 var _message_tween: Tween
 var _bar_reject_flash: float = 0.0
 var grimoire_ui: GrimoireUI
+var merchant_ui: MerchantUI
 var dread_vignette: DreadVignette
 var aim_reticle: AimReticle
 
@@ -36,6 +38,9 @@ func _ready() -> void:
 	grimoire_ui = GrimoireUI.new()
 	grimoire_ui.name = "GrimoireUI"
 	add_child(grimoire_ui)
+	merchant_ui = MerchantUI.new()
+	merchant_ui.name = "MerchantUI"
+	add_child(merchant_ui)
 	if player != null:
 		bind_player(player)
 
@@ -59,8 +64,10 @@ func bind_player(p: Player) -> void:
 	player.health_changed.connect(_on_health_changed)
 	player.stamina_changed.connect(_on_stamina_changed)
 	player.gold_changed.connect(_on_gold_changed)
+	player.inventory_changed.connect(_on_inventory_changed)
 	if gold_counter != null:
 		gold_counter.set_gold(player.gold, false)
+	_on_inventory_changed()
 	player.damaged.connect(func(_amt: int) -> void:
 		if dread_vignette != null:
 			dread_vignette.trigger_hurt())
@@ -69,6 +76,8 @@ func bind_player(p: Player) -> void:
 	player.interacted.connect(_on_player_interacted)
 	if grimoire_ui != null:
 		grimoire_ui.bind_player(player)
+	if merchant_ui != null:
+		merchant_ui.bind_player(player)
 	if aim_reticle != null:
 		aim_reticle.player = player
 	_on_health_changed(player.health, player.max_health)
@@ -161,6 +170,13 @@ func _on_warrior_summon_blocked() -> void:
 func _on_gold_changed(total: int) -> void:
 	if gold_counter != null:
 		gold_counter.set_gold(total, true)
+
+
+func _on_inventory_changed() -> void:
+	if drop_label == null or player == null:
+		return
+	var core_txt: String = "   ★ %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
+	drop_label.text = "◇ %d   ● %d%s" % [player.hollow_shards, player.hollow_souls, core_txt]
 
 
 func _on_stamina_changed(value: float, max_value: float) -> void:

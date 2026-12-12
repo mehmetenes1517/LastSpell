@@ -71,11 +71,12 @@ func _burst() -> void:
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(0.35)
-	# Kendini patlatarak yok olur (patlama karesi + sis)
+	# Kendini patlatarak yok olur (patlama karesi + sis + ganimet)
 	dead = true
 	collision_layer = 0
 	collision_mask = 0
 	_jitter = 0.0
+	_drop_loot()
 	sprite.position = Vector2.ZERO
 	sprite.play("explode")
 	sprite.frame = 2

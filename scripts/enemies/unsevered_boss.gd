@@ -259,13 +259,21 @@ func _on_hurt() -> void:
 		_state_timer = 0.6
 
 
+func _drop_loot() -> void:
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	# Boss Çekirdeği (kalıcı) + Hollow Parçaları + Hollow Ruhları + Altın
+	HollowDrop.burst(parent, position + Vector2(0, -8), HollowDrop.Kind.BOSS_CORE, 1, 1, "unsevered_core", "Unsevered Core")
+	HollowDrop.burst(parent, position + Vector2(0, -8), HollowDrop.Kind.HOLLOW_SHARD, 5, 1)
+	HollowDrop.burst(parent, position + Vector2(0, -8), HollowDrop.Kind.HOLLOW_SOUL, 3, 1)
+	GoldCoin.burst(parent, position, 10, 10)
+
+
 func _on_death() -> void:
 	Sfx.play_at(self, global_position, SFX_DEATH, 0.0, 0.03, 0.7)
 	# Kalan tüm çağrılmış ruhları ve sisleri temizle
 	_clear_summons_and_fx()
-	# Altın yağmuru
-	if get_parent() != null:
-		GoldCoin.burst(get_parent(), position, 12, 10)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(1.0)

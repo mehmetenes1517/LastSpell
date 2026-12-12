@@ -22,7 +22,7 @@ func _ready() -> void:
 func bind_player(p: Player) -> void:
 	player = p
 	if player != null:
-		player.gold_changed.connect(func(_g: int) -> void:
+		player.inventory_changed.connect(func() -> void:
 			if is_open:
 				refresh())
 		if player.hollow_skills != null and player.hollow_skills.grimoire != null:
@@ -149,7 +149,8 @@ func refresh() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
-	_gold_label.text = "Altın: %d" % player.gold
+	var core_tag: String = "  |  Çekirdek: %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
+	_gold_label.text = "%dG  |  Parça: %d  |  Ruh: %d%s" % [player.gold, player.hollow_shards, player.hollow_souls, core_tag]
 
 	for c: Node in _left_box.get_children():
 		c.queue_free()
@@ -164,8 +165,11 @@ func refresh() -> void:
 func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	var pid: String = String(page["id"])
 	var unlocked: bool = grim.is_unlocked(pid)
-	var cost: int = int(page["cost"])
-	var can_afford: bool = player.gold >= cost
+	var cost: int = int(page.get("cost", 0))
+	var shard_cost: int = int(page.get("shard_cost", 0))
+	var req_core: String = String(page.get("required_core", ""))
+	var req_core_name: String = String(page.get("required_core_name", req_core))
+	var can_afford: bool = grim.can_buy_page(pid, player)
 
 	var card: PanelContainer = PanelContainer.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -201,7 +205,7 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 		top.add_child(ok)
 	else:
 		var buy_btn: Button = Button.new()
-		buy_btn.text = "Çöz (%dG)" % cost
+		buy_btn.text = "%dG + %dP" % [cost, shard_cost] if shard_cost > 0 else "%dG" % cost
 		buy_btn.disabled = not can_afford
 		buy_btn.add_theme_font_size_override("font_size", 7)
 		buy_btn.pressed.connect(func() -> void:
@@ -210,7 +214,13 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 		top.add_child(buy_btn)
 
 	var desc: Label = Label.new()
-	desc.text = String(page["desc"]) if unlocked else "Seviye %d'de açılır (veya %d Altın ile erken çöz)." % [int(page["unlock_level"]), cost]
+	if unlocked:
+		desc.text = String(page["desc"])
+	elif req_core != "":
+		var has_c: bool = player.has_boss_core(req_core)
+		desc.text = "Gerekli: %s (%s, harcanmaz) + %dG + %d Parça" % [req_core_name, "Var" if has_c else "Yok", cost, shard_cost]
+	else:
+		desc.text = "Seviye %d'de açılır veya Tüccar'da (%dG + %d Parça)." % [int(page["unlock_level"]), cost, shard_cost]
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 7)
 	desc.add_theme_color_override("font_color", Color(0.75, 0.8, 0.88) if unlocked else Color(0.55, 0.54, 0.62))

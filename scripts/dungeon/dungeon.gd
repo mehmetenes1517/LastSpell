@@ -168,6 +168,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if hud != null and hud.grimoire_ui != null and hud.grimoire_ui.is_open:
 		return
+	if hud != null and hud.merchant_ui != null and hud.merchant_ui.is_open:
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
 
@@ -178,7 +180,7 @@ func _process(_delta: float) -> void:
 			player.hollow_skills.reset_progression()
 		var regen_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
 		generate(0, regen_lvl)
-		player.set_gold(0)
+		player.reset_inventory()
 		_play_arrival()
 		return
 	var cell: Vector2i = world_to_cell(player.global_position)
@@ -574,14 +576,16 @@ func _populate_rooms() -> void:
 		var c: Vector2 = tile_to_world(_room_center(r))
 		match r.type:
 			DungeonLayout.RoomType.START:
-				# Oyuncu giriş portalından çıkar; ilk kontrol noktası otomatik yanarak işlevini görsel anlatır
+				# Oyuncu giriş portalından çıkar; sağda yanan kontrol noktası, solda Zindan Tüccarı
 				entry_portal = Portal.new()
 				entry_portal.entry = true
 				entry_portal.position = c + Vector2(0, -6)
 				content.add_child(entry_portal)
 				_spawn_checkpoint(c + Vector2(40, 2), true)
+				_spawn_merchant(c + Vector2(-46, 2))
 			DungeonLayout.RoomType.CHECKPOINT:
-				_spawn_checkpoint(c + Vector2(0, 4))
+				_spawn_checkpoint(c + Vector2(18, 4))
+				_spawn_merchant(c + Vector2(-30, 4))
 			DungeonLayout.RoomType.BOSS:
 				_build_boss_room(c)
 			DungeonLayout.RoomType.PORTAL:
@@ -595,6 +599,12 @@ func _spawn_checkpoint(pos: Vector2, auto_lit: bool = false) -> void:
 	cp.start_lit = auto_lit
 	cp.position = pos
 	content.add_child(cp)
+
+
+func _spawn_merchant(pos: Vector2) -> void:
+	var m: DungeonMerchant = DungeonMerchant.new()
+	m.position = pos
+	content.add_child(m)
 
 
 func _build_boss_room(c: Vector2) -> void:

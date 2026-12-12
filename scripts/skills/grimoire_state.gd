@@ -1,7 +1,8 @@
 class_name GrimoireState
 extends Node
 ## Yaşlı Büyücü'nün güncellenmiş Hollow Grimoire'ı (OOP yetenek ilerleme yöneticisi).
-## Sayfalar seviyeler ilerledikçe otomatik açılır VEYA toplanan Altın ile erken çözülebilir!
+## Sayfalar seviyeler ilerledikçe otomatik açılır VEYA Zindan Tüccarı'ndan Altın + Hollow Parçası
+## (+ gerekli Boss Çekirdeği; çekirdek HARCANMAZ, kalıcı kalır!) ile satın alınabilir.
 
 signal page_unlocked(page_id: String, page_data: Dictionary)
 signal changed()
@@ -15,6 +16,9 @@ const PAGES: Array[Dictionary] = [
 		"key": "LMB",
 		"unlock_level": 1,
 		"cost": 0,
+		"shard_cost": 0,
+		"required_core": "",
+		"required_core_name": "",
 		"desc": "İki Hollow'u ruh bağıyla zincirler. Overn birine vurunca diğeri de hasar alır (kalkanı deler!)."
 	},
 	{
@@ -23,7 +27,10 @@ const PAGES: Array[Dictionary] = [
 		"side": "wizard",
 		"key": "RMB / Q",
 		"unlock_level": 2,
-		"cost": 20,
+		"cost": 15,
+		"shard_cost": 2,
+		"required_core": "",
+		"required_core_name": "",
 		"desc": "Titreyen bir ruh kabuğu bırakır. Hollow'ları tek noktaya toplayıp Overn kombosu kurar."
 	},
 	{
@@ -32,7 +39,10 @@ const PAGES: Array[Dictionary] = [
 		"side": "overn",
 		"key": "RMB / Q",
 		"unlock_level": 2,
-		"cost": 25,
+		"cost": 20,
+		"shard_cost": 3,
+		"required_core": "",
+		"required_core_name": "",
 		"desc": "Overn kargısını fırlatır; 2. basışta çizgi boyunca atılarak arkadan biçer."
 	},
 	{
@@ -41,7 +51,10 @@ const PAGES: Array[Dictionary] = [
 		"side": "overn",
 		"key": "F",
 		"unlock_level": 3,
-		"cost": 35,
+		"cost": 30,
+		"shard_cost": 4,
+		"required_core": "",
+		"required_core_name": "",
 		"desc": "Overn 360° alan etkili kargı savurur. Ruh Bağı ile birleşince tüm odayı parçalar!"
 	},
 	{
@@ -50,8 +63,23 @@ const PAGES: Array[Dictionary] = [
 		"side": "wizard",
 		"key": "PASİF",
 		"unlock_level": 4,
-		"cost": 45,
+		"cost": 35,
+		"shard_cost": 5,
+		"required_core": "",
+		"required_core_name": "",
 		"desc": "Bağlı bir düşman öldüğünde çevresine soluk ruh şok dalgası patlatır."
+	},
+	{
+		"id": "unsevered_resonance",
+		"title": "Kopmamış Yankı",
+		"side": "overn",
+		"key": "PASİF",
+		"unlock_level": 99,
+		"cost": 40,
+		"shard_cost": 6,
+		"required_core": "unsevered_core",
+		"required_core_name": "Unsevered Core",
+		"desc": "Ruh Bağı süresi +4 sn uzar, bağlı hedeflere Overn +1 ek hasar vurur ve Yozlaşma hızla iner."
 	},
 ]
 
@@ -105,15 +133,30 @@ func unlock_for_level(level: int) -> Array[Dictionary]:
 	return newly_unlocked
 
 
-## Oyuncu altın harcayarak kilitli bir Grimoire sayfasını erken öğrenebilir
-func try_buy_page(page_id: String, player: Player) -> bool:
+func can_buy_page(page_id: String, player: Player) -> bool:
 	if player == null or is_unlocked(page_id):
 		return false
 	var data: Dictionary = get_page(page_id)
 	if data.is_empty():
 		return false
-	var cost: int = int(data["cost"])
-	if player.gold < cost:
+	var gold_cost: int = int(data.get("cost", 0))
+	var shard_cost: int = int(data.get("shard_cost", 0))
+	var req_core: String = String(data.get("required_core", ""))
+	if player.gold < gold_cost or player.hollow_shards < shard_cost:
 		return false
-	player.set_gold(player.gold - cost)
+	if req_core != "" and not player.has_boss_core(req_core):
+		return false
+	return true
+
+
+## Altın + Hollow Parçası harcar; gerekli Boss Çekirdeğini kontrol eder ama HARCAMAZ (kalıcı kalır!).
+func try_buy_page(page_id: String, player: Player) -> bool:
+	if not can_buy_page(page_id, player):
+		return false
+	var data: Dictionary = get_page(page_id)
+	var gold_cost: int = int(data.get("cost", 0))
+	var shard_cost: int = int(data.get("shard_cost", 0))
+	player.set_gold(player.gold - gold_cost)
+	player.spend_hollow_shards(shard_cost)
+	# Not: required_core bilerek harcanmaz — Boss Çekirdeği oyuncuda kalır!
 	return unlock_page(page_id, true)

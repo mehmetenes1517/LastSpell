@@ -71,6 +71,11 @@ func _on_page_unlocked(page_id: String, page_data: Dictionary) -> void:
 func _sync_passives_and_hint() -> void:
 	if soul_tether != null and grimoire != null:
 		soul_tether.shatter_enabled = grimoire.is_unlocked("tether_shatter")
+		var res_on: bool = grimoire.is_unlocked("unsevered_resonance")
+		soul_tether.pair_duration = 11.0 if res_on else 7.0
+		soul_tether.mark_bonus_damage = 2 if res_on else 1
+		if player != null:
+			player.darkness_recover_time = 3.5 if res_on else 6.0
 	_emit_hint()
 
 

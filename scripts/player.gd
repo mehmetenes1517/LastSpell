@@ -13,6 +13,7 @@ signal health_changed(health: int, max_health: int)
 signal stamina_changed(value: float, max_value: float)
 signal dashed()
 signal gold_changed(total: int)
+signal inventory_changed()
 signal checkpoint_set(position: Vector2)
 signal damaged(amount: int)
 signal died()
@@ -99,8 +100,12 @@ var _skill_buffer: float = 0.0
 var _slash_flip: float = 1.0
 ## Savaşçı dışarıdayken geride kalan donmuş büyücü bedeni
 var _frozen_mage: FrozenMage
-## Toplanan altın (seviyeler arası ve ölümde korunur; yeni oyunda sıfırlanır)
+## Toplanan altın ve Zindan 1 düşüşleri (seviyeler arası ve ölümde korunur; yeni oyunda sıfırlanır)
 var gold: int = 0
+var hollow_shards: int = 0
+var hollow_souls: int = 0
+## Boss çekirdekleri (core_id -> görünen ad). Tüccarda harcanmaz, kalıcı kalır!
+var boss_cores: Dictionary = {}
 ## Seviye geçişi gibi anlarda girdiyi kapatır
 var controls_locked: bool = false
 ## Büyücü bedenine sarılan düşman (Gülümseyen Ayartıcı). Doluyken büyücü kıpırdayamaz.
@@ -869,11 +874,55 @@ func interact() -> void:
 func add_gold(amount: int) -> void:
 	gold += amount
 	gold_changed.emit(gold)
+	inventory_changed.emit()
 
 
 func set_gold(amount: int) -> void:
 	gold = amount
 	gold_changed.emit(gold)
+	inventory_changed.emit()
+
+
+func add_hollow_shards(amount: int) -> void:
+	if amount <= 0:
+		return
+	hollow_shards += amount
+	inventory_changed.emit()
+
+
+func spend_hollow_shards(amount: int) -> bool:
+	if amount < 0 or hollow_shards < amount:
+		return false
+	hollow_shards -= amount
+	inventory_changed.emit()
+	return true
+
+
+func add_hollow_souls(amount: int) -> void:
+	if amount <= 0:
+		return
+	hollow_souls += amount
+	inventory_changed.emit()
+
+
+func add_boss_core(core_id: String, display_name: String = "") -> void:
+	if core_id == "":
+		return
+	boss_cores[core_id] = display_name if display_name != "" else core_id
+	inventory_changed.emit()
+
+
+func has_boss_core(core_id: String) -> bool:
+	return core_id == "" or boss_cores.has(core_id)
+
+
+func reset_inventory() -> void:
+	gold = 0
+	hollow_shards = 0
+	hollow_souls = 0
+	boss_cores.clear()
+	gold_changed.emit(gold)
+	inventory_changed.emit()
 
 
 ## Seviyeye ilk gelişte (giriş portalından çıkarken) oynatılan efekt

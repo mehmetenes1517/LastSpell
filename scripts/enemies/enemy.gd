@@ -15,6 +15,11 @@ signal died(enemy: Enemy)
 @export var knockback_from_melee: float = 170.0
 @export var knockback_from_spell: float = 100.0
 
+@export_group("Ganimet")
+@export var shard_drop_min: int = 1
+@export var shard_drop_max: int = 2
+@export var soul_drop_chance: float = 0.7
+
 @export_group("Hareket")
 @export var move_speed: float = 40.0
 @export var aggro_radius: float = 130.0
@@ -331,9 +336,22 @@ func _die() -> void:
 	_jitter = 0.0
 	sprite.modulate = Color.WHITE
 	sprite.position = Vector2.ZERO
+	_drop_loot()
 	_on_death()
 	sprite.play("death")
 	died.emit(self)
+
+
+## OOP ganimet kancası: Normal Hollow'lar Parça + Ruh düşürür; Boss bunu override edip Çekirdek düşürür.
+func _drop_loot() -> void:
+	var parent: Node = get_parent()
+	if parent == null:
+		return
+	var shards: int = randi_range(shard_drop_min, maxi(shard_drop_min, shard_drop_max))
+	if shards > 0:
+		HollowDrop.burst(parent, global_position + Vector2(0, -6), HollowDrop.Kind.HOLLOW_SHARD, shards, 1)
+	if randf() <= soul_drop_chance:
+		HollowDrop.burst(parent, global_position + Vector2(0, -6), HollowDrop.Kind.HOLLOW_SOUL, 1, 1)
 
 
 func _on_sprite_animation_finished() -> void:
