@@ -1,0 +1,231 @@
+class_name Enemy
+extends CharacterBody2D
+## Tüm "soluk" düşmanların ortak tabanı: can, hasar alma, geri itilme, ölüm animasyonu,
+## yön animasyonu, oyuncu bulma, görüş kontrolü, gölge ve can barı.
+## Alt sınıflar _enemy_process() içinde kendi davranışlarını yazar.
+## Sahne yapısı: CharacterBody2D (layer 4) > CollisionShape2D + AnimatedSprite2D
+
+signal died(enemy: Enemy)
+
+@export_group("Can")
+@export var max_health: int = 4
+@export var melee_damage_taken: int = 2      ## Overn'in (savaşçı) kargı vuruşu
+@export var spell_damage_taken: int = 1      ## büyücünün büyüsü
+@export var knockback_from_melee: float = 170.0
+@export var knockback_from_spell: float = 100.0
+
+@export_group("Hareket")
+@export var move_speed: float = 40.0
+@export var aggro_radius: float = 130.0
+@export var leash_radius: float = 280.0       ## evinden bu kadar uzaklaşınca vazgeçer
+@export var hovers: bool = true               ## süzülen düşmanlar hafifçe aşağı yukarı salınır
+
+@export_group("Görünüm")
+@export var health_bar_y: float = -30.0
+@export var shadow_width: float = 12.0
+
+var health: int = 0
+var home: Vector2 = Vector2.ZERO
+var dead: bool = false
+var facing_name: String = "down"
+var facing_vec: Vector2 = Vector2.DOWN
+
+var _target: Player
+var _knockback: Vector2 = Vector2.ZERO
+var _flash: float = 0.0
+var _bob_t: float = 0.0
+var _jitter: float = 0.0          ## >0 iken sprite titrer
+
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var base_sprite_offset: Vector2 = sprite.offset
+
+
+func _ready() -> void:
+	add_to_group("enemy")
+	health = max_health
+	home = global_position
+	_bob_t = randf() * TAU
+	sprite.animation_finished.connect(_on_sprite_animation_finished)
+	_enemy_ready()
+	await get_tree().process_frame
+	_target = get_tree().get_first_node_in_group("player") as Player
+	if _target != null:
+		_target.respawned.connect(_reset)
+
+
+func _physics_process(delta: float) -> void:
+	_flash = maxf(_flash - delta, 0.0)
+	_bob_t += delta * 3.0
+	if dead:
+		queue_redraw()
+		return
+	_enemy_process(delta)
+	velocity += _knockback
+	_knockback = _knockback.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
+	move_and_slide()
+	_update_visuals()
+	queue_redraw()
+
+
+# ---------- Alt sınıfların ezeceği fonksiyonlar ----------
+
+func _enemy_ready() -> void:
+	pass
+
+
+func _enemy_process(_delta: float) -> void:
+	pass
+
+
+## Yürüme dışı bir animasyon oynatılacaksa adını döndür ("" = walk_<yön>)
+func _custom_animation() -> String:
+	return ""
+
+
+## Hasar geldiğinde son sözü söyler. -1 döndürürse hasar tamamen yok sayılır.
+## source: "melee" / "spell", hit_dir: vuruşun düşmana geliş yönü (vurandan düşmana)
+func _filter_damage(amount: int, _source: String, _hit_dir: Vector2, _attacker: Node) -> int:
+	return amount
+
+
+func _on_hurt() -> void:
+	pass
+
+
+func _on_death() -> void:
+	pass
+
+
+func _on_reset() -> void:
+	pass
+
+
+func _on_animation_finished(_anim: String) -> void:
+	pass
+
+
+func _sprite_modulate() -> Color:
+	return Color.WHITE
+
+
+# ---------- Yardımcılar ----------
+
+func target_ok() -> bool:
+	return _target != null and is_instance_valid(_target) and not _target.is_dead
+
+
+func to_target() -> Vector2:
+	return _target.global_position - global_position if target_ok() else Vector2.ZERO
+
+
+func face(dir: Vector2) -> void:
+	if dir == Vector2.ZERO:
+		return
+	if absf(dir.x) > absf(dir.y):
+		facing_name = "right" if dir.x > 0.0 else "left"
+		facing_vec = Vector2(signf(dir.x), 0.0)
+	else:
+		facing_name = "down" if dir.y > 0.0 else "up"
+		facing_vec = Vector2(0.0, signf(dir.y))
+
+
+## Duvarların arkasındakini görmesin
+func can_see(point: Vector2) -> bool:
+	var q: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		global_position + Vector2(0, -6), point + Vector2(0, -6), 1, [get_rid()])
+	return get_world_2d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func play_sfx(stream: AudioStream, volume_db: float = 0.0) -> void:
+	Sfx.play_at(self, global_position, stream, volume_db)
+
+
+## Oyuncu yeniden doğana kadar evine dönme kararı
+func should_give_up(dist: float) -> bool:
+	return not target_ok() or global_position.distance_to(home) > leash_radius or dist > aggro_radius * 1.8
+
+
+func _update_visuals() -> void:
+	var anim: String = _custom_animation()
+	if anim == "":
+		anim = "walk_" + facing_name
+	if sprite.animation != anim:
+		sprite.play(anim)
+	var bob: float = sin(_bob_t) * 1.5 if hovers else 0.0
+	var jitter: Vector2 = Vector2(randf_range(-_jitter, _jitter), randf_range(-_jitter, _jitter) * 0.5) if _jitter > 0.0 else Vector2.ZERO
+	sprite.position = Vector2(0, bob) + jitter
+	sprite.modulate = Color(3.0, 3.0, 3.0) if _flash > 0.0 else _sprite_modulate()
+
+
+# ---------- Hasar ----------
+
+func hit_by_melee(attacker: Node) -> void:
+	var from: Vector2 = (attacker as Node2D).global_position if attacker is Node2D else global_position
+	var dir: Vector2 = (global_position - from).normalized()
+	var dmg: int = _filter_damage(melee_damage_taken, "melee", dir, attacker)
+	if dmg < 0:
+		return
+	_take_damage(dmg, dir * knockback_from_melee)
+
+
+func hit_by_spell(spell: Node) -> void:
+	var dir: Vector2 = (spell as Spell).direction if spell is Spell else Vector2.ZERO
+	var dmg: int = _filter_damage(spell_damage_taken, "spell", dir, spell)
+	if dmg < 0:
+		return
+	_take_damage(dmg, dir * knockback_from_spell)
+
+
+func _take_damage(amount: int, knockback: Vector2) -> void:
+	if dead:
+		return
+	health -= amount
+	_flash = 0.1
+	_knockback = knockback
+	if health <= 0:
+		_die()
+	else:
+		_on_hurt()
+
+
+func _die() -> void:
+	dead = true
+	velocity = Vector2.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	_jitter = 0.0
+	sprite.modulate = Color.WHITE
+	sprite.position = Vector2.ZERO
+	_on_death()
+	sprite.play("death")
+	died.emit(self)
+
+
+func _on_sprite_animation_finished() -> void:
+	if sprite.animation == "death":
+		queue_free()
+	else:
+		_on_animation_finished(sprite.animation)
+
+
+func _reset() -> void:
+	if dead:
+		return
+	health = max_health
+	_knockback = Vector2.ZERO
+	velocity = Vector2.ZERO
+	_jitter = 0.0
+	global_position = home
+	reset_physics_interpolation()
+	_on_reset()
+
+
+func _draw() -> void:
+	if dead:
+		return
+	var s: float = (1.0 - sin(_bob_t) * 0.08) if hovers else 1.0
+	draw_rect(Rect2(-shadow_width * 0.5 * s, -2, shadow_width * s, 4), Color(0, 0, 0, 0.22))
+	if health < max_health and health > 0:
+		var ratio: float = float(health) / float(max_health)
+		draw_rect(Rect2(-8, health_bar_y, 16, 2), Color(0.1, 0.1, 0.1, 0.8))
+		draw_rect(Rect2(-8, health_bar_y, 16 * ratio, 2), Color(0.85, 0.85, 0.95))

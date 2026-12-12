@@ -1,7 +1,7 @@
 @tool
 class_name TestBlock
 extends StaticBody2D
-## Kontrol testleri için beyaz placeholder blok.
+## Zindan blokları: Assets/Tiles görselleriyle çizilir (sandıklar Objects.png, sütunlar walls_floor.png).
 ## WALL: duvar | MAGIC_BARRIER: sadece büyüyle açılır | CRATE: sadece savaşçı kırar | SIGN: E ile etkileşim
 
 enum Kind { WALL, MAGIC_BARRIER, CRATE, SIGN }
@@ -65,30 +65,64 @@ func interact(_player: Node) -> void:
 		_hit_flash = 0.3
 
 
+const OBJECTS_TEX: Texture2D = preload("res://Assets/Tiles/Objects.png")
+const WALLS_TEX: Texture2D = preload("res://Assets/Tiles/walls_floor.png")
+## Objects.png içindeki kırılabilir eşyalar: sandık, fıçı, küçük sandık, koyu sandık
+const CRATE_REGIONS: Array[Rect2] = [
+	Rect2(39, 68, 19, 27), Rect2(96, 63, 16, 25), Rect2(66, 66, 13, 18), Rect2(160, 63, 16, 24)]
+## walls_floor.png: ön yüzün taş kenarı ve parke taşı
+const WALL_CAP_REGION: Rect2 = Rect2(16, 40, 16, 8)
+const WALL_FACE_REGION: Rect2 = Rect2(16, 48, 16, 16)
+
+
+func _crate_variant() -> int:
+	# Konuma göre sabit seçim (editörde ve oyunda aynı görünsün)
+	var h: int = absi(int(position.x) * 73856093 ^ int(position.y) * 19349663)
+	return h % CRATE_REGIONS.size()
+
+
 func _draw() -> void:
 	var rect: Rect2 = Rect2(Vector2(-size.x * 0.5, -size.y), size)
-	var fill: Color = Color.WHITE
-	var line: Color = Color(0.3, 0.3, 0.3)
+	var tint: Color = Color(1.6, 1.0, 1.0) if _hit_flash > 0.0 else Color.WHITE
 	match kind:
-		Kind.MAGIC_BARRIER:
-			fill = Color(0.75, 0.8, 1.0)
-			line = Color(0.3, 0.4, 0.9)
 		Kind.CRATE:
-			fill = Color(0.95, 0.9, 0.8)
-			line = Color(0.5, 0.35, 0.2)
-		Kind.SIGN:
-			fill = Color(1.0, 1.0, 0.85)
-			line = Color(0.6, 0.55, 0.2)
-	if _hit_flash > 0.0:
-		fill = Color(1, 0.6, 0.6)
-	draw_rect(rect, fill)
-	draw_rect(rect, line, false, 1.0)
-	match kind:
+			var reg: Rect2 = CRATE_REGIONS[_crate_variant()]
+			draw_rect(Rect2(-size.x * 0.5 - 1, -2, size.x + 2, 4), Color(0, 0, 0, 0.3))
+			draw_texture_rect_region(OBJECTS_TEX, Rect2(Vector2(-reg.size.x * 0.5, -reg.size.y), reg.size), reg, tint)
+		Kind.WALL:
+			_draw_stone_wall(rect, tint)
 		Kind.MAGIC_BARRIER:
-			draw_line(rect.position, rect.end, line)
-			draw_line(Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y), line)
-		Kind.CRATE:
-			draw_line(rect.position, rect.end, line)
+			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+			draw_rect(rect, Color(0.35, 0.5, 1.0, 0.35 + 0.15 * pulse) * tint)
+			draw_rect(rect, Color(0.6, 0.75, 1.0, 0.9), false, 1.0)
+			draw_line(rect.position, rect.end, Color(0.7, 0.85, 1.0, 0.6))
+			draw_line(Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y), Color(0.7, 0.85, 1.0, 0.6))
+			queue_redraw()
 		Kind.SIGN:
-			draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(size.x - 6, 2)), line)
-			draw_rect(Rect2(rect.position + Vector2(3, 7), Vector2(size.x - 8, 2)), line)
+			var wood: Color = Color(0.55, 0.38, 0.22) * tint
+			draw_rect(Rect2(-1, -size.y, 2, size.y), Color(0.35, 0.24, 0.14))
+			draw_rect(Rect2(rect.position, Vector2(size.x, size.y - 5)), wood)
+			draw_rect(Rect2(rect.position, Vector2(size.x, size.y - 5)), Color(0.25, 0.16, 0.1), false, 1.0)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(size.x - 6, 1)), Color(0.3, 0.2, 0.12))
+			draw_rect(Rect2(rect.position + Vector2(3, 6), Vector2(size.x - 8, 1)), Color(0.3, 0.2, 0.12))
+
+
+## Parke taşı duvar: üstte taş kenar, altında döşenmiş ön yüz
+func _draw_stone_wall(rect: Rect2, tint: Color) -> void:
+	draw_rect(Rect2(rect.position.x - 1, -2, rect.size.x + 2, 4), Color(0, 0, 0, 0.3))
+	var cap_h: float = minf(WALL_CAP_REGION.size.y, rect.size.y)
+	var x: float = rect.position.x
+	while x < rect.end.x:
+		var w: float = minf(TILE_W, rect.end.x - x)
+		draw_texture_rect_region(WALLS_TEX, Rect2(x, rect.position.y, w, cap_h),
+			Rect2(WALL_CAP_REGION.position, Vector2(w, cap_h)), tint)
+		var y: float = rect.position.y + cap_h
+		while y < rect.end.y:
+			var h: float = minf(TILE_W, rect.end.y - y)
+			draw_texture_rect_region(WALLS_TEX, Rect2(x, y, w, h),
+				Rect2(WALL_FACE_REGION.position, Vector2(w, h)), tint)
+			y += h
+		x += w
+
+
+const TILE_W: float = 16.0

@@ -24,11 +24,11 @@ func bind_player(p: Player) -> void:
 	player = p
 	player.form_changed.connect(_on_form_changed)
 	player.darkness_changed.connect(_on_darkness_changed)
-	player.possession_changed.connect(_on_possession_changed)
 	player.checkpoint_set.connect(func(_pos: Vector2) -> void: show_message("ATEŞ YAKILDI"))
 	player.respawned.connect(func() -> void: show_message("Son ateşte uyandın"))
 	player.health_changed.connect(_on_health_changed)
 	player.died.connect(func() -> void: show_message("ÖLDÜN", 1.0))
+	player.warrior_time_up.connect(func() -> void: show_message("RUH BEDENE ÇEKİLDİ", 1.0))
 	_on_health_changed(player.health, player.max_health)
 	_on_form_changed(player.form)
 	_on_darkness_changed(player.darkness, player.darkness_max)
@@ -50,7 +50,8 @@ func show_message(text: String, duration: float = 1.6) -> void:
 
 
 func _on_form_changed(form: Player.Form) -> void:
-	form_label.text = "Form: BÜYÜCÜ" if form == Player.Form.WIZARD else "Form: SAVAŞÇI"
+	form_label.text = "Form: BÜYÜCÜ" if form == Player.Form.WIZARD else "Form: OVERN"
+	status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
 
 
 func _on_health_changed(value: int, max_value: int) -> void:
@@ -65,5 +66,4 @@ func _on_darkness_changed(value: float, max_value: float) -> void:
 	darkness_bar.value = value
 
 
-func _on_possession_changed(is_possessed: bool) -> void:
-	status_label.text = "KARANLIK RUH KONTROLDE!" if is_possessed else ""
+

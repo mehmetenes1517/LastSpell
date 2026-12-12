@@ -1,106 +1,84 @@
 class_name PaleEnemy
-extends CharacterBody2D
-## "Pale" — süzülen soluk hayalet.
-## Oyuncuyu görünce yaklaşır, kısa bir hazırlıktan (telegraph) sonra üstüne atılır.
-## Durumlar: IDLE -> CHASE -> WINDUP -> LUNGE -> RECOVER -> CHASE ...  (+ HURT, DEAD)
+extends Enemy
+## Solgun Yalvaran (The Pale Supplicant)
+## Kambur, başı yere eğik, alt yarısı sis. Sakinken göz çukurları karanlık;
+## oyuncuyu fark edince beyaz göz bebekleri belirir ve hafifçe titremeye başlar.
+## Uzun, sivri parmaklı kollarıyla önündeki alanı keser.
 
-signal died(enemy: PaleEnemy)
+enum State { IDLE, CHASE, WINDUP, SLASH, RECOVER, HURT }
 
-enum State { IDLE, CHASE, WINDUP, LUNGE, RECOVER, HURT, DEAD }
-
-@export_group("Can")
-@export var max_health: int = 4
-@export var melee_damage_taken: int = 2      ## savaşçı vuruşu
-@export var spell_damage_taken: int = 1      ## büyü
-@export var knockback_from_melee: float = 190.0
-@export var knockback_from_spell: float = 110.0
-
-@export_group("Hareket")
-@export var move_speed: float = 38.0          ## büyücüden (55) yavaş: kaçılabilir
-@export var aggro_radius: float = 120.0
-@export var leash_radius: float = 260.0       ## evinden bu kadar uzaklaşınca geri döner
+const SFX_DETECT: AudioStream = preload("res://Assets/Animations/SUP_Eyes_Detect.wav")
+const SFX_SLASH: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
+const SFX_HIT: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
+const SFX_DEATH: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
+const SFX_LAMENT: AudioStream = preload("res://Assets/Animations/SUP_Idle_Lament.wav")
 
 @export_group("Saldırı")
-@export var attack_range: float = 30.0        ## bu mesafede atılmaya hazırlanır
-@export var windup_time: float = 0.45
-@export var lunge_speed: float = 175.0
-@export var lunge_time: float = 0.2
+@export var attack_range: float = 30.0        ## bu mesafede kesmeye hazırlanır
+@export var windup_time: float = 0.5
+@export var slash_reach: float = 30.0         ## uzun kollar: kesme menzili
+@export var slash_arc_deg: float = 140.0      ## önündeki kesme yayı
+@export var slash_step: float = 90.0          ## keserken öne atılma hızı
 @export var recover_time: float = 0.7
-@export var contact_damage: int = 1
-@export var hit_radius: float = 11.0
+@export var slash_damage: int = 1
 
 var state: State = State.IDLE
-var health: int = 0
-var home: Vector2 = Vector2.ZERO
-
-var _target: Player
 var _state_timer: float = 0.0
-var _lunge_dir: Vector2 = Vector2.ZERO
-var _lunge_hit_done: bool = false
-var _knockback: Vector2 = Vector2.ZERO
-var _flash: float = 0.0
-var _bob_t: float = 0.0
-var _facing: String = "down"
-
-@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+var _slash_dir: Vector2 = Vector2.DOWN
+var _slash_fx: float = 0.0
+var _aware: bool = false            ## göz bebekleri görünür mü
+var _lament_timer: float = 0.0
+var _eyes: Node2D
 
 
-func _ready() -> void:
-	add_to_group("enemy")
-	health = max_health
-	home = global_position
-	_bob_t = randf() * TAU
-	sprite.play("walk_down")
-	sprite.animation_finished.connect(_on_animation_finished)
-	# Oyuncu yeniden doğunca (ölüm / bonfire) hayatta kalan düşmanlar sıfırlanır
-	await get_tree().process_frame
-	_target = get_tree().get_first_node_in_group("player") as Player
-	if _target != null:
-		_target.respawned.connect(_reset)
+func _enemy_ready() -> void:
+	_lament_timer = randf_range(4.0, 10.0)
+	# Göz bebekleri sprite'ın ÜSTÜNE çizilmeli -> ayrı bir çocuk node
+	_eyes = Node2D.new()
+	add_child(_eyes)
+	_eyes.draw.connect(_draw_eyes)
 
 
-func _physics_process(delta: float) -> void:
+func _set_state(s: State, duration: float = 0.0) -> void:
+	state = s
+	_state_timer = duration
+
+
+func _enemy_process(delta: float) -> void:
 	_state_timer -= delta
-	_flash = maxf(_flash - delta, 0.0)
-	_bob_t += delta * 3.0
-
-	if state == State.DEAD:
-		return
-
-	var to_player: Vector2 = Vector2.ZERO
-	var dist: float = INF
-	var target_ok: bool = _target != null and is_instance_valid(_target) and not _target.is_dead
-	if target_ok:
-		to_player = _target.global_position - global_position
-		dist = to_player.length()
+	_slash_fx = maxf(_slash_fx - delta, 0.0)
+	var to_p: Vector2 = to_target()
+	var dist: float = to_p.length() if target_ok() else INF
 
 	match state:
 		State.IDLE:
 			velocity = (home - global_position).limit_length(move_speed * 0.6) if global_position.distance_to(home) > 4.0 else Vector2.ZERO
-			if target_ok and dist < aggro_radius and _can_see(_target.global_position):
+			_lament_timer -= delta
+			if _lament_timer <= 0.0:
+				_lament_timer = randf_range(8.0, 16.0)
+				play_sfx(SFX_LAMENT, -14.0)
+			if target_ok() and dist < aggro_radius and can_see(_target.global_position):
+				_become_aware()
 				_set_state(State.CHASE)
 		State.CHASE:
-			if not target_ok or global_position.distance_to(home) > leash_radius or dist > aggro_radius * 1.6:
+			if should_give_up(dist):
+				_aware = false
 				_set_state(State.IDLE)
 			elif dist < attack_range:
 				_set_state(State.WINDUP, windup_time)
 			else:
-				velocity = to_player.normalized() * move_speed
-				_face(to_player)
+				velocity = to_p.normalized() * move_speed
+				face(to_p)
 		State.WINDUP:
-			# Geri çekilip titreyerek hazırlan (oyuncuya kaçma şansı)
-			velocity = -to_player.normalized() * 8.0 if target_ok else Vector2.ZERO
-			if target_ok:
-				_face(to_player)
+			# Kollarını geri çeker: hafif geri süzülme + yoğun titreme (oyuncuya kaçma payı)
+			velocity = -to_p.normalized() * 10.0 if target_ok() else Vector2.ZERO
+			face(to_p)
 			if _state_timer <= 0.0:
-				_lunge_dir = to_player.normalized() if target_ok else Vector2.DOWN
-				_lunge_hit_done = false
-				_set_state(State.LUNGE, lunge_time)
-		State.LUNGE:
-			velocity = _lunge_dir * lunge_speed
-			if target_ok and not _lunge_hit_done and dist < hit_radius + 6.0:
-				_lunge_hit_done = true
-				_target.take_damage(contact_damage, global_position)
+				_slash_dir = to_p.normalized() if target_ok() else facing_vec
+				_do_slash()
+				_set_state(State.SLASH, 0.14)
+		State.SLASH:
+			velocity = _slash_dir * slash_step
 			if _state_timer <= 0.0:
 				_set_state(State.RECOVER, recover_time)
 		State.RECOVER:
@@ -112,114 +90,81 @@ func _physics_process(delta: float) -> void:
 			if _state_timer <= 0.0:
 				_set_state(State.CHASE)
 
-	velocity += _knockback
-	_knockback = _knockback.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
-	move_and_slide()
-	_update_visuals()
-
-
-func _set_state(s: State, duration: float = 0.0) -> void:
-	state = s
-	_state_timer = duration
-
-
-func _face(dir: Vector2) -> void:
-	if absf(dir.x) > absf(dir.y):
-		_facing = "right" if dir.x > 0.0 else "left"
-	else:
-		_facing = "down" if dir.y > 0.0 else "up"
-
-
-## Duvarların arkasındaki oyuncuyu görmesin
-func _can_see(point: Vector2) -> bool:
-	var q: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
-		global_position + Vector2(0, -6), point + Vector2(0, -6), 1, [get_rid()])
-	var hit: Dictionary = get_world_2d().direct_space_state.intersect_ray(q)
-	return hit.is_empty()
-
-
-func _update_visuals() -> void:
-	var anim: String = "walk_" + _facing
-	if sprite.animation != anim:
-		sprite.play(anim)
-	# Süzülme
-	sprite.position.y = sin(_bob_t) * 1.5 - 2.0
-	sprite.position.x = 0.0
-	sprite.speed_scale = 1.0
+	# Fark ettikten sonra sürekli hafif titreme; hazırlıkta daha güçlü
 	if state == State.WINDUP:
-		# Hazırlık: titreme + kızarma (telegraph)
-		sprite.position.x = randf_range(-1.0, 1.0)
-		sprite.speed_scale = 2.5
-		sprite.modulate = Color(1.5, 0.75, 0.75)
-	elif _flash > 0.0:
-		sprite.modulate = Color(3.0, 3.0, 3.0)
-	elif state == State.LUNGE:
-		sprite.modulate = Color(1.3, 1.0, 1.0)
+		_jitter = 1.0
+	elif _aware:
+		_jitter = 0.35
 	else:
-		sprite.modulate = Color.WHITE
-	queue_redraw()
+		_jitter = 0.0
 
 
-# ---------- Hasar ----------
-
-func hit_by_melee(attacker: Node) -> void:
-	var from: Vector2 = (attacker as Node2D).global_position if attacker is Node2D else global_position
-	_take_damage(melee_damage_taken, (global_position - from).normalized() * knockback_from_melee)
-
-
-func hit_by_spell(spell: Node) -> void:
-	var dir: Vector2 = (spell as Spell).direction if spell is Spell else Vector2.ZERO
-	_take_damage(spell_damage_taken, dir * knockback_from_spell)
-
-
-func _take_damage(amount: int, knockback: Vector2) -> void:
-	if state == State.DEAD:
+func _become_aware() -> void:
+	if _aware:
 		return
-	health -= amount
-	_flash = 0.1
-	_knockback = knockback
-	if health <= 0:
-		_die()
-	else:
-		# Vurulunca saldırısı bölünür
-		_set_state(State.HURT, 0.25)
+	_aware = true
+	play_sfx(SFX_DETECT, -4.0)
 
 
-func _die() -> void:
-	_set_state(State.DEAD)
-	velocity = Vector2.ZERO
-	collision_layer = 0
-	collision_mask = 0
-	sprite.modulate = Color.WHITE
-	sprite.position = Vector2(0, -2)
-	sprite.play("death")
-	died.emit(self)
-
-
-func _on_animation_finished() -> void:
-	if sprite.animation == "death":
-		queue_free()
-
-
-func _reset() -> void:
-	if state == State.DEAD:
+func _do_slash() -> void:
+	_slash_fx = 0.18
+	play_sfx(SFX_SLASH, -2.0)
+	if not target_ok():
 		return
-	health = max_health
-	_knockback = Vector2.ZERO
-	velocity = Vector2.ZERO
-	global_position = home
-	reset_physics_interpolation()
+	var to_p: Vector2 = _target.global_position - global_position
+	var half_arc: float = deg_to_rad(slash_arc_deg) * 0.5
+	if to_p.length() <= slash_reach and absf(_slash_dir.angle_to(to_p)) <= half_arc:
+		_target.take_damage(slash_damage, global_position)
+
+
+func _sprite_modulate() -> Color:
+	if state == State.WINDUP:
+		return Color(1.4, 0.8, 0.8)
+	return Color.WHITE
+
+
+func _on_hurt() -> void:
+	play_sfx(SFX_HIT, -3.0)
+	_become_aware()
+	# Vurulunca kesmesi bölünür
+	_set_state(State.HURT, 0.25)
+
+
+func _on_death() -> void:
+	play_sfx(SFX_DEATH, -2.0)
+	_aware = false
+	_eyes.queue_redraw()
+
+
+func _on_reset() -> void:
+	_aware = false
 	_set_state(State.IDLE)
 
 
-func _draw() -> void:
-	if state == State.DEAD:
+func _update_visuals() -> void:
+	super._update_visuals()
+	_eyes.position = sprite.position
+	_eyes.queue_redraw()
+
+
+# Sakinken göz çukurları karanlık; fark edince ön yüzde iki beyaz göz bebeği
+func _draw_eyes() -> void:
+	if dead or not _aware or facing_name != "down":
 		return
-	# Süzüldüğü için gölge sprite'tan bağımsız
-	var s: float = 1.0 - sin(_bob_t) * 0.08
-	draw_rect(Rect2(-6 * s, -2, 12 * s, 4), Color(0, 0, 0, 0.22))
-	# Can barı (hasar aldıysa)
-	if health < max_health:
-		var ratio: float = float(health) / float(max_health)
-		draw_rect(Rect2(-8, -30, 16, 2), Color(0.1, 0.1, 0.1, 0.8))
-		draw_rect(Rect2(-8, -30, 16 * ratio, 2), Color(0.85, 0.85, 0.95))
+	# walk_down karelerinde baş 1 piksel aşağı yukarı iner: kare 0/1 -> y 5, kare 2/3 -> y 4
+	var y: float = 5.0 if sprite.frame < 2 else 4.0
+	var o: Vector2 = sprite.offset - Vector2(16, 16)
+	var col: Color = Color(1, 1, 1, 0.95)
+	_eyes.draw_rect(Rect2(o + Vector2(16, y), Vector2(1, 1)), col)
+	_eyes.draw_rect(Rect2(o + Vector2(18, y), Vector2(1, 1)), col)
+
+
+func _draw() -> void:
+	super._draw()
+	# Uzun kolların kesme izi
+	if _slash_fx > 0.0:
+		var a: float = _slash_fx / 0.18
+		var base: float = _slash_dir.angle()
+		var half: float = deg_to_rad(slash_arc_deg) * 0.5
+		draw_arc(Vector2(0, -8), slash_reach * 0.8, base - half, base + half, 18, Color(1, 1, 1, 0.75 * a), 2.0)
+		draw_arc(Vector2(0, -8), slash_reach * 0.6, base - half * 0.7, base + half * 0.7, 14, Color(0.8, 0.85, 1.0, 0.5 * a), 1.0)

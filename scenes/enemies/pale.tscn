@@ -1,22 +1,22 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://bdprbmrm6fr0d"]
 
-[ext_resource type="Script" path="res://scripts/enemies/pale.gd" id="1_pale"]
-[ext_resource type="SpriteFrames" path="res://Assets/Animations/pale_frames.tres" id="2_frames"]
+[ext_resource type="Script" uid="uid://cmycvodfw5luv" path="res://scripts/enemies/pale.gd" id="1_pale"]
+[ext_resource type="SpriteFrames" uid="uid://3gxylgtqj10n" path="res://Assets/Animations/pale_frames.tres" id="2_frames"]
 
 [sub_resource type="RectangleShape2D" id="Rect_body"]
-size = Vector2(12, 6)
+size = Vector2(12, 14)
 
-[node name="Pale" type="CharacterBody2D"]
+[node name="Pale" type="CharacterBody2D" unique_id=2070401449]
 collision_layer = 4
 collision_mask = 5
 motion_mode = 1
 script = ExtResource("1_pale")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -3)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1309479940]
+position = Vector2(0, -10)
 shape = SubResource("Rect_body")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=440160346]
 texture_filter = 1
 sprite_frames = ExtResource("2_frames")
 animation = &"walk_down"

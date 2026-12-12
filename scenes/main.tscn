@@ -4,6 +4,10 @@
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="3_hud"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/pale.tscn" id="4_pale"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/seething_woe.tscn" id="5_woe"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/still_reciprocant.tscn" id="6_rec"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/smiling_cajoler.tscn" id="7_caj"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/still_witness.tscn" id="8_wit"]
 
 [sub_resource type="StyleBoxFlat" id="Style_fill"]
 bg_color = Color(0.55, 0.08, 0.15, 1)
@@ -16,7 +20,7 @@ offset_left = -200.0
 offset_top = -128.0
 offset_right = 200.0
 offset_bottom = 128.0
-color = Color(0.82, 0.84, 0.8, 1)
+color = Color(0.36, 0.42, 0.5, 1)
 
 [node name="World" type="Node2D" parent="."]
 y_sort_enabled = true
@@ -148,6 +152,18 @@ position = Vector2(-90, 80)
 
 [node name="Pale2" parent="World" instance=ExtResource("4_pale")]
 position = Vector2(-60, 0)
+
+[node name="SeethingWoe" parent="World" instance=ExtResource("5_woe")]
+position = Vector2(-10, 90)
+
+[node name="StillReciprocant" parent="World" instance=ExtResource("6_rec")]
+position = Vector2(40, -80)
+
+[node name="SmilingCajoler" parent="World" instance=ExtResource("7_caj")]
+position = Vector2(150, 90)
+
+[node name="StillWitness" parent="World" instance=ExtResource("8_wit")]
+position = Vector2(130, -70)
 
 [node name="Player" parent="World" instance=ExtResource("2_player")]
 position = Vector2(-140, 80)

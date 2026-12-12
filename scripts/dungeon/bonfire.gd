@@ -6,18 +6,53 @@ signal lit(bonfire: Bonfire)
 
 @export var spawn_offset: Vector2 = Vector2(0, 20)
 
-var is_lit: bool = false
+const FIRE_TEX: Texture2D = preload("res://Assets/Tiles/fire_animation.png")
+
+var is_lit: bool = false:
+	set(value):
+		is_lit = value
+		_refresh_sprite()
 var _t: float = 0.0
 var _flare: float = 0.0
+var _sprite: AnimatedSprite2D
 
 
 func _ready() -> void:
 	add_to_group("bonfire")
+	# fire_animation.png: mangal sütunu (x 80..128), 6 kare x 48 px
+	var frames: SpriteFrames = SpriteFrames.new()
+	frames.set_animation_speed("default", 9.0)
+	for i: int in 6:
+		var at: AtlasTexture = AtlasTexture.new()
+		at.atlas = FIRE_TEX
+		at.region = Rect2(80, i * 48, 48, 48)
+		frames.add_frame("default", at)
+	_sprite = AnimatedSprite2D.new()
+	_sprite.sprite_frames = frames
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sprite.offset = Vector2(0, -14)   # mangalın tabanı node orijininde
+	add_child(_sprite)
+	_refresh_sprite()
+
+
+func _refresh_sprite() -> void:
+	if _sprite == null:
+		return
+	if is_lit:
+		_sprite.modulate = Color.WHITE
+		_sprite.play()
+	else:
+		# Sönük: soğuk, karanlık mangal
+		_sprite.stop()
+		_sprite.frame = 0
+		_sprite.modulate = Color(0.32, 0.3, 0.38)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_flare = maxf(_flare - delta, 0.0)
+	if _sprite != null and is_lit:
+		_sprite.scale = Vector2.ONE * (1.0 + _flare * 0.35)
 	queue_redraw()
 
 
@@ -40,18 +75,9 @@ func interact(player: Node) -> void:
 
 
 func _draw() -> void:
-	# Taş halka
-	draw_rect(Rect2(-9, -4, 18, 5), Color(0.55, 0.55, 0.6))
-	draw_rect(Rect2(-9, -4, 18, 5), Color(0.25, 0.25, 0.3), false, 1.0)
-	# Saplanmış kılıç
-	draw_rect(Rect2(-1, -22, 2, 18), Color(0.85, 0.85, 0.9))
-	draw_rect(Rect2(-4, -19, 8, 2), Color(0.4, 0.3, 0.2))
-	if not is_lit:
-		draw_rect(Rect2(-5, -6, 10, 3), Color(0.3, 0.3, 0.3))  # kül
-		return
-	# Alev (titreşen)
-	var f: float = sin(_t * 12.0) * 1.2 + sin(_t * 7.3) * 0.8
-	var h: float = 12.0 + f + _flare * 10.0
-	draw_circle(Vector2(0, -6), 9.0 + _flare * 6.0, Color(1.0, 0.6, 0.2, 0.18))
-	draw_colored_polygon(PackedVector2Array([Vector2(-6, -3), Vector2(6, -3), Vector2(f * 0.5, -3 - h)]), Color(1.0, 0.55, 0.15))
-	draw_colored_polygon(PackedVector2Array([Vector2(-3, -3), Vector2(3, -3), Vector2(-f * 0.4, -3 - h * 0.6)]), Color(1.0, 0.9, 0.5))
+	draw_rect(Rect2(-9, -2, 18, 4), Color(0, 0, 0, 0.3))
+	if is_lit:
+		# Yerde titreşen sıcak ışık halesi
+		var f: float = sin(_t * 9.0) * 0.8 + sin(_t * 5.3) * 0.6
+		draw_circle(Vector2(0, -2), 20.0 + f + _flare * 10.0, Color(1.0, 0.55, 0.2, 0.08))
+		draw_circle(Vector2(0, -2), 12.0 + f * 0.5, Color(1.0, 0.6, 0.25, 0.1))

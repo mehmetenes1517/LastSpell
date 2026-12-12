@@ -7,13 +7,14 @@ enum Form { WIZARD, WARRIOR }
 
 signal form_changed(form: Form)
 signal darkness_changed(value: float, max_value: float)
-signal possession_changed(is_possessed: bool)
 signal interacted(target: Node)
 signal respawned()
 signal checkpoint_set(position: Vector2)
 signal health_changed(health: int, max_health: int)
 signal damaged(amount: int)
 signal died()
+## Karanlık barı doldu, savaşçı zorla bedene çekildi
+signal warrior_time_up()
 
 const SPELL_SCENE: PackedScene = preload("res://scenes/spell.tscn")
 
@@ -42,17 +43,23 @@ const SPELL_SCENE: PackedScene = preload("res://scenes/spell.tscn")
 @export var melee_wall_kick: float = 130.0
 @export var melee_miss_kick: float = 35.0     ## boşa savurma (sarsıntı yok)
 
-@export_group("Karanlık Barı")
+@export_group("Karanlık Barı (savaşçı süresi)")
 @export var darkness_max: float = 100.0
-@export var darkness_fill_rate: float = 14.0   ## savaşçıyken saniyede
-@export var darkness_drain_rate: float = 9.0   ## büyücüyken saniyede
-@export var possession_duration: float = 3.0   ## kontrol kaybı süresi
-@export var darkness_after_possession: float = 50.0
+## Bar boşken savaşçı en fazla bu kadar saniye dışarıda kalabilir; dolunca bedene geri çekilir
+@export var warrior_time_limit: float = 8.0
+## Bar büyücüyken bu kadar saniyede tamamen boşalır
+@export var darkness_recover_time: float = 6.0
+
+@export_group("Ruh Ayrılması")
+## Savaşçı donmuş bedenden en fazla bu kadar uzaklaşabilir (piksel)
+@export var tether_range: float = 140.0
+## Savaşçı bedenden çıkarken baktığı yöne bu hızla fırlar
+@export var emerge_push: float = 160.0
+@export var emerge_fade_time: float = 0.22
 
 var form: Form = Form.WIZARD
 var facing: Vector2 = Vector2.DOWN
 var darkness: float = 0.0
-var is_possessed: bool = false
 var health: int = 0
 var is_dead: bool = false
 
@@ -60,9 +67,14 @@ var _invuln_timer: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
 
 var _attack_timer: float = 0.0
-var _possession_timer: float = 0.0
-var _possessed_dir: Vector2 = Vector2.ZERO
-var _possessed_dir_timer: float = 0.0
+## Savaşçı dışarıdayken geride kalan donmuş büyücü bedeni
+var _frozen_mage: FrozenMage
+## Büyücü bedenine sarılan düşman (Gülümseyen Ayartıcı). Doluyken büyücü kıpırdayamaz.
+var held_by: Node = null
+## Durağan Karşılıkçı'nın kafası çarpınca oyuncuyu kendine çeker
+var _pull_target: Vector2 = Vector2.ZERO
+var _pull_time: float = 0.0
+var _emerge_tween: Tween
 var _attack_flash: float = 0.0
 
 ## Ölünce / R'ye basınca dönülecek nokta (başlangıç odası veya son bonfire)
@@ -105,16 +117,16 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	if is_possessed:
-		_process_possession(delta)
-	else:
-		_process_input()
+	_process_input()
+	_apply_hold_and_pull(delta)
 
 	# Geri savrulma: girdinin üstüne eklenir, hızla söner
 	velocity += _knockback
 	_knockback = _knockback.lerp(Vector2.ZERO, 1.0 - exp(-12.0 * delta))
 
 	_process_darkness(delta)
+	if form == Form.WARRIOR:
+		_apply_leash(delta)
 	move_and_slide()
 	_update_sprites()
 	# Dokunulmazlıkta yanıp sönme
@@ -122,8 +134,9 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Düşmanlar çağırır. from_pos: vuranın konumu (geri savrulma yönü için)
-func take_damage(amount: int, from_pos: Vector2) -> void:
+## Düşmanlar çağırır. from_pos: vuranın konumu (geri savrulma yönü için).
+## knockback=false: savrulma yok (ör. sis bulutu, donmuş bedene sarılma)
+func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void:
 	if is_dead or _invuln_timer > 0.0:
 		return
 	health = maxi(health - amount, 0)
@@ -131,7 +144,8 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 	var dir: Vector2 = (global_position - from_pos).normalized()
 	if dir == Vector2.ZERO:
 		dir = -facing
-	_knockback = dir * hurt_knockback
+	if knockback:
+		_knockback = dir * hurt_knockback
 	health_changed.emit(health, max_health)
 	damaged.emit(amount)
 	var cam: GameCamera = GameCamera.get_current(self)
@@ -143,6 +157,56 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 		_die()
 
 
+## Büyücünün bedeni: büyücü kontroldeyse oyuncunun kendisi, Overn dışarıdaysa donmuş beden.
+func get_mage_anchor() -> Node2D:
+	if form == Form.WARRIOR and _frozen_mage != null and is_instance_valid(_frozen_mage):
+		return _frozen_mage
+	return self
+
+
+## Büyücü bedenine sarılma başlat/bitir (by = null bitirir)
+func set_held(by: Node) -> void:
+	held_by = by
+	_refresh_held_visual()
+
+
+func _refresh_held_visual() -> void:
+	var held: bool = held_by != null and is_instance_valid(held_by)
+	if _frozen_mage != null and is_instance_valid(_frozen_mage):
+		_frozen_mage.set_body_hidden(held)
+	# mage_sprite görünürlüğü _update_sprites içinde ayarlanır
+
+
+## Oyuncuyu bir noktaya doğru kısa süre çeker (Karşılıkçı'nın kafası)
+func apply_pull(toward: Vector2, duration: float = 0.35) -> void:
+	_pull_target = toward
+	_pull_time = duration
+
+
+## Kalkana çarpan kargı geri seker
+func bounce_back(dir: Vector2, strength: float = 230.0) -> void:
+	_knockback = dir.normalized() * strength
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.add_trauma(0.3)
+		cam.kick(dir, 120.0)
+
+
+func _apply_hold_and_pull(delta: float) -> void:
+	if held_by != null and not is_instance_valid(held_by):
+		set_held(null)
+	# Sarılan düşman büyücünün kendisini tutuyorsa kıpırdayamaz (Overn dışarıdaysa serbest)
+	if held_by != null and form == Form.WIZARD:
+		velocity = Vector2.ZERO
+	if _pull_time > 0.0:
+		_pull_time -= delta
+		var to: Vector2 = _pull_target - global_position
+		if to.length() > 14.0:
+			velocity = to.normalized() * 240.0
+		else:
+			_pull_time = 0.0
+
+
 func heal_full() -> void:
 	health = max_health
 	health_changed.emit(health, max_health)
@@ -151,12 +215,8 @@ func heal_full() -> void:
 func _die() -> void:
 	is_dead = true
 	_knockback = Vector2.ZERO
-	if is_possessed:
-		is_possessed = false
-		possession_changed.emit(false)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
-		cam.sustained_trauma = 0.0
 		cam.add_trauma(0.8)
 	var sprite: AnimatedSprite2D = mage_sprite if form == Form.WIZARD else warrior_sprite
 	sprite.modulate = Color.WHITE
@@ -182,7 +242,8 @@ func _update_sprites() -> void:
 	var dir_name: String = _facing_name()
 	var moving: bool = velocity.length() > 1.0
 	var is_wizard: bool = form == Form.WIZARD
-	mage_sprite.visible = is_wizard
+	# Sarılırken büyücü, düşmanın sarılma animasyonunun içinde çizilir
+	mage_sprite.visible = is_wizard and held_by == null
 	warrior_sprite.visible = not is_wizard
 
 	if is_wizard:
@@ -193,12 +254,6 @@ func _update_sprites() -> void:
 	else:
 		_is_casting = false
 		warrior_sprite.offset.x = WARRIOR_X_OFFSET[dir_name]
-		# Karanlık ruh kontrolündeyken kırmızımsı titreme
-		if is_possessed:
-			var pulse: bool = int(Time.get_ticks_msec() * 0.01) % 2 == 0
-			warrior_sprite.modulate = Color(1.6, 0.6, 0.6) if pulse else Color(0.7, 0.4, 0.45)
-		else:
-			warrior_sprite.modulate = Color.WHITE
 		if not _is_attacking:
 			_play_if_changed(warrior_sprite, ("walk_" if moving else "idle_") + dir_name)
 
@@ -234,33 +289,44 @@ func _process_input() -> void:
 		respawn()
 
 
-func _process_possession(delta: float) -> void:
-	# Karanlık ruh kontrolde: rastgele yönlere hızla koşar ve saldırır.
-	_possession_timer -= delta
-	_possessed_dir_timer -= delta
-	if _possessed_dir_timer <= 0.0:
-		var dirs: Array[Vector2] = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]
-		_possessed_dir = dirs.pick_random()
-		_possessed_dir_timer = randf_range(0.3, 0.7)
-		_set_facing(_possessed_dir)
-		attack()
-	velocity = _possessed_dir * warrior_speed
-	if _possession_timer <= 0.0:
-		_end_possession()
-
-
+## Karanlık barı = savaşçının süresi. Savaşçı dışarıdayken dolar, büyücüyken boşalır.
+## Dolunca savaşçı bedene geri çekilir.
 func _process_darkness(delta: float) -> void:
-	if is_possessed:
-		return
 	var prev: float = darkness
 	if form == Form.WARRIOR:
-		darkness = minf(darkness + darkness_fill_rate * delta, darkness_max)
+		darkness = minf(darkness + darkness_max / maxf(warrior_time_limit, 0.1) * delta, darkness_max)
 	else:
-		darkness = maxf(darkness - darkness_drain_rate * delta, 0.0)
+		darkness = maxf(darkness - darkness_max / maxf(darkness_recover_time, 0.1) * delta, 0.0)
 	if darkness != prev:
 		darkness_changed.emit(darkness, darkness_max)
-	if darkness >= darkness_max:
-		_start_possession()
+	if form == Form.WARRIOR and darkness >= darkness_max:
+		_return_to_mage()
+		warrior_time_up.emit()
+
+
+## Kalan savaşçı süresi (saniye)
+func get_warrior_time_left() -> float:
+	return (darkness_max - darkness) / darkness_max * warrior_time_limit
+
+
+## Savaşçıyı bedenin etrafındaki menzilde tutar (sadece mesafe; oda sınırı yok).
+## Hızın dışarı doğru bileşenini keser (duvar gibi davranır, ışınlamaz).
+func _apply_leash(delta: float) -> void:
+	if _frozen_mage == null or not is_instance_valid(_frozen_mage):
+		return
+	var anchor: Vector2 = _frozen_mage.global_position
+	var off: Vector2 = global_position - anchor
+	var dist: float = off.length()
+	if dist > 0.001:
+		var n: Vector2 = off / dist
+		var next_dist: float = (global_position + velocity * delta - anchor).length()
+		if next_dist > tether_range:
+			var outward: float = velocity.dot(n)
+			if outward > 0.0:
+				velocity -= n * outward
+		if dist > tether_range:
+			# Savrulma vb. ile dışarı taştıysa yumuşakça içeri çek
+			velocity -= n * minf((dist - tether_range) * 8.0, 200.0)
 
 
 func _current_speed() -> float:
@@ -287,16 +353,75 @@ func _update_facing_nodes() -> void:
 
 
 func switch_form() -> void:
-	if is_possessed:
+	if form == Form.WIZARD:
+		_release_warrior()
+	else:
+		_return_to_mage()
+
+
+## Savaşçı ruhu büyücünün içinden çıkar; büyücü olduğu yerde donar.
+## Oyuncu kontrolü savaşçıya geçer (Player node'u savaşçı olur, kamera onu izler).
+func _release_warrior() -> void:
+	# Bar doluyken savaşçı çıkamaz
+	if darkness >= darkness_max:
 		return
-	form = Form.WARRIOR if form == Form.WIZARD else Form.WIZARD
+	_is_casting = false
+	_frozen_mage = FrozenMage.new()
+	_frozen_mage.setup(_facing_name(), MAGE_X_OFFSET[_facing_name()], mage_sprite.frame)
+	_frozen_mage.global_position = global_position
+	_frozen_mage.link_target = self
+	_frozen_mage.max_range = tether_range
+	get_parent().add_child(_frozen_mage)
+	_refresh_held_visual()
+
+	form = Form.WARRIOR
 	_attack_timer = 0.0
 	form_changed.emit(form)
+	# Bedenden dışarı fırlama + görünür olma
+	_knockback = facing * emerge_push
+	_play_emerge_fx()
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
-		# Savaşçıya geçiş daha sert, büyücüye dönüş daha hafif
-		cam.add_trauma(0.25 if form == Form.WARRIOR else 0.15)
-		cam.kick(Vector2.DOWN, 60.0)
+		cam.add_trauma(0.3)
+		cam.kick(facing, 80.0)
+
+
+## Savaşçı donmuş bedene geri döner; kontrol büyücüye geçer (büyücünün durduğu yerde).
+func _return_to_mage() -> void:
+	if _frozen_mage != null and is_instance_valid(_frozen_mage):
+		global_position = _frozen_mage.global_position
+		_frozen_mage.queue_free()
+	_frozen_mage = null
+	# Işınlanma: interpolation eski yerden kaydırmasın. Kamera ise kayarak gelsin (snap yok).
+	reset_physics_interpolation()
+	velocity = Vector2.ZERO
+	_knockback = Vector2.ZERO
+	_is_attacking = false
+	form = Form.WIZARD
+	_attack_timer = 0.0
+	form_changed.emit(form)
+	_play_emerge_fx()
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.add_trauma(0.15)
+
+
+func _clear_frozen_mage() -> void:
+	if _frozen_mage != null and is_instance_valid(_frozen_mage):
+		_frozen_mage.queue_free()
+	_frozen_mage = null
+
+
+func _play_emerge_fx() -> void:
+	var sprite: AnimatedSprite2D = warrior_sprite if form == Form.WARRIOR else mage_sprite
+	if _emerge_tween != null:
+		_emerge_tween.kill()
+	sprite.modulate = Color(1.8, 1.4, 2.2, 0.0)
+	sprite.scale = Vector2(0.7, 1.25)
+	_emerge_tween = create_tween().set_parallel(true)
+	_emerge_tween.tween_property(sprite, "modulate", Color.WHITE, emerge_fade_time)
+	_emerge_tween.tween_property(sprite, "scale", Vector2.ONE, emerge_fade_time) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func attack() -> void:
@@ -404,9 +529,9 @@ func respawn() -> void:
 	_is_casting = false
 	_is_attacking = false
 	heal_full()
-	if is_possessed:
-		is_possessed = false
-		possession_changed.emit(false)
+	held_by = null
+	_pull_time = 0.0
+	_clear_frozen_mage()
 	global_position = respawn_point
 	velocity = Vector2.ZERO
 	darkness = 0.0
@@ -415,43 +540,16 @@ func respawn() -> void:
 	_update_facing_nodes()
 	form_changed.emit(form)
 	darkness_changed.emit(darkness, darkness_max)
+	warrior_sprite.modulate = Color.WHITE
+	mage_sprite.modulate = Color.WHITE
+	warrior_sprite.scale = Vector2.ONE
+	mage_sprite.scale = Vector2.ONE
 	var cam: GameCamera = GameCamera.get_current(self)
-	if cam != null:
-		cam.sustained_trauma = 0.0
 	# Işınlanma: ara kare yumuşatması eski konumdan kaydırmasın
 	reset_physics_interpolation()
 	if cam != null:
 		cam.snap_to_target()
 	respawned.emit()
-
-
-func _start_possession() -> void:
-	is_possessed = true
-	_possession_timer = possession_duration
-	_possessed_dir_timer = 0.0
-	if form != Form.WARRIOR:
-		form = Form.WARRIOR
-		form_changed.emit(form)
-	possession_changed.emit(true)
-	var cam: GameCamera = GameCamera.get_current(self)
-	if cam != null:
-		cam.add_trauma(0.9)
-		cam.sustained_trauma = 0.35
-		cam.hitstop(0.15, 0.1)
-
-
-func _end_possession() -> void:
-	is_possessed = false
-	darkness = darkness_after_possession
-	form = Form.WIZARD
-	velocity = Vector2.ZERO
-	form_changed.emit(form)
-	darkness_changed.emit(darkness, darkness_max)
-	possession_changed.emit(false)
-	var cam: GameCamera = GameCamera.get_current(self)
-	if cam != null:
-		cam.sustained_trauma = 0.0
-		cam.add_trauma(0.4)
 
 
 # --- Gölge (sprite'lar AnimatedSprite2D ile çiziliyor) ---
