@@ -32,6 +32,7 @@ var facing_vec: Vector2 = Vector2.DOWN
 
 var _target: Player
 var _knockback: Vector2 = Vector2.ZERO
+var _applied_knockback: Vector2 = Vector2.ZERO
 var _flash: float = 0.0
 var _bob_t: float = 0.0
 var _jitter: float = 0.0          ## >0 iken sprite titrer
@@ -59,8 +60,12 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		queue_redraw()
 		return
+	# Önceki karede eklenen savrulmayı çıkar: yoksa yavaşça sönen hızlara (sersemleme,
+	# toparlanma) her karede yeniden eklenip düşman olması gerekenden çok uzağa fırlıyordu.
+	velocity -= _applied_knockback
 	_enemy_process(delta)
 	velocity += _knockback
+	_applied_knockback = _knockback
 	_knockback = _knockback.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	move_and_slide()
 	_update_visuals()
@@ -213,6 +218,7 @@ func _reset() -> void:
 		return
 	health = max_health
 	_knockback = Vector2.ZERO
+	_applied_knockback = Vector2.ZERO
 	velocity = Vector2.ZERO
 	_jitter = 0.0
 	global_position = home

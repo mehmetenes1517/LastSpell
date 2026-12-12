@@ -63,6 +63,9 @@ func interact(_player: Node) -> void:
 	if kind == Kind.SIGN:
 		print("[Tabela] ", message)
 		_hit_flash = 0.3
+		var h: Node = get_tree().get_first_node_in_group("hud")
+		if h != null and h.has_method("show_message"):
+			h.show_message(message.replace("\n", " "), 3.0)
 
 
 const OBJECTS_TEX: Texture2D = preload("res://Assets/Tiles/Objects.png")

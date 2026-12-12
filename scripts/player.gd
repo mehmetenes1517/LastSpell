@@ -69,6 +69,8 @@ var _knockback: Vector2 = Vector2.ZERO
 var _attack_timer: float = 0.0
 ## Savaşçı dışarıdayken geride kalan donmuş büyücü bedeni
 var _frozen_mage: FrozenMage
+## Seviye geçişi gibi anlarda girdiyi kapatır
+var controls_locked: bool = false
 ## Büyücü bedenine sarılan düşman (Gülümseyen Ayartıcı). Doluyken büyücü kıpırdayamaz.
 var held_by: Node = null
 ## Durağan Karşılıkçı'nın kafası çarpınca oyuncuyu kendine çeker
@@ -115,6 +117,12 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		velocity = Vector2.ZERO
 		move_and_slide()
+		return
+
+	if controls_locked:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_update_sprites()
 		return
 
 	_process_input()

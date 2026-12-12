@@ -56,22 +56,31 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Yanan ateşler yanık kalır ama sadece SON yakılan doğma noktasıdır.
+var is_active: bool = false
+
+
+## Her ateş yalnızca bir kez yakılabilir.
 func interact(player: Node) -> void:
 	var p: Player = player as Player
 	if p == null:
 		return
-	# Diğer bonfire'ları söndür, tek aktif checkpoint
-	for b: Node in get_tree().get_nodes_in_group("bonfire"):
-		if b != self and b is Bonfire:
-			(b as Bonfire).is_lit = false
-	var first_time: bool = not is_lit
+	if is_lit:
+		var hud: Node = get_tree().get_first_node_in_group("hud")
+		if hud != null and hud.has_method("show_message"):
+			hud.show_message("Bu ateş zaten yandı", 1.2)
+		return
 	is_lit = true
 	_flare = 0.6
+	# Sadece bu ateş aktif doğma noktası
+	for b: Node in get_tree().get_nodes_in_group("bonfire"):
+		if b is Bonfire:
+			(b as Bonfire).is_active = (b == self)
 	p.set_checkpoint(global_position + spawn_offset)
 	lit.emit(self)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
-		cam.add_trauma(0.35 if first_time else 0.15)
+		cam.add_trauma(0.35)
 
 
 func _draw() -> void:
@@ -79,5 +88,7 @@ func _draw() -> void:
 	if is_lit:
 		# Yerde titreşen sıcak ışık halesi
 		var f: float = sin(_t * 9.0) * 0.8 + sin(_t * 5.3) * 0.6
-		draw_circle(Vector2(0, -2), 20.0 + f + _flare * 10.0, Color(1.0, 0.55, 0.2, 0.08))
+		# Aktif (son yakılan) ateşin halesi daha geniş
+		var halo: float = 26.0 if is_active else 18.0
+		draw_circle(Vector2(0, -2), halo + f + _flare * 10.0, Color(1.0, 0.55, 0.2, 0.08))
 		draw_circle(Vector2(0, -2), 12.0 + f * 0.5, Color(1.0, 0.6, 0.25, 0.1))

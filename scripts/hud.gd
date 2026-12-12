@@ -5,6 +5,7 @@ extends CanvasLayer
 
 @onready var form_label: Label = $Margin/VBox/FormLabel
 @onready var darkness_bar: ProgressBar = $Margin/VBox/DarknessBar
+@onready var level_label: Label = get_node_or_null("Margin/VBox/LevelLabel") as Label
 @onready var health_bar: ProgressBar = get_node_or_null("Margin/VBox/HealthBar") as ProgressBar
 @onready var status_label: Label = $Margin/VBox/StatusLabel
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
@@ -14,6 +15,7 @@ var _message_tween: Tween
 
 
 func _ready() -> void:
+	add_to_group("hud")
 	if message_label != null:
 		message_label.modulate.a = 0.0
 	if player != null:
@@ -33,6 +35,11 @@ func bind_player(p: Player) -> void:
 	_on_form_changed(player.form)
 	_on_darkness_changed(player.darkness, player.darkness_max)
 	status_label.text = ""
+
+
+func set_level(level: int, max_level: int) -> void:
+	if level_label != null:
+		level_label.text = "Seviye %d / %d" % [level, max_level]
 
 
 ## Ekranın ortasında kısa süre görünen mesaj (ör. "ATEŞ YAKILDI")

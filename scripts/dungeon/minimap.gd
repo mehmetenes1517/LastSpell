@@ -61,10 +61,18 @@ func _draw() -> void:
 		var col: Color = Color(0.85, 0.85, 0.85) if visited.has(p) else Color(0.45, 0.45, 0.45)
 		draw_rect(Rect2(pos, CELL), col)
 		var icon: Color = Color.TRANSPARENT
+		var always: bool = true   ## ziyaret edilmemiş (sadece komşu) odada da görünsün mü
 		match r.type:
 			DungeonLayout.RoomType.START: icon = Color(0.3, 0.8, 0.4)
 			DungeonLayout.RoomType.CHECKPOINT: icon = Color(1.0, 0.6, 0.2)
 			DungeonLayout.RoomType.BOSS: icon = Color(0.85, 0.15, 0.2)
+			DungeonLayout.RoomType.PORTAL: icon = Color(0.7, 0.35, 1.0)
+			DungeonLayout.RoomType.ARENA: icon = Color(0.9, 0.3, 0.3); always = false
+			DungeonLayout.RoomType.HALL: icon = Color(0.4, 0.6, 1.0); always = false
+			DungeonLayout.RoomType.STOREROOM: icon = Color(0.8, 0.55, 0.25); always = false
+			DungeonLayout.RoomType.ELITE: icon = Color(0.85, 0.4, 1.0); always = false
+		if not always and not visited.has(p):
+			icon = Color.TRANSPARENT
 		if icon.a > 0.0:
 			draw_rect(Rect2(pos + CELL * 0.5 - Vector2(2, 2), Vector2(4, 4)), icon)
 		if p == current:

@@ -70,7 +70,7 @@ func _enemy_process(delta: float) -> void:
 				_hug_timer = hug_tick
 				_target.take_damage(hug_damage, global_position, false)
 		State.STAGGER:
-			velocity = velocity.lerp(Vector2.ZERO, 1.0 - exp(-6.0 * delta))
+			velocity = Vector2.ZERO   # sadece savrulma hareket ettirir
 			if _state_timer <= 0.0:
 				_set_state(State.RUSH)
 
