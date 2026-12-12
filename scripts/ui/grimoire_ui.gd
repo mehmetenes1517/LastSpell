@@ -718,7 +718,7 @@ func _rebuild_bond_tree(grim: GrimoireState) -> void:
 	ci_v.add_child(ci_row)
 	ci_row.add_child(_sheet_icon(CORE_SHEET, Vector2(24, 24), 11))
 	ci_row.add_child(_label("Available Cores: %d" % player.core_charges, 7, INK))
-	var ci_desc: Label = _label("Portal Wardens (Floors 1-4) and Bosses drop Cores. Merchant spells only cost Gold, Shards & Souls.", 6, INK_SOFT)
+	var ci_desc: Label = _label("Only Floor Bosses drop Boss Cores. Merchant spells only cost Gold, Shards & Souls.", 6, INK_SOFT)
 	ci_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ci_desc.custom_minimum_size = Vector2(100, 0)
 	ci_desc.add_theme_constant_override("line_spacing", -2)

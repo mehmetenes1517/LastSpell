@@ -22,6 +22,8 @@ signal warrior_time_up()
 ## Yozlaşma barı tamamen dolunca kilit açılır, 0'a inene kadar Overn çağrılamaz
 signal darkness_lock_changed(locked: bool)
 signal warrior_summon_blocked()
+signal soul_orb_changed(active: bool)
+signal soul_orb_blocked(reason: String)
 
 @export_group("Can")
 @export var max_health: int = 6
@@ -51,6 +53,10 @@ signal warrior_summon_blocked()
 @export_group("Büyücü")
 @export var wizard_speed: float = 55.0
 @export var spell_cooldown: float = 0.6
+
+@export_group("Ruh Küresi (Uçuş)")
+@export var soul_orb_speed: float = 185.0
+@export var soul_orb_soul_duration: float = 4.0
 
 @export_group("Savaşçı")
 @export var warrior_speed: float = 115.0
@@ -109,6 +115,12 @@ var darkness: float = 0.0
 var darkness_locked: bool = false
 var health: int = 0
 var is_dead: bool = false
+var is_soul_orb: bool = false
+var _orb_fuel: float = 0.0
+var _orb_t: float = 0.0
+var _orb_trail_timer: float = 0.0
+var _orb_trail: Array[Dictionary] = []
+var _orb_sheet: Texture2D = null
 
 var _invuln_timer: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
@@ -201,6 +213,8 @@ func _ready() -> void:
 	gold_changed.emit(gold)
 	_setup_overdrive_aura()
 	_setup_contrast_rims()
+	if ResourceLoader.exists("res://Assets/Animations/wizard_orb_sheet_64x16.png"):
+		_orb_sheet = load("res://Assets/Animations/wizard_orb_sheet_64x16.png") as Texture2D
 
 
 func _setup_contrast_rims() -> void:
@@ -253,6 +267,14 @@ func get_frozen_body_danger() -> float:
 	return 0.0
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_C:
+			toggle_soul_orb()
+			get_viewport().set_input_as_handled()
+
+
 func _physics_process(delta: float) -> void:
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
 	_attack_buffer = maxf(_attack_buffer - delta, 0.0)
@@ -285,6 +307,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_emerge_trail_timer = maxf(_emerge_trail_timer - delta, 0.0)
+	_update_soul_orb(delta)
 	_process_input(delta)
 	_apply_hold_and_pull(delta)
 
@@ -310,6 +333,8 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void
 	# Dash, şiddetli Yank-Back veya İhanet atılışı sırasında dokunulmazsın
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0 or _yanking_back or _betrayal_active:
 		return
+	if is_soul_orb:
+		exit_soul_orb(false)
 	if vessel_enabled and _is_body_hit(from_pos):
 		amount = _vessel_filter(amount)
 		if amount <= 0:
@@ -446,9 +471,9 @@ func _update_sprites() -> void:
 	var moving: bool = velocity.length() > 1.0 or dashing
 	var fast: bool = _sprinting or dashing
 	var is_wizard: bool = form == Form.WIZARD
-	# Sarılırken büyücü, düşmanın sarılma animasyonunun içinde çizilir
-	mage_sprite.visible = is_wizard and held_by == null
-	warrior_sprite.visible = not is_wizard
+	# Ruh Küresi uçuşunda büyücü ve savaşçı sprite'ları gizlenir (_draw küreyi çizer)
+	mage_sprite.visible = is_wizard and held_by == null and not is_soul_orb
+	warrior_sprite.visible = not is_wizard and not is_soul_orb
 
 	if is_wizard:
 		_is_attacking = false
@@ -521,15 +546,15 @@ func _process_input(delta: float) -> void:
 		return
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var holding_sprint: bool = Input.is_action_pressed("sprint")
-	# Shift'e yürümeden basmak = dash
-	if Input.is_action_just_pressed("sprint") and input_dir == Vector2.ZERO:
+	# Shift'e yürümeden basmak = dash (Ruh Küresi uçuşunda kapalı)
+	if not is_soul_orb and Input.is_action_just_pressed("sprint") and input_dir == Vector2.ZERO:
 		_try_dash()
 		if _dash_timer > 0.0:
 			velocity = _dash_dir * _dash_speed()
 			return
 	# Shift basılı + hareket = koşu (çevrede düşman yoksa stamina düşmez!)
 	var in_combat: bool = has_enemies_nearby()
-	_sprinting = holding_sprint and input_dir != Vector2.ZERO and (not in_combat or (not _exhausted[form] and _stamina[form] > 0.0))
+	_sprinting = not is_soul_orb and holding_sprint and input_dir != Vector2.ZERO and (not in_combat or (not _exhausted[form] and _stamina[form] > 0.0))
 	var speed: float = _current_speed()
 	if _sprinting:
 		speed *= sprint_multiplier
@@ -544,13 +569,19 @@ func _process_input(delta: float) -> void:
 		_set_facing(input_dir)
 
 	if Input.is_action_just_pressed("switch_form"):
+		if is_soul_orb:
+			exit_soul_orb(false)
 		switch_form()
 	if Input.is_action_just_pressed("attack"):
+		if is_soul_orb:
+			exit_soul_orb(false)
 		_attack_buffer = 0.12
 	if _attack_buffer > 0.0 and _attack_timer <= 0.0:
 		_attack_buffer = 0.0
 		attack()
 	if Input.is_action_just_pressed("secondary_skill"):
+		if is_soul_orb:
+			exit_soul_orb(false)
 		_skill_buffer = 0.12
 	if _skill_buffer > 0.0 and use_secondary_skill():
 		_skill_buffer = 0.0
@@ -848,9 +879,109 @@ func _spawn_afterimage() -> void:
 
 
 func _current_speed() -> float:
+	if is_soul_orb:
+		return soul_orb_speed
 	if form == Form.WARRIOR:
 		return warrior_speed * (1.22 if is_overdrive() else 1.0)
 	return wizard_speed * (corruption_slow_mult if darkness_locked else 1.0)
+
+
+# ---------- Wizard Soul-Orb Flight Form (Out-of-Combat Fast Traversal) ----------
+
+func get_soul_orb_fuel() -> float:
+	return _orb_fuel if is_soul_orb else 0.0
+
+
+func toggle_soul_orb() -> void:
+	if is_dead or controls_locked or _yanking_back or _betrayal_active:
+		return
+	if is_soul_orb:
+		exit_soul_orb(false)
+		return
+	_try_enter_soul_orb()
+
+
+func _try_enter_soul_orb() -> void:
+	if form != Form.WIZARD:
+		soul_orb_blocked.emit("WIZARD ONLY")
+		return
+	if held_by != null and is_instance_valid(held_by):
+		soul_orb_blocked.emit("HELD")
+		return
+	if has_enemies_nearby():
+		soul_orb_blocked.emit("ENEMIES NEARBY")
+		if get_parent() != null:
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -26), "ENEMIES!", Color(1.0, 0.45, 0.45), 7)
+		Sfx.play_at(self, global_position, SFX_YANK, -8.0, 0.03, 0.65)
+		return
+	if hollow_souls < 1:
+		soul_orb_blocked.emit("NEED SOUL")
+		if get_parent() != null:
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -26), "NEED SOUL", Color(0.75, 0.85, 1.0), 7)
+		Sfx.play_at(self, global_position, SFX_YANK, -8.0, 0.03, 0.72)
+		return
+	spend_hollow_souls(1)
+	is_soul_orb = true
+	_orb_fuel = soul_orb_soul_duration
+	_orb_t = 0.0
+	_orb_trail_timer = 0.0
+	_orb_trail.clear()
+	_dash_timer = 0.0
+	_sprinting = false
+	Sfx.play_at(self, global_position, SFX_YANK, -4.0, 0.04, 1.65)
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), global_position + Vector2(0, -12), Color(0.55, 0.96, 1.0), 8)
+	soul_orb_changed.emit(true)
+
+
+func exit_soul_orb(forced_by_combat: bool = false) -> void:
+	if not is_soul_orb:
+		return
+	is_soul_orb = false
+	_orb_fuel = 0.0
+	_orb_trail.clear()
+	Sfx.play_at(self, global_position, SFX_YANK, -5.0, 0.03, 1.15 if forced_by_combat else 1.35)
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), global_position + Vector2(0, -12), Color(0.72, 0.96, 1.0), 6)
+		if forced_by_combat:
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -28), "COMBAT!", Color(1.0, 0.52, 0.42), 7)
+	if forced_by_combat:
+		var cam: GameCamera = GameCamera.get_current(self)
+		if cam != null:
+			cam.add_trauma(0.14)
+	soul_orb_changed.emit(false)
+
+
+func _update_soul_orb(delta: float) -> void:
+	var i: int = _orb_trail.size() - 1
+	while i >= 0:
+		_orb_trail[i]["life"] = float(_orb_trail[i]["life"]) - delta * 4.5
+		if float(_orb_trail[i]["life"]) <= 0.0:
+			_orb_trail.remove_at(i)
+		i -= 1
+	if not is_soul_orb:
+		return
+	if form != Form.WIZARD or is_dead or controls_locked or (held_by != null and is_instance_valid(held_by)):
+		exit_soul_orb(false)
+		return
+	if has_enemies_nearby():
+		exit_soul_orb(true)
+		return
+	_orb_t += delta
+	_orb_fuel -= delta
+	if _orb_fuel <= 0.0:
+		exit_soul_orb(false)
+		return
+	_orb_trail_timer -= delta
+	if _orb_trail_timer <= 0.0:
+		_orb_trail_timer = 0.025
+		var bob_y: float = -13.0 + sin(_orb_t * 6.5) * 2.4
+		_orb_trail.append({
+			"pos": global_position + Vector2(randf_range(-1.5, 1.5), bob_y + randf_range(-1.5, 1.5)),
+			"life": 1.0,
+		})
+		if _orb_trail.size() > 10:
+			_orb_trail.pop_front()
 
 
 ## 4 yönlü bakış: baskın eksene göre.
@@ -1312,6 +1443,11 @@ func respawn() -> void:
 	_sprinting = false
 	_yanking_back = false
 	_betrayal_active = false
+	if is_soul_orb:
+		is_soul_orb = false
+		_orb_fuel = 0.0
+		_orb_trail.clear()
+		soul_orb_changed.emit(false)
 	_emerge_trail_timer = 0.0
 	if _overdrive_aura != null:
 		_overdrive_aura.visible = false
@@ -1338,6 +1474,35 @@ func respawn() -> void:
 	respawned.emit()
 
 
-# --- Gölge (sprite'lar AnimatedSprite2D ile çiziliyor) ---
+# --- Gölge + Ruh Küresi uçuş görseli ---
 func _draw() -> void:
+	if is_soul_orb:
+		draw_rect(Rect2(-4, -1, 8, 3), Color(0.15, 0.5, 0.65, 0.28))
+		for pt: Dictionary in _orb_trail:
+			var lp: Vector2 = to_local(pt["pos"])
+			var life: float = clampf(float(pt["life"]), 0.0, 1.0)
+			var r: float = lerpf(1.2, 4.2, life)
+			draw_circle(lp, r, Color(0.45, 0.92, 1.0, 0.48 * life))
+			draw_rect(Rect2(lp - Vector2(1, 1), Vector2(2, 2)), Color(0.88, 1.0, 1.0, 0.7 * life))
+		var bob_y: float = -13.0 + sin(_orb_t * 6.5) * 2.4
+		var center: Vector2 = Vector2(0.0, bob_y)
+		var pulse: float = 0.85 + 0.15 * sin(_orb_t * 14.0)
+		if _orb_sheet != null:
+			var f_idx: int = int(floor(_orb_t * 10.0)) % 4
+			var fw: float = float(_orb_sheet.get_width()) / 4.0
+			var fh: float = float(_orb_sheet.get_height())
+			var src: Rect2 = Rect2(float(f_idx) * fw, 0.0, fw, fh)
+			draw_texture_rect_region(_orb_sheet, Rect2(center - Vector2(fw * 0.5, fh * 0.5), Vector2(fw, fh)), src)
+		else:
+			draw_circle(center, 9.5 * pulse, Color(0.32, 0.86, 1.0, 0.2))
+			draw_circle(center, 6.2 * pulse, Color(0.5, 0.95, 1.0, 0.58))
+			draw_circle(center, 3.6, Color(0.88, 1.0, 1.0, 0.96))
+			draw_rect(Rect2(center - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE)
+			for k: int in 3:
+				var ang: float = _orb_t * 5.2 + float(k) * (TAU / 3.0)
+				var wp: Vector2 = center + Vector2(cos(ang) * 7.5, sin(ang) * 4.5)
+				draw_rect(Rect2(wp - Vector2(1, 1), Vector2(2, 2)), Color(0.68, 0.98, 1.0, 0.85))
+		var ratio: float = clampf(_orb_fuel / maxf(soul_orb_soul_duration, 0.1), 0.0, 1.0)
+		draw_arc(center, 11.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 20, Color(0.65, 0.98, 1.0, 0.55), 1.0)
+		return
 	draw_rect(Rect2(-6, -2, 12, 4), Color(0, 0, 0, 0.25))

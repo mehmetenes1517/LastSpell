@@ -17,11 +17,16 @@ extends CanvasLayer
 @onready var boss_name_label: Label = get_node_or_null("BossBarBox/BossName") as Label
 @onready var boss_bar: Range = get_node_or_null("BossBarBox/BossBar") as Range
 
+const SOUL_SHEET_TEX: Texture2D = preload("res://Assets/Pickups/hollow_soul_sheet_64x16.png")
+
+@onready var skill_bar: HBoxContainer = get_node_or_null("SkillBar") as HBoxContainer
 @onready var wiz_slot1: PanelContainer = get_node_or_null("SkillBar/WizSlot1") as PanelContainer
 @onready var wiz_slot2: PanelContainer = get_node_or_null("SkillBar/WizSlot2") as PanelContainer
 @onready var war_slot1: PanelContainer = get_node_or_null("SkillBar/WarSlot1") as PanelContainer
 @onready var war_slot2: PanelContainer = get_node_or_null("SkillBar/WarSlot2") as PanelContainer
 
+var _orb_slot: PanelContainer = null
+var _orb_reject_flash: float = 0.0
 var _message_tween: Tween
 var _bar_reject_flash: float = 0.0
 var grimoire_ui: GrimoireUI
@@ -51,13 +56,66 @@ func _ready() -> void:
 	chain_combo_ui = ChainComboUI.new()
 	chain_combo_ui.name = "ChainComboUI"
 	add_child(chain_combo_ui)
+	_build_orb_slot()
 	if player != null:
 		bind_player(player)
+
+
+func _build_orb_slot() -> void:
+	if skill_bar == null:
+		return
+	var slot: PanelContainer = PanelContainer.new()
+	slot.name = "OrbSlot"
+	slot.custom_minimum_size = Vector2(28, 28)
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.11, 0.16, 0.88)
+	sb.border_color = Color(0.45, 0.9, 1.0, 0.85)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(2)
+	slot.add_theme_stylebox_override("panel", sb)
+
+	var icon: TextureRect = TextureRect.new()
+	var at: AtlasTexture = AtlasTexture.new()
+	at.atlas = SOUL_SHEET_TEX
+	at.region = Rect2(0.0, 0.0, 16.0, 16.0)
+	icon.texture = at
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	slot.add_child(icon)
+
+	var name_lbl: Label = Label.new()
+	name_lbl.name = "Name"
+	name_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	name_lbl.add_theme_font_size_override("font_size", 6)
+	name_lbl.add_theme_color_override("font_color", Color(0.75, 0.98, 1.0))
+	name_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	name_lbl.add_theme_constant_override("outline_size", 2)
+	slot.add_child(name_lbl)
+
+	var key_lbl: Label = Label.new()
+	key_lbl.name = "Key"
+	key_lbl.text = "C"
+	key_lbl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	key_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	key_lbl.add_theme_font_size_override("font_size", 5)
+	key_lbl.add_theme_color_override("font_color", Color(0.82, 0.92, 0.96, 0.95))
+	key_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	key_lbl.add_theme_constant_override("outline_size", 2)
+	slot.add_child(key_lbl)
+
+	skill_bar.add_child(slot)
+	# Place right beside WizSlot2
+	skill_bar.move_child(slot, mini(2, skill_bar.get_child_count() - 1))
+	_orb_slot = slot
 
 
 func _process(delta: float) -> void:
 	_update_skill_slots()
 	_bar_reject_flash = maxf(_bar_reject_flash - delta * 3.5, 0.0)
+	_orb_reject_flash = maxf(_orb_reject_flash - delta * 3.5, 0.0)
 	if dread_vignette != null and player != null:
 		dread_vignette.set_body_danger(player.get_frozen_body_danger())
 	if darkness_bar != null and player != null:
@@ -88,6 +146,7 @@ func bind_player(p: Player) -> void:
 			dread_vignette.trigger_hurt())
 	player.darkness_lock_changed.connect(_on_darkness_lock_changed)
 	player.warrior_summon_blocked.connect(_on_warrior_summon_blocked)
+	player.soul_orb_blocked.connect(func(_reason: String) -> void: _orb_reject_flash = 1.0)
 	player.interacted.connect(_on_player_interacted)
 	if grimoire_ui != null:
 		grimoire_ui.bind_player(player)
@@ -149,6 +208,32 @@ func _update_skill_slots() -> void:
 	var husk_on: bool = grim.is_unlocked("hollow_husk")
 	var husk_active: bool = hs.hollow_husk.active_husk != null and is_instance_valid(hs.hollow_husk.active_husk)
 	_style_slot(wiz_slot2, husk_on, is_wiz, "ON" if husk_active else "", hs.hollow_husk._cooldown_timer, husk_active)
+
+	# Slot 2b (Wizard): Soul Orb Flight [C] (out of combat, costs 1 Soul / 4s)
+	if _orb_slot != null:
+		var orb_lbl: Label = _orb_slot.get_node_or_null("Name") as Label
+		if player.is_soul_orb:
+			_orb_slot.modulate = Color(1.15, 1.35, 1.4, 1.0)
+			if orb_lbl != null:
+				orb_lbl.text = "%.1fs" % player.get_soul_orb_fuel()
+		elif not is_wiz:
+			_orb_slot.modulate = Color(0.55, 0.58, 0.65, 0.45)
+			if orb_lbl != null:
+				orb_lbl.text = "ORB"
+		elif player.has_enemies_nearby():
+			var rf: float = _orb_reject_flash
+			_orb_slot.modulate = Color(0.7 + rf * 0.6, 0.52 - rf * 0.2, 0.52 - rf * 0.2, 0.62)
+			if orb_lbl != null:
+				orb_lbl.text = "FOES"
+		elif player.hollow_souls < 1:
+			var rf2: float = _orb_reject_flash
+			_orb_slot.modulate = Color(0.65 + rf2 * 0.55, 0.62 - rf2 * 0.2, 0.68 - rf2 * 0.2, 0.55)
+			if orb_lbl != null:
+				orb_lbl.text = "0S"
+		else:
+			_orb_slot.modulate = Color.WHITE
+			if orb_lbl != null:
+				orb_lbl.text = "ORB"
 
 	# Slot 3 (Overn): Blade Bound [RMB]
 	var blade_on: bool = grim.is_unlocked("blade_bound")

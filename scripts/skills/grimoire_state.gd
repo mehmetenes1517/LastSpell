@@ -112,8 +112,7 @@ const PAGES: Array[Dictionary] = [
 	},
 ]
 
-## Bond Tree: permanent nodes bought ONLY with Boss Cores (Player.core_charges).
-## Warden Cores drop from each floor's portal guardians, the Unsevered Core from the final boss.
+## Bond Tree: permanent nodes bought ONLY with Boss Cores (Player.core_charges), dropped exclusively by Floor Bosses.
 ## Searing Bond is the root; the other two need it first.
 const TREE: Array[Dictionary] = [
 	{

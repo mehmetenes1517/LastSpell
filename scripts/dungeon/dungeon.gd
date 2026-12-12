@@ -132,7 +132,6 @@ var _is_room_locked: bool = false
 var _lock_gates: Array[RoomLockGate] = []
 var _boss_merchant_gate: RoomLockGate = null
 var _run_start_ms: int = 0
-var _warden_core_dropped: bool = false
 var _run_deaths: int = 0
 var _puzzle_placed_this_level: bool = false
 
@@ -256,6 +255,8 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 	if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG and player.boss_cores.is_empty():
 		player.add_boss_core("debug_warden_1", "Warden Core")
 		player.add_boss_core("debug_warden_2", "Warden Core")
+		if player.hollow_souls < 3:
+			player.add_hollow_souls(3 - player.hollow_souls)
 	generated.emit(layout)
 	level_started.emit(level)
 
@@ -299,7 +300,6 @@ func _clear() -> void:
 	_is_room_locked = false
 	_lock_gates.clear()
 	_boss_merchant_gate = null
-	_warden_core_dropped = false
 	for c: Node in content.get_children():
 		c.queue_free()
 
@@ -914,15 +914,8 @@ func _build_portal_room(r: DungeonLayout.Room, c: Vector2) -> void:
 	_guards_left = queued
 
 
-func _on_guard_died(enemy: Enemy) -> void:
+func _on_guard_died(_enemy: Enemy) -> void:
 	_guards_left = maxi(_guards_left - 1, 0)
-	# Last portal guardian of floors 1-4 drops a Warden Core (spendable on the Bond Tree)
-	if _guards_left == 0 and not _warden_core_dropped and level < MAX_LEVELS and enemy != null:
-		_warden_core_dropped = true
-		HollowDrop.burst(content, enemy.global_position + Vector2(0, -4), HollowDrop.Kind.BOSS_CORE, 1, 1,
-			"warden_core_%d" % level, "Warden Core")
-		if hud != null:
-			hud.show_message("WARDEN CORE - spend it in the Grimoire's Bond Tree [TAB]", 3.0)
 	_check_portal_open()
 
 

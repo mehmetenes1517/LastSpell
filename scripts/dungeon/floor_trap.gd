@@ -68,8 +68,10 @@ func _physics_process(delta: float) -> void:
 
 func _has_valid_trigger_body() -> bool:
 	for b: Node2D in get_overlapping_bodies():
-		if b is Player and not (b as Player).is_dead:
-			return true
+		if b is Player:
+			var p: Player = b as Player
+			if not p.is_dead and not p.is_soul_orb:
+				return true
 		if b is Enemy and (b as Enemy).is_alive():
 			return true
 	return false
@@ -82,7 +84,7 @@ func _damage_overlapping() -> void:
 			continue
 		if b is Player:
 			var p: Player = b as Player
-			if not p.is_dead:
+			if not p.is_dead and not p.is_soul_orb:
 				_hit_ids[id] = true
 				p.take_damage(player_damage, global_position, true)
 		elif b is Enemy:
