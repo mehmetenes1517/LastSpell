@@ -17,6 +17,7 @@ extends CanvasLayer
 @onready var war_slot2: PanelContainer = get_node_or_null("SkillBar/WarSlot2") as PanelContainer
 
 var _message_tween: Tween
+var _bar_reject_flash: float = 0.0
 var grimoire_ui: GrimoireUI
 var dread_vignette: DreadVignette
 var aim_reticle: AimReticle
@@ -40,8 +41,16 @@ func _ready() -> void:
 		bind_player(player)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_skill_slots()
+	_bar_reject_flash = maxf(_bar_reject_flash - delta * 3.5, 0.0)
+	if darkness_bar != null and player != null:
+		if player.darkness_locked:
+			var p: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.014)
+			var boost: float = _bar_reject_flash * 0.6
+			darkness_bar.modulate = Color(1.25 + boost, 0.32 + 0.22 * p + boost, 0.55 + boost, 1.0)
+		else:
+			darkness_bar.modulate = Color.WHITE
 
 
 func bind_player(p: Player) -> void:
@@ -59,7 +68,9 @@ func bind_player(p: Player) -> void:
 		if dread_vignette != null:
 			dread_vignette.trigger_hurt())
 	player.died.connect(func() -> void: show_message("ÖLDÜN", 1.0))
-	player.warrior_time_up.connect(func() -> void: show_message("RUH BEDENE ÇEKİLDİ", 1.0))
+	player.warrior_time_up.connect(func() -> void: show_message("YOZLAŞMA TAŞTI! (-1 CAN)", 1.3))
+	player.darkness_lock_changed.connect(_on_darkness_lock_changed)
+	player.warrior_summon_blocked.connect(_on_warrior_summon_blocked)
 	player.interacted.connect(_on_player_interacted)
 	if player.hollow_skills != null:
 		player.hollow_skills.page_unlocked.connect(_on_grimoire_page_unlocked)
@@ -102,11 +113,12 @@ func _update_skill_slots() -> void:
 	# Slot 3 (Overn): Kılıç Bağı [RMB]
 	var blade_on: bool = grim.is_unlocked("blade_bound")
 	var embedded: bool = hs.blade_bound.phase == BladeBoundSkill.Phase.EMBEDDED
-	_style_slot(war_slot1, blade_on, not is_wiz, "ATIL!" if embedded else "KILIÇ", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
+	var overn_locked: bool = player.darkness_locked
+	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ATIL!" if embedded else "KILIÇ", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
 
 	# Slot 4 (Overn): Kargı Girdabı [F]
 	var whirl_on: bool = grim.is_unlocked("reaper_whirl")
-	_style_slot(war_slot2, whirl_on, not is_wiz, "GİRDAP", hs.reaper_whirl._cooldown_timer, false)
+	_style_slot(war_slot2, whirl_on and not overn_locked, not is_wiz, "GİRDAP", hs.reaper_whirl._cooldown_timer, false)
 
 
 func _style_slot(slot: PanelContainer, unlocked: bool, active_form: bool, label_txt: String, cd: float, highlight: bool) -> void:
@@ -143,7 +155,22 @@ func show_message(text: String, duration: float = 1.6) -> void:
 
 
 func _on_form_changed(form: Player.Form) -> void:
-	status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
+	if player != null and player.darkness_locked:
+		status_label.text = "Yozlaşma cezası — bar 0'a inene kadar Overn kilitli"
+	else:
+		status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
+
+
+func _on_darkness_lock_changed(locked: bool) -> void:
+	if locked:
+		status_label.text = "Yozlaşma cezası — bar 0'a inene kadar Overn kilitli"
+	else:
+		status_label.text = "" if (player == null or player.form == Player.Form.WIZARD) else "Beden donmuş ve savunmasız  [Space: geri dön]"
+
+
+func _on_warrior_summon_blocked() -> void:
+	_bar_reject_flash = 1.0
+	show_message("Yozlaşma 0'a inmeden Overn çağrılamaz!", 0.9)
 
 
 func _on_gold_changed(total: int) -> void:

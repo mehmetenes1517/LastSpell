@@ -53,8 +53,6 @@ func _physics_process(delta: float) -> void:
 				if target.health < hp_before:
 					_tick_timer = tick_interval
 					_hit_pulse = 1.0
-					if get_parent() != null:
-						DamageNumber.spawn(get_parent(), hit_pos + Vector2(0, -14), str(damage_per_second), Color(0.85, 0.96, 1.0))
 				else:
 					# Dash veya invuln nedeniyle hasar engellendiyse kısa süre sonra tekrar dene
 					_tick_timer = 0.12

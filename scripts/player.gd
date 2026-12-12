@@ -18,6 +18,9 @@ signal damaged(amount: int)
 signal died()
 ## Karanlık barı doldu, savaşçı zorla bedene çekildi
 signal warrior_time_up()
+## Yozlaşma barı tamamen dolunca kilit açılır, 0'a inene kadar Overn çağrılamaz
+signal darkness_lock_changed(locked: bool)
+signal warrior_summon_blocked()
 
 @export_group("Can")
 @export var max_health: int = 6
@@ -69,6 +72,9 @@ signal warrior_time_up()
 @export var warrior_time_limit: float = 8.0
 ## Bar büyücüyken bu kadar saniyede tamamen boşalır
 @export var darkness_recover_time: float = 6.0
+## Yozlaşma barı tamamen dolduğunda uygulanan geri tepme cezası (can kaybı + yavaşlama)
+@export var corruption_penalty_damage: int = 1
+@export var corruption_slow_mult: float = 0.68
 
 @export_group("Ruh Ayrılması")
 ## Savaşçı donmuş bedenden en fazla bu kadar uzaklaşabilir (piksel)
@@ -80,6 +86,7 @@ signal warrior_time_up()
 var form: Form = Form.WIZARD
 var facing: Vector2 = Vector2.DOWN
 var darkness: float = 0.0
+var darkness_locked: bool = false
 var health: int = 0
 var is_dead: bool = false
 
@@ -205,6 +212,8 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void
 		_knockback = dir * hurt_knockback
 	health_changed.emit(health, max_health)
 	damaged.emit(amount)
+	if get_parent() != null:
+		DamageNumber.spawn(get_parent(), global_position, "-%d" % amount, Color(0.32, 0.72, 1.0), 12)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(0.55)
@@ -310,6 +319,11 @@ func _update_sprites() -> void:
 		mage_sprite.offset.x = MAGE_X_OFFSET[dir_name]
 		if not _is_casting:
 			_play_if_changed(mage_sprite, _move_anim(mage_sprite, moving, fast, dir_name))
+		if darkness_locked:
+			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)
+			mage_sprite.modulate = Color(0.72 + 0.22 * pulse, 0.52, 0.92)
+		elif _emerge_tween == null or not _emerge_tween.is_running():
+			mage_sprite.modulate = Color.WHITE
 	else:
 		_is_casting = false
 		warrior_sprite.offset.x = WARRIOR_X_OFFSET[dir_name]
@@ -401,7 +415,7 @@ func _process_input(delta: float) -> void:
 
 
 ## Karanlık barı = savaşçının süresi. Savaşçı dışarıdayken dolar, büyücüyken boşalır.
-## Dolunca savaşçı bedene geri çekilir.
+## Dolunca yozlaşma cezası uygulanır ve bar 0'a inene kadar Overn tekrar çağrılamaz.
 func _process_darkness(delta: float) -> void:
 	var prev: float = darkness
 	if form == Form.WARRIOR:
@@ -411,8 +425,29 @@ func _process_darkness(delta: float) -> void:
 	if darkness != prev:
 		darkness_changed.emit(darkness, darkness_max)
 	if form == Form.WARRIOR and darkness >= darkness_max:
-		_return_to_mage()
-		warrior_time_up.emit()
+		_trigger_corruption_overload()
+	elif darkness_locked and darkness <= 0.0:
+		_clear_darkness_lock()
+
+
+func _trigger_corruption_overload() -> void:
+	darkness_locked = true
+	darkness_lock_changed.emit(true)
+	_return_to_mage()
+	warrior_time_up.emit()
+	# Yozlaşma taşması geri tepme cezası (dokunulmazlık/dash atlatmadan uygula)
+	if not is_dead and corruption_penalty_damage > 0:
+		_invuln_timer = 0.0
+		_dash_timer = 0.0
+		take_damage(corruption_penalty_damage, global_position, false)
+
+
+func _clear_darkness_lock() -> void:
+	if not darkness_locked:
+		return
+	darkness_locked = false
+	mage_sprite.modulate = Color.WHITE
+	darkness_lock_changed.emit(false)
 
 
 ## Kalan savaşçı süresi (saniye)
@@ -566,7 +601,9 @@ func _spawn_afterimage() -> void:
 
 
 func _current_speed() -> float:
-	return warrior_speed if form == Form.WARRIOR else wizard_speed
+	if form == Form.WARRIOR:
+		return warrior_speed
+	return wizard_speed * (corruption_slow_mult if darkness_locked else 1.0)
 
 
 ## 4 yönlü bakış: baskın eksene göre.
@@ -598,8 +635,12 @@ func switch_form() -> void:
 ## Savaşçı ruhu büyücünün içinden çıkar; büyücü olduğu yerde donar.
 ## Oyuncu kontrolü savaşçıya geçer (Player node'u savaşçı olur, kamera onu izler).
 func _release_warrior() -> void:
-	# Bar doluyken savaşçı çıkamaz
-	if darkness >= darkness_max:
+	# Yozlaşma cezası aktifken (bar 0'a inene kadar) veya bar doluyken Overn çıkamaz
+	if darkness_locked or darkness >= darkness_max:
+		warrior_summon_blocked.emit()
+		var cam_reject: GameCamera = GameCamera.get_current(self)
+		if cam_reject != null:
+			cam_reject.add_trauma(0.14)
 		return
 	_is_casting = false
 	_frozen_mage = FrozenMage.new()
@@ -786,6 +827,8 @@ func drain_darkness(amount: float) -> void:
 	darkness = maxf(darkness - amount, 0.0)
 	if darkness != prev:
 		darkness_changed.emit(darkness, darkness_max)
+	if darkness_locked and darkness <= 0.0:
+		_clear_darkness_lock()
 
 
 func grant_invulnerability(duration: float) -> void:
@@ -844,6 +887,7 @@ func arrive() -> void:
 func set_checkpoint(pos: Vector2) -> void:
 	respawn_point = pos
 	darkness = 0.0
+	_clear_darkness_lock()
 	darkness_changed.emit(darkness, darkness_max)
 	heal_full()
 	checkpoint_set.emit(pos)
@@ -867,6 +911,7 @@ func respawn() -> void:
 	global_position = respawn_point
 	velocity = Vector2.ZERO
 	darkness = 0.0
+	_clear_darkness_lock()
 	form = Form.WIZARD
 	facing = Vector2.DOWN
 	_update_facing_nodes()

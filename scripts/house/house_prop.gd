@@ -112,7 +112,7 @@ func interact(_player: Node) -> void:
 		if hud_node != null and hud_node is HUD:
 			var h: HUD = hud_node as HUD
 			if h.grimoire_ui != null:
-				h.grimoire_ui.toggle_open()
+				h.grimoire_ui.toggle()
 			if interact_message != "":
 				h.show_message(interact_message, 2.5)
 		return

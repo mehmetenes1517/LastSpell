@@ -318,7 +318,7 @@ func _spawn_hit_feedback(amount: int, source: String, is_mirrored: bool) -> void
 		col = Color(1.0, 0.42, 0.3)
 		spark_col = Color(1.0, 0.3, 0.22)
 		txt = "%d!" % amount
-	DamageNumber.spawn(parent, global_position, txt, col)
+	DamageNumber.spawn(parent, get_tether_anchor_pos(), txt, col, 12 if amount >= 3 else 11)
 	HitSparks.spawn(parent, get_tether_anchor_pos(), spark_col, 7 if amount >= 2 else 4)
 
 
