@@ -187,9 +187,11 @@ var is_dead: bool = false
 var is_soul_orb: bool = false
 var _orb_fuel: float = 0.0
 var _orb_t: float = 0.0
+var _orb_exit_t: float = -1.0
 var _orb_trail_timer: float = 0.0
 var _orb_trail: Array[Dictionary] = []
 var _orb_sheet: Texture2D = null
+var _orb_trail_sheet: Texture2D = null
 
 var _invuln_timer: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
@@ -285,8 +287,10 @@ func _ready() -> void:
 	gold_changed.emit(gold)
 	_setup_overdrive_aura()
 	_setup_contrast_rims()
-	if ResourceLoader.exists("res://Assets/Animations/wizard_orb_sheet_64x16.png"):
-		_orb_sheet = load("res://Assets/Animations/wizard_orb_sheet_64x16.png") as Texture2D
+	if ResourceLoader.exists("res://Assets/Animations/soul_orb_sheet_128x96.png"):
+		_orb_sheet = load("res://Assets/Animations/soul_orb_sheet_128x96.png") as Texture2D
+	if ResourceLoader.exists("res://Assets/VFX/soul_orb_trail_64x16.png"):
+		_orb_trail_sheet = load("res://Assets/VFX/soul_orb_trail_64x16.png") as Texture2D
 	_load_optional_chain_footsteps()
 
 
@@ -1085,6 +1089,7 @@ func _try_enter_soul_orb() -> void:
 	is_soul_orb = true
 	_orb_fuel = soul_orb_soul_duration
 	_orb_t = 0.0
+	_orb_exit_t = -1.0
 	_orb_trail_timer = 0.0
 	_orb_trail.clear()
 	_dash_timer = 0.0
@@ -1100,6 +1105,7 @@ func exit_soul_orb(forced_by_combat: bool = false) -> void:
 		return
 	is_soul_orb = false
 	_orb_fuel = 0.0
+	_orb_exit_t = 0.0
 	_orb_trail.clear()
 	Sfx.play_at(self, global_position, SFX_YANK, -5.0, 0.03, 1.15 if forced_by_combat else 1.35)
 	if get_parent() != null:
@@ -1114,6 +1120,10 @@ func exit_soul_orb(forced_by_combat: bool = false) -> void:
 
 
 func _update_soul_orb(delta: float) -> void:
+	if _orb_exit_t >= 0.0:
+		_orb_exit_t += delta
+		if _orb_exit_t >= 0.24:
+			_orb_exit_t = -1.0
 	var i: int = _orb_trail.size() - 1
 	while i >= 0:
 		_orb_trail[i]["life"] = float(_orb_trail[i]["life"]) - delta * 4.5
@@ -1648,32 +1658,39 @@ func respawn() -> void:
 # --- Gölge + Ruh Küresi uçuş görseli ---
 func _draw() -> void:
 	if is_soul_orb:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		draw_rect(Rect2(-4, -1, 8, 3), Color(0.15, 0.5, 0.65, 0.28))
 		for pt: Dictionary in _orb_trail:
 			var lp: Vector2 = to_local(pt["pos"])
 			var life: float = clampf(float(pt["life"]), 0.0, 1.0)
-			var r: float = lerpf(1.2, 4.2, life)
-			draw_circle(lp, r, Color(0.45, 0.92, 1.0, 0.48 * life))
-			draw_rect(Rect2(lp - Vector2(1, 1), Vector2(2, 2)), Color(0.88, 1.0, 1.0, 0.7 * life))
+			if _orb_trail_sheet != null:
+				var tf: int = clampi(int(floor((1.0 - life) * 4.0)), 0, 3)
+				var tsrc: Rect2 = Rect2(float(tf * 16), 0.0, 16.0, 16.0)
+				draw_texture_rect_region(_orb_trail_sheet, Rect2(lp - Vector2(8.0, 8.0), Vector2(16.0, 16.0)), tsrc, Color(1.0, 1.0, 1.0, 0.85 * life))
+			else:
+				var r: float = lerpf(1.2, 4.2, life)
+				draw_circle(lp, r, Color(0.45, 0.92, 1.0, 0.48 * life))
+				draw_rect(Rect2(lp - Vector2(1, 1), Vector2(2, 2)), Color(0.88, 1.0, 1.0, 0.7 * life))
 		var bob_y: float = -13.0 + sin(_orb_t * 6.5) * 2.4
 		var center: Vector2 = Vector2(0.0, bob_y)
-		var pulse: float = 0.85 + 0.15 * sin(_orb_t * 14.0)
 		if _orb_sheet != null:
-			var f_idx: int = int(floor(_orb_t * 10.0)) % 4
-			var fw: float = float(_orb_sheet.get_width()) / 4.0
-			var fh: float = float(_orb_sheet.get_height())
-			var src: Rect2 = Rect2(float(f_idx) * fw, 0.0, fw, fh)
-			draw_texture_rect_region(_orb_sheet, Rect2(center - Vector2(fw * 0.5, fh * 0.5), Vector2(fw, fh)), src)
+			# soul_orb_sheet_128x96.png: 4x3 kare (32x32). Satır 0 = dönüşüm (ilk 0.28s), Satır 1 = uçuş döngüsü!
+			var row_y: float = 0.0 if _orb_t < 0.28 else 32.0
+			var f_idx: int = mini(int(floor(_orb_t / 0.07)), 3) if _orb_t < 0.28 else (int(floor(_orb_t * 10.0)) % 4)
+			var src: Rect2 = Rect2(float(f_idx * 32), row_y, 32.0, 32.0)
+			draw_texture_rect_region(_orb_sheet, Rect2(center - Vector2(16.0, 16.0), Vector2(32.0, 32.0)), src)
 		else:
+			var pulse: float = 0.85 + 0.15 * sin(_orb_t * 14.0)
 			draw_circle(center, 9.5 * pulse, Color(0.32, 0.86, 1.0, 0.2))
 			draw_circle(center, 6.2 * pulse, Color(0.5, 0.95, 1.0, 0.58))
 			draw_circle(center, 3.6, Color(0.88, 1.0, 1.0, 0.96))
 			draw_rect(Rect2(center - Vector2(1.5, 1.5), Vector2(3, 3)), Color.WHITE)
-			for k: int in 3:
-				var ang: float = _orb_t * 5.2 + float(k) * (TAU / 3.0)
-				var wp: Vector2 = center + Vector2(cos(ang) * 7.5, sin(ang) * 4.5)
-				draw_rect(Rect2(wp - Vector2(1, 1), Vector2(2, 2)), Color(0.68, 0.98, 1.0, 0.85))
 		var ratio: float = clampf(_orb_fuel / maxf(soul_orb_soul_duration, 0.1), 0.0, 1.0)
-		draw_arc(center, 11.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 20, Color(0.65, 0.98, 1.0, 0.55), 1.0)
+		draw_arc(center, 13.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 20, Color(0.65, 0.98, 1.0, 0.52), 1.0)
 		return
 	draw_rect(Rect2(-6, -2, 12, 4), Color(0, 0, 0, 0.25))
+	if _orb_exit_t >= 0.0 and _orb_sheet != null:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var ef: int = clampi(int(floor(_orb_exit_t / 0.06)), 0, 3)
+		var esrc: Rect2 = Rect2(float(ef * 32), 64.0, 32.0, 32.0)
+		draw_texture_rect_region(_orb_sheet, Rect2(Vector2(-16.0, -29.0), Vector2(32.0, 32.0)), esrc)

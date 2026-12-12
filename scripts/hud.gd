@@ -77,18 +77,16 @@ func _build_orb_slot() -> void:
 	var slot: PanelContainer = PanelContainer.new()
 	slot.name = "OrbSlot"
 	slot.custom_minimum_size = Vector2(28, 28)
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.11, 0.16, 0.88)
-	sb.border_color = Color(0.45, 0.9, 1.0, 0.85)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(2)
-	slot.add_theme_stylebox_override("panel", sb)
+	slot.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	var icon: TextureRect = TextureRect.new()
-	var at: AtlasTexture = AtlasTexture.new()
-	at.atlas = SOUL_SHEET_TEX
-	at.region = Rect2(0.0, 0.0, 16.0, 16.0)
-	icon.texture = at
+	if ResourceLoader.exists("res://Assets/HUD/icon_skill_orb.png"):
+		icon.texture = load("res://Assets/HUD/icon_skill_orb.png") as Texture2D
+	else:
+		var at: AtlasTexture = AtlasTexture.new()
+		at.atlas = SOUL_SHEET_TEX
+		at.region = Rect2(0.0, 0.0, 16.0, 16.0)
+		icon.texture = at
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -231,7 +229,7 @@ func _update_skill_slots() -> void:
 		elif not is_wiz:
 			_orb_slot.modulate = Color(0.55, 0.58, 0.65, 0.45)
 			if orb_lbl != null:
-				orb_lbl.text = "ORB"
+				orb_lbl.text = ""
 		elif player.has_enemies_nearby():
 			var rf: float = _orb_reject_flash
 			_orb_slot.modulate = Color(0.7 + rf * 0.6, 0.52 - rf * 0.2, 0.52 - rf * 0.2, 0.62)
@@ -245,7 +243,7 @@ func _update_skill_slots() -> void:
 		else:
 			_orb_slot.modulate = Color.WHITE
 			if orb_lbl != null:
-				orb_lbl.text = "ORB"
+				orb_lbl.text = ""
 
 	# Slot 3 (Overn): Blade Bound [RMB]
 	var blade_on: bool = grim.is_unlocked("blade_bound")
