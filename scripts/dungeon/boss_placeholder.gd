@@ -1,17 +1,21 @@
 class_name BossPlaceholder
 extends StaticBody2D
-## Boss yer tutucusu: vurulabilir büyük blok. Hem büyü hem kılıç hasar verir.
+## Boss yer tutucusu: vurulabilir büyük blok. Overn, SoulTether ve BladeBound ile uyumlu.
 
+signal damaged(enemy: Node2D, amount: int, source: String)
+signal died(enemy: Node2D)
 signal defeated()
 
 @export var max_hp: int = 12
 @export var size: Vector2 = Vector2(40, 36)
 
 var hp: int = 0
+var is_dead: bool = false
 var _flash: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("enemy")
 	hp = max_hp
 
 
@@ -20,23 +24,46 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func is_alive() -> bool:
+	return not is_dead and hp > 0
+
+
+func get_tether_anchor_pos() -> Vector2:
+	return global_position + Vector2(0, -size.y * 0.5)
+
+
 func hit_by_melee(_attacker: Node) -> void:
-	_take_damage(2)
+	_take_damage(2, "melee", false)
 
 
 func hit_by_spell(_spell: Node) -> void:
-	_take_damage(1)
+	_take_damage(1, "spell", false)
 
 
-func _take_damage(amount: int) -> void:
-	hp -= amount
+func take_skill_damage(amount: int, _knockback: Vector2, source: String = "skill", _attacker: Node = null) -> bool:
+	_take_damage(amount, source, false)
+	return true
+
+
+func take_mirrored_damage(amount: int, _from_pos: Vector2) -> void:
+	_take_damage(amount, "tether_mirror", true)
+
+
+func _take_damage(amount: int, source: String, is_mirrored: bool) -> void:
+	if is_dead or amount <= 0:
+		return
+	hp = maxi(hp - amount, 0)
 	_flash = 0.12
+	if not is_mirrored:
+		damaged.emit(self, amount, source)
 	if hp <= 0:
+		is_dead = true
 		print("BOSS YENİLDİ!")
 		var cam: GameCamera = GameCamera.get_current(self)
 		if cam != null:
 			cam.add_trauma(1.0)
 			cam.hitstop(0.25, 0.05)
+		died.emit(self)
 		defeated.emit()
 		queue_free()
 

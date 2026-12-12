@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://rx2tmpp5k70q" path="res://scripts/game_camera.gd" id="2_cam"]
 [ext_resource type="SpriteFrames" uid="uid://dwx3jejp4jv1m" path="res://Assets/Animations/mage_frames.tres" id="3_mage"]
 [ext_resource type="SpriteFrames" uid="uid://canpso6fjwsc8" path="res://Assets/Animations/warrior_frames.tres" id="4_warrior"]
+[ext_resource type="Script" path="res://scripts/skills/hollow_skills.gd" id="5_skills"]
 
 [sub_resource type="RectangleShape2D" id="Rect_body"]
 size = Vector2(20, 7)
@@ -12,7 +13,7 @@ size = Vector2(20, 7)
 size = Vector2(14, 14)
 
 [sub_resource type="RectangleShape2D" id="Rect_interact"]
-size = Vector2(12, 12)
+size = Vector2(16, 16)
 
 [node name="Player" type="CharacterBody2D" unique_id=1757486738]
 collision_layer = 2
@@ -56,3 +57,6 @@ shape = SubResource("Rect_interact")
 position = Vector2(0, -8)
 process_callback = 0
 script = ExtResource("2_cam")
+
+[node name="HollowSkills" type="Node" parent="."]
+script = ExtResource("5_skills")

@@ -16,8 +16,8 @@ bg_color = Color(0.95, 0.8, 0.25, 1)
 script = ExtResource("1_hud")
 
 [node name="Margin" type="MarginContainer" parent="."]
-offset_right = 160.0
-offset_bottom = 60.0
+offset_right = 360.0
+offset_bottom = 110.0
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 4
 
@@ -72,6 +72,14 @@ custom_minimum_size = Vector2(100, 8)
 layout_mode = 2
 theme_override_styles/fill = SubResource("Style_fill")
 show_percentage = false
+
+[node name="SkillLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.95, 0.92, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
+text = "[LMB] Ruh Bağı  |  [RMB/Q] Ruh Kabuğu"
 
 [node name="StatusLabel" type="Label" parent="Margin/VBox"]
 layout_mode = 2

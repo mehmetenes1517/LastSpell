@@ -9,6 +9,7 @@ extends CanvasLayer
 @onready var gold_label: Label = get_node_or_null("Margin/VBox/GoldLabel") as Label
 @onready var stamina_bar: ProgressBar = get_node_or_null("Margin/VBox/StaminaBar") as ProgressBar
 @onready var health_bar: ProgressBar = get_node_or_null("Margin/VBox/HealthBar") as ProgressBar
+@onready var skill_label: Label = get_node_or_null("Margin/VBox/SkillLabel") as Label
 @onready var status_label: Label = $Margin/VBox/StatusLabel
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
@@ -36,6 +37,10 @@ func bind_player(p: Player) -> void:
 	_on_gold_changed(player.gold)
 	player.died.connect(func() -> void: show_message("ÖLDÜN", 1.0))
 	player.warrior_time_up.connect(func() -> void: show_message("RUH BEDENE ÇEKİLDİ", 1.0))
+	player.interacted.connect(_on_player_interacted)
+	if player.hollow_skills != null:
+		player.hollow_skills.hint_changed.connect(_on_skill_hint_changed)
+		_on_skill_hint_changed(player.hollow_skills.get_current_hint())
 	_on_health_changed(player.health, player.max_health)
 	_on_form_changed(player.form)
 	_on_darkness_changed(player.darkness, player.darkness_max)
@@ -101,6 +106,18 @@ func _on_health_changed(value: int, max_value: int) -> void:
 func _on_darkness_changed(value: float, max_value: float) -> void:
 	darkness_bar.max_value = max_value
 	darkness_bar.value = value
+
+
+func _on_skill_hint_changed(text: String) -> void:
+	if skill_label != null:
+		skill_label.text = text
+
+
+func _on_player_interacted(target: Node) -> void:
+	if target is TestBlock:
+		var tb: TestBlock = target as TestBlock
+		if tb.kind == TestBlock.Kind.SIGN:
+			show_message(tb.message, 3.0)
 
 
 

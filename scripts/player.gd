@@ -19,8 +19,6 @@ signal died()
 ## Karanlık barı doldu, savaşçı zorla bedene çekildi
 signal warrior_time_up()
 
-const SPELL_SCENE: PackedScene = preload("res://scenes/spell.tscn")
-
 @export_group("Can")
 @export var max_health: int = 6
 @export var invulnerable_time: float = 0.8    ## hasar sonrası dokunulmazlık
@@ -111,6 +109,7 @@ var respawn_point: Vector2 = Vector2.ZERO
 @onready var interact_area: Area2D = $InteractArea
 @onready var mage_sprite: AnimatedSprite2D = $MageSprite
 @onready var warrior_sprite: AnimatedSprite2D = $WarriorSprite
+@onready var hollow_skills: HollowSkills = $HollowSkills
 
 ## Sprite sheet'lerde karakter her satırda hücrenin tam ortasında değil; yöne göre düzeltme
 const MAGE_X_OFFSET: Dictionary = {"down": 3.0, "up": -1.0, "left": 1.0, "right": 0.0}
@@ -140,6 +139,8 @@ func _ready() -> void:
 	health = max_health
 	_refill_stamina()
 	add_to_group("player")
+	if hollow_skills != null:
+		hollow_skills.setup(self)
 	form_changed.emit(form)
 	darkness_changed.emit(darkness, darkness_max)
 	health_changed.emit(health, max_health)
@@ -379,6 +380,8 @@ func _process_input(delta: float) -> void:
 		switch_form()
 	if Input.is_action_just_pressed("attack"):
 		attack()
+	if Input.is_action_just_pressed("secondary_skill"):
+		use_secondary_skill()
 	if Input.is_action_just_pressed("interact"):
 		interact()
 	if Input.is_action_just_pressed("respawn"):
@@ -570,7 +573,7 @@ func _update_facing_nodes() -> void:
 	# Gövde merkezi ayakların ~8px üstünde
 	var center: Vector2 = Vector2(0, -8)
 	melee_hitbox.position = center + facing * melee_reach
-	interact_area.position = center + facing * 12.0
+	interact_area.position = center + facing * 9.0
 
 
 func switch_form() -> void:
@@ -653,8 +656,9 @@ func attack() -> void:
 		_attack_timer = melee_cooldown
 		_do_melee()
 	else:
-		_attack_timer = spell_cooldown
-		_cast_spell()
+		# Lore uyumlu: Eski dünya ateş/buz/rüzgar küreleri Hollow'lara işlemez -> Hollow Ruh Bağı!
+		if hollow_skills != null and hollow_skills.use_wizard_primary():
+			_attack_timer = 0.25
 
 
 func _do_melee() -> void:
@@ -697,19 +701,67 @@ func _do_melee() -> void:
 			cam.kick(facing, melee_miss_kick)
 
 
-func _cast_spell() -> void:
+# ---------- Hollow Yetenek Arayüzü (OOP) ----------
+
+func use_secondary_skill() -> void:
+	if hollow_skills != null:
+		hollow_skills.use_current_secondary()
+
+
+func get_world_container() -> Node:
+	return get_parent()
+
+
+func has_frozen_mage() -> bool:
+	return _frozen_mage != null and is_instance_valid(_frozen_mage)
+
+
+func get_frozen_mage_pos() -> Vector2:
+	return _frozen_mage.global_position if has_frozen_mage() else global_position
+
+
+func play_cast_animation() -> void:
 	_attack_flash = 0.1
 	_is_casting = true
 	mage_sprite.play("cast_" + _facing_name())
-	var spell: Spell = SPELL_SCENE.instantiate() as Spell
-	spell.direction = facing
-	spell.global_position = global_position + Vector2(0, -14) + facing * 10.0
-	get_parent().add_child(spell)
-	var cam: GameCamera = GameCamera.get_current(self)
-	if cam != null:
-		# Büyü geri tepmesi: kamera ters yöne hafifçe itilir
-		cam.add_trauma(0.15)
-		cam.kick(-facing, 90.0)
+
+
+func play_attack_animation() -> void:
+	_attack_flash = melee_active_time
+	_is_attacking = true
+	warrior_sprite.play("attack_" + _facing_name())
+	warrior_sprite.frame = 0
+
+
+func spend_stamina(cost: float) -> bool:
+	if _stamina[form] < cost:
+		return false
+	_stamina[form] -= cost
+	_regen_wait[form] = regen_delay
+	_emit_stamina(true)
+	return true
+
+
+func drain_darkness(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var prev: float = darkness
+	darkness = maxf(darkness - amount, 0.0)
+	if darkness != prev:
+		darkness_changed.emit(darkness, darkness_max)
+
+
+func grant_invulnerability(duration: float) -> void:
+	_invuln_timer = maxf(_invuln_timer, duration)
+
+
+## BladeBound atılmasında duvar içinden geçmeden hedefe güvenli ışınlama
+func perform_zip_to(target_pos: Vector2) -> void:
+	var motion: Vector2 = target_pos - global_position
+	var col: KinematicCollision2D = move_and_collide(motion)
+	if col != null:
+		velocity = Vector2.ZERO
+	reset_physics_interpolation()
 
 
 func interact() -> void:

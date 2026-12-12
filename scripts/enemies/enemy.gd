@@ -5,6 +5,7 @@ extends CharacterBody2D
 ## Alt sınıflar _enemy_process() içinde kendi davranışlarını yazar.
 ## Sahne yapısı: CharacterBody2D (layer 4) > CollisionShape2D + AnimatedSprite2D
 
+signal damaged(enemy: Enemy, amount: int, source: String)
 signal died(enemy: Enemy)
 
 @export_group("Can")
@@ -115,12 +116,42 @@ func _sprite_modulate() -> Color:
 
 # ---------- Yardımcılar ----------
 
+func is_alive() -> bool:
+	return not dead and health > 0
+
+
+## Ruh bağı (SoulTether) çizgisinin bağlanacağı gövde merkezi
+func get_tether_anchor_pos() -> Vector2:
+	return global_position + Vector2(0, -10)
+
+
+## Yakında aktif bir Hollow Kabuğu (Ruh Kabuğu) varsa onu hedef seçer
+func get_bait_target() -> Node2D:
+	var best_bait: Node2D = null
+	var best_dist: float = INF
+	for n: Node in get_tree().get_nodes_in_group("hollow_bait"):
+		var bait: Node2D = n as Node2D
+		if bait == null or not is_instance_valid(bait):
+			continue
+		var d: float = global_position.distance_to(bait.global_position)
+		var max_r: float = float(bait.get("taunt_radius")) if "taunt_radius" in bait else 145.0
+		if d <= max_r and d < best_dist:
+			best_dist = d
+			best_bait = bait
+	return best_bait
+
+
 func target_ok() -> bool:
 	return _target != null and is_instance_valid(_target) and not _target.is_dead
 
 
 func to_target() -> Vector2:
-	return _target.global_position - global_position if target_ok() else Vector2.ZERO
+	if not target_ok():
+		return Vector2.ZERO
+	var bait: Node2D = get_bait_target()
+	if bait != null:
+		return bait.global_position - global_position
+	return _target.global_position - global_position
 
 
 func face(dir: Vector2) -> void:
@@ -170,7 +201,7 @@ func hit_by_melee(attacker: Node) -> void:
 	var dmg: int = _filter_damage(melee_damage_taken, "melee", dir, attacker)
 	if dmg < 0:
 		return
-	_take_damage(dmg, dir * knockback_from_melee)
+	_take_damage(dmg, dir * knockback_from_melee, "melee", false)
 
 
 func hit_by_spell(spell: Node) -> void:
@@ -178,15 +209,33 @@ func hit_by_spell(spell: Node) -> void:
 	var dmg: int = _filter_damage(spell_damage_taken, "spell", dir, spell)
 	if dmg < 0:
 		return
-	_take_damage(dmg, dir * knockback_from_spell)
+	_take_damage(dmg, dir * knockback_from_spell, "spell", false)
 
 
-func _take_damage(amount: int, knockback: Vector2) -> void:
-	if dead:
+## BladeBound veya diğer aktif yetenekler için (kalkan/filtre kurallarına uyar)
+func take_skill_damage(amount: int, knockback: Vector2, source: String = "skill", attacker: Node = null) -> bool:
+	var dir: Vector2 = knockback.normalized()
+	var dmg: int = _filter_damage(amount, source, dir, attacker)
+	if dmg < 0:
+		return false
+	_take_damage(dmg, knockback, source, false)
+	return true
+
+
+## SoulTether üzerinden yansıtılan ortak ruh hasarı: kalkanı (StillWitness) DELİP GEÇER!
+func take_mirrored_damage(amount: int, from_pos: Vector2) -> void:
+	var dir: Vector2 = (global_position - from_pos).normalized()
+	_take_damage(amount, dir * 80.0, "tether_mirror", true)
+
+
+func _take_damage(amount: int, knockback: Vector2, source: String = "unknown", is_mirrored: bool = false) -> void:
+	if dead or amount <= 0:
 		return
 	health -= amount
-	_flash = 0.1
+	_flash = 0.12
 	_knockback = knockback
+	if not is_mirrored:
+		damaged.emit(self, amount, source)
 	if health <= 0:
 		_die()
 	else:
