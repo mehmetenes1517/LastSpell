@@ -145,7 +145,8 @@ func _ready() -> void:
 	var bg: ColorRect = get_node_or_null("Background/ColorRect") as ColorRect
 	if bg != null:
 		bg.color = VOID_COLOR
-	generate(seed_value)
+	var start_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
+	generate(seed_value, start_lvl)
 	_play_arrival()
 
 
@@ -169,7 +170,8 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("regenerate_dungeon"):
 		if player.hollow_skills != null:
 			player.hollow_skills.reset_progression()
-		generate(0)
+		var regen_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
+		generate(0, regen_lvl)
 		player.set_gold(0)
 		_play_arrival()
 		return
@@ -189,7 +191,9 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 	print("Zindan seed: ", rng.seed, "  seviye: ", level)
 
 	var gen: DungeonGenerator = DungeonGenerator.new(rng)
-	if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH:
+	if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG:
+		layout = gen.generate_boss_debug()
+	elif GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH:
 		layout = gen.generate_rush()
 	else:
 		gen.min_rooms = min_rooms
@@ -215,8 +219,11 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		if hud.minimap != null:
 			hud.minimap.setup(layout)
 		hud.set_level(level, MAX_LEVELS)
-		var mode_tag: String = " [RUSH]" if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH else ""
-		hud.show_message("SEVİYE %d / %d%s" % [level, MAX_LEVELS, mode_tag], 2.0)
+		if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG:
+			hud.show_message("DEBUG: BOSS ARENASI  (Yukarı yürü)", 2.2)
+		else:
+			var mode_tag: String = " [RUSH]" if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH else ""
+			hud.show_message("SEVİYE %d / %d%s" % [level, MAX_LEVELS, mode_tag], 2.0)
 	if player.hollow_skills != null and player.hollow_skills.grimoire != null:
 		player.hollow_skills.grimoire.unlock_for_level(level)
 	generated.emit(layout)

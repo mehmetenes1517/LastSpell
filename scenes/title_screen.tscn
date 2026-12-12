@@ -120,6 +120,16 @@ theme_override_styles/hover = SubResource("Style_btn_hover")
 theme_override_styles/focus = SubResource("Style_btn_hover")
 text = "BRAINROT RUSH  (1 Oda / Seviye)"
 
+[node name="BossDebugButton" type="Button" parent="Center/VBox/Buttons"]
+custom_minimum_size = Vector2(190, 22)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.48, 0.45, 1)
+theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("Style_btn_normal")
+theme_override_styles/hover = SubResource("Style_btn_hover")
+theme_override_styles/focus = SubResource("Style_btn_hover")
+text = "[DEBUG] BOSS FIGHT  (Unsevered)"
+
 [node name="Spacer2" type="Control" parent="Center/VBox"]
 custom_minimum_size = Vector2(0, 10)
 layout_mode = 2

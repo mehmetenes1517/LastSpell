@@ -3,9 +3,11 @@ extends Control
 ## LastSpell Başlangıç Ekranı: Tam Zindan vs. Hızlı / Brainrot (1 oda/seviye) mod seçimi.
 
 const START_SCENE: String = "res://scenes/wizard_house.tscn"
+const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
 
 @onready var full_btn: Button = $Center/VBox/Buttons/FullButton
 @onready var rush_btn: Button = $Center/VBox/Buttons/RushButton
+@onready var boss_debug_btn: Button = $Center/VBox/Buttons/BossDebugButton
 @onready var backdrop: Node2D = $Backdrop
 @onready var mage_anim: AnimatedSprite2D = $Backdrop/MagePreview
 @onready var warrior_anim: AnimatedSprite2D = $Backdrop/WarriorPreview
@@ -16,6 +18,8 @@ var _t: float = 0.0
 func _ready() -> void:
 	full_btn.pressed.connect(_on_full_pressed)
 	rush_btn.pressed.connect(_on_rush_pressed)
+	if boss_debug_btn != null:
+		boss_debug_btn.pressed.connect(_on_boss_debug_pressed)
 	rush_btn.grab_focus()
 	if backdrop != null:
 		backdrop.draw.connect(_draw_backdrop)
@@ -39,6 +43,11 @@ func _on_full_pressed() -> void:
 func _on_rush_pressed() -> void:
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.RUSH
 	get_tree().change_scene_to_file(START_SCENE)
+
+
+func _on_boss_debug_pressed() -> void:
+	GameConfig.dungeon_mode = GameConfig.DungeonMode.BOSS_DEBUG
+	get_tree().change_scene_to_file(DUNGEON_SCENE)
 
 
 func _draw_backdrop() -> void:

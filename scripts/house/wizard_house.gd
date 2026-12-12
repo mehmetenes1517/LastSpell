@@ -96,8 +96,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke: InputEventKey = event as InputEventKey
 		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
-			get_tree().change_scene_to_file(TITLE_SCENE)
 			get_viewport().set_input_as_handled()
+			get_tree().change_scene_to_file(TITLE_SCENE)
 
 
 func _tile_center(tx: int, ty: int) -> Vector2:

@@ -65,6 +65,25 @@ func generate_rush() -> DungeonLayout:
 	return layout
 
 
+## Debug modu: Başlangıç odasının hemen kuzeyinde doğrudan Boss odası (2 oda).
+func generate_boss_debug() -> DungeonLayout:
+	var layout: DungeonLayout = DungeonLayout.new()
+	var p_start: Vector2i = Vector2i.ZERO
+	var p_boss: Vector2i = Vector2i.UP
+	var r_start: DungeonLayout.Room = DungeonLayout.Room.new(p_start)
+	r_start.type = DungeonLayout.RoomType.START
+	var r_boss: DungeonLayout.Room = DungeonLayout.Room.new(p_boss)
+	r_boss.type = DungeonLayout.RoomType.BOSS
+	layout.rooms[p_start] = r_start
+	layout.rooms[p_boss] = r_boss
+	layout.start_pos = p_start
+	layout.checkpoint_pos = p_start
+	layout.boss_pos = p_boss
+	layout.connect_rooms(p_start, p_boss)
+	_compute_distances(layout)
+	return layout
+
+
 func _try_generate() -> DungeonLayout:
 	var layout: DungeonLayout = DungeonLayout.new()
 	var target: int = rng.randi_range(min_rooms, max_rooms)
