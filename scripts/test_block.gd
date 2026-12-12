@@ -2,7 +2,7 @@
 class_name TestBlock
 extends StaticBody2D
 ## Zindan blokları: Assets/Tiles görselleriyle çizilir (sandıklar Objects.png, sütunlar walls_floor.png).
-## WALL: duvar | MAGIC_BARRIER: sadece büyüyle açılır | CRATE: sadece savaşçı kırar | SIGN: E ile etkileşim
+## WALL: duvar | MAGIC_BARRIER: büyüyle açılır | CRATE: savaşçı veya Ruh Bağı ile kırılır | SIGN: E ile etkileşim
 
 enum Kind { WALL, MAGIC_BARRIER, CRATE, SIGN }
 
@@ -22,6 +22,8 @@ var _hit_flash: float = 0.0
 
 func _ready() -> void:
 	_update_shape()
+	if kind == Kind.CRATE and not is_in_group("breakable_crates"):
+		add_to_group("breakable_crates")
 
 
 func _process(delta: float) -> void:
@@ -48,7 +50,7 @@ func hit_by_spell(_spell: Node) -> void:
 		print("Büyülü engel çözüldü!")
 		queue_free()
 	elif kind == Kind.CRATE:
-		_hit_flash = 0.15
+		_break_container()
 
 
 func hit_by_melee(_attacker: Node) -> void:

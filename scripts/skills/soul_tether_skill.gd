@@ -87,7 +87,18 @@ func _execute() -> bool:
 			cam.kick(-aim, 65.0)
 		return true
 
-	# 2) Büyülü engel (MAGIC_BARRIER) varsa anında çöz
+	# 2) İmleç altındaki kırılabilir sandık/vazo (CRATE) varsa anında kır
+	var crate_target: TestBlock = _find_crate_under_cursor(origin, mouse_pos)
+	if crate_target != null:
+		_trigger_lash_visual(origin, crate_target.global_position + Vector2(0, -8))
+		crate_target.hit_by_spell(owner_player)
+		if cam != null:
+			cam.add_trauma(0.28)
+			cam.kick(aim, 85.0)
+			cam.hitstop(0.03)
+		return true
+
+	# 3) Büyülü engel (MAGIC_BARRIER) veya hat üzerindeki sandık/vazo varsa anında kır/çöz
 	var barrier_hit: Dictionary = _raycast_world(origin, origin + aim * cast_range)
 	if not barrier_hit.is_empty():
 		var hit_point: Vector2 = barrier_hit.get("position") as Vector2
@@ -97,13 +108,13 @@ func _execute() -> bool:
 			collider.hit_by_spell(owner_player)
 			if cam != null:
 				var destroyed: bool = (collider as Node).is_queued_for_deletion()
-				cam.add_trauma(0.45 if destroyed else 0.15)
-				cam.kick(aim, 120.0 if destroyed else 50.0)
+				cam.add_trauma(0.35 if destroyed else 0.15)
+				cam.kick(aim, 100.0 if destroyed else 50.0)
 				if destroyed:
-					cam.hitstop(0.05)
+					cam.hitstop(0.04)
 		return true
 
-	# 3) Boşa atışta fare yönüne uzanıp yumuşakça sönen ruh ipliği
+	# 4) Boşa atışta fare yönüne uzanıp yumuşakça sönen ruh ipliği
 	_trigger_lash_visual(origin, origin + aim * (cast_range * 0.7))
 	if cam != null:
 		cam.kick(-aim, 35.0)
@@ -170,6 +181,25 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 		if score < best_score:
 			best_score = score
 			best = enemy
+	return best
+
+
+func _find_crate_under_cursor(origin: Vector2, mouse_pos: Vector2) -> TestBlock:
+	var best: TestBlock = null
+	var best_dist: float = 22.0
+	for n: Node in get_tree().get_nodes_in_group("breakable_crates"):
+		var crate: TestBlock = n as TestBlock
+		if crate == null or not is_instance_valid(crate) or crate.is_queued_for_deletion():
+			continue
+		var target_p: Vector2 = crate.global_position + Vector2(0, -8)
+		if origin.distance_to(target_p) > cast_range:
+			continue
+		var md: float = mouse_pos.distance_to(target_p)
+		if md < best_dist:
+			var wall_hit: Dictionary = _raycast_world(origin, target_p)
+			if wall_hit.is_empty() or wall_hit.get("collider") == crate:
+				best_dist = md
+				best = crate
 	return best
 
 
