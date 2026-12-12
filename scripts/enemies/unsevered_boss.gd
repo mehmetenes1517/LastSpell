@@ -40,6 +40,7 @@ var _phase2_triggered: bool = false
 
 
 func _enemy_ready() -> void:
+	use_default_sfx = false
 	max_health = 32
 	health = max_health
 	melee_damage_taken = 2

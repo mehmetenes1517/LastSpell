@@ -37,6 +37,7 @@ func _set_state(s: State, duration: float = 0.0) -> void:
 
 
 func _enemy_ready() -> void:
+	sfx_pitch = 0.72
 	_orbit_sign = 1.0 if randf() < 0.5 else -1.0
 	_pulse_timer = pulse_interval
 

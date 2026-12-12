@@ -32,6 +32,7 @@ var _eyes: Node2D
 
 
 func _enemy_ready() -> void:
+	use_default_sfx = false
 	_lament_timer = randf_range(4.0, 10.0)
 	# Göz bebekleri sprite'ın ÜSTÜNE çizilmeli -> ayrı bir çocuk node
 	_eyes = Node2D.new()

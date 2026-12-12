@@ -4,6 +4,9 @@ extends Enemy
 ## Üst üste iki çığlık atan kafa. Mesafeli durur; üst kafasını oyuncuya fırlatır,
 ## çarparsa oyuncuyu kendine çeker. Her atıştan sonra kafa yavaşça yeniden büyür.
 
+const SFX_THROW: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
+const SFX_REGROW: AudioStream = preload("res://Assets/Animations/SUP_Idle_Lament.wav")
+
 enum State { IDLE, POSITION, AIM, HEADLESS, REGROW, HURT }
 
 @export_group("Saldırı")
@@ -26,6 +29,7 @@ func _set_state(s: State, duration: float = 0.0) -> void:
 
 
 func _enemy_ready() -> void:
+	sfx_pitch = 0.85
 	_strafe_sign = 1.0 if randf() < 0.5 else -1.0
 
 
@@ -68,6 +72,7 @@ func _enemy_process(delta: float) -> void:
 			velocity = away * move_speed * 0.7
 			if _state_timer <= 0.0:
 				_set_state(State.REGROW, regrow_time)
+				Sfx.play_at(self, global_position, SFX_REGROW, -9.0, 0.06, 0.78)
 				sprite.play("regrow")
 		State.REGROW:
 			velocity = Vector2.ZERO
@@ -97,6 +102,7 @@ func _throw_head() -> void:
 	head.target = _target
 	get_parent().add_child(head)
 	_head_gone = true
+	Sfx.play_at(self, global_position, SFX_THROW, -4.0, 0.06, 0.82)
 	sprite.play("throw")
 
 

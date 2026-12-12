@@ -4,6 +4,9 @@ extends Enemy
 ## Ağlayan yüzlü beyaz bir kütle. Yaklaşır, şişip titrer ve sisini oyuncunun üstünde patlatır.
 ## Patlama hasar verir ve 3 saniye süren bir sis bulutu bırakır (içinde her saniye hasar).
 
+const SFX_SWELL: AudioStream = preload("res://Assets/Animations/SUP_Idle_Lament.wav")
+const SFX_BURST: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
+
 enum State { IDLE, CHASE, SWELL }
 
 @export_group("Patlama")
@@ -17,6 +20,10 @@ enum State { IDLE, CHASE, SWELL }
 var state: State = State.IDLE
 var _state_timer: float = 0.0
 var _exploded: bool = false
+
+
+func _enemy_ready() -> void:
+	sfx_pitch = 1.25
 
 
 func _set_state(s: State, duration: float = 0.0) -> void:
@@ -40,6 +47,7 @@ func _enemy_process(delta: float) -> void:
 				_set_state(State.IDLE)
 			elif dist < trigger_distance:
 				_set_state(State.SWELL, swell_time)
+				Sfx.play_at(self, global_position, SFX_SWELL, -5.0, 0.06, 1.35)
 				sprite.play("explode")
 				sprite.pause()
 			else:
@@ -59,6 +67,7 @@ func _burst() -> void:
 	if _exploded:
 		return
 	_exploded = true
+	Sfx.play_at(self, global_position, SFX_BURST, -1.0, 0.05, 0.88)
 	if target_ok() and global_position.distance_to(_target.global_position) < burst_radius:
 		_target.take_damage(burst_damage, global_position)
 	var cloud: MistCloud = MistCloud.new()

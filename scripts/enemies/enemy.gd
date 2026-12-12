@@ -29,6 +29,11 @@ signal died(enemy: Enemy)
 @export_group("Görünüm")
 @export var health_bar_y: float = -30.0
 @export var shadow_width: float = 12.0
+@export var sfx_pitch: float = 1.0
+@export var use_default_sfx: bool = true
+
+const DEFAULT_SFX_HIT: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
+const DEFAULT_SFX_DEATH: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
 
 var health: int = 0
 var home: Vector2 = Vector2.ZERO
@@ -327,6 +332,8 @@ func _take_damage(amount: int, knockback: Vector2, source: String = "unknown", i
 	if health <= 0:
 		_die()
 	else:
+		if use_default_sfx:
+			Sfx.play_at(self, global_position, DEFAULT_SFX_HIT, -3.5, 0.08, sfx_pitch)
 		_on_hurt()
 
 
@@ -358,6 +365,8 @@ func _die() -> void:
 	sprite.modulate = Color.WHITE
 	sprite.position = Vector2.ZERO
 	_drop_loot()
+	if use_default_sfx:
+		Sfx.play_at(self, global_position, DEFAULT_SFX_DEATH, -2.5, 0.06, sfx_pitch)
 	_on_death()
 	sprite.play("death")
 	died.emit(self)

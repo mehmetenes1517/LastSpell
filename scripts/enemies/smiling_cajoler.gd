@@ -6,6 +6,9 @@ extends Enemy
 ## Büyü işlemez: onu yalnızca Overn (savaşçı) öldürebilir. Overn'i çağırınca beden donar ve
 ## savunmasız kalır — Ayartıcı donmuş bedene de sarılır, zamanlama önemlidir.
 
+const SFX_DETECT: AudioStream = preload("res://Assets/Animations/SUP_Eyes_Detect.wav")
+const SFX_GRAB: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
+
 enum State { IDLE, RUSH, HUG, STAGGER }
 
 @export_group("Sarılma")
@@ -22,6 +25,10 @@ var _state_timer: float = 0.0
 var _hug_timer: float = 0.0
 var _hug_anchor: Node2D
 var _spell_ping: float = 0.0
+
+
+func _enemy_ready() -> void:
+	sfx_pitch = 1.35
 
 
 func _set_state(s: State, duration: float = 0.0) -> void:
@@ -45,6 +52,7 @@ func _enemy_process(delta: float) -> void:
 		State.IDLE:
 			velocity = (home - global_position).limit_length(move_speed * 0.5) if global_position.distance_to(home) > 4.0 else Vector2.ZERO
 			if anchor != null and dist < aggro_radius and can_see(anchor.global_position):
+				Sfx.play_at(self, global_position, SFX_DETECT, -4.0, 0.06, 1.42)
 				_set_state(State.RUSH)
 		State.RUSH:
 			if anchor == null or global_position.distance_to(home) > leash_radius * 1.5:
@@ -79,6 +87,7 @@ func _start_hug(anchor: Node2D) -> void:
 	_hug_anchor = anchor
 	_hug_timer = 0.35   # ilk sıkış hemen
 	_set_state(State.HUG)
+	Sfx.play_at(self, global_position, SFX_GRAB, -4.5, 0.05, 1.3)
 	_target.set_held(self)
 	global_position = anchor.global_position + HUG_OFFSET
 	reset_physics_interpolation()

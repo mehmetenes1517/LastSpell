@@ -225,6 +225,7 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 	_build_room_overlays()
 	_populate_rooms()
 	_place_gates()
+	_check_portal_open()
 
 	var start_room: DungeonLayout.Room = layout.get_room(layout.start_pos)
 	# Giriş portalının hemen önünde doğar; bir kontrol noktası yakılana kadar doğma noktası burasıdır
@@ -444,6 +445,30 @@ func _unlock_current_room(play_fx: bool) -> void:
 		var cam: GameCamera = GameCamera.get_current(player)
 		if cam != null:
 			cam.add_trauma(0.18)
+		_check_portal_open()
+
+
+## Katın tamamında (hem bekleyen odalarda hem sahnede) yaşayan düşman kaldı mı?
+func _has_remaining_stage_enemies() -> bool:
+	for cell: Vector2i in _pending_encounters:
+		var arr: Array = _pending_encounters[cell] as Array
+		if arr != null and not arr.is_empty():
+			return true
+	for node: Node in get_tree().get_nodes_in_group("enemy"):
+		var e: Node2D = node as Node2D
+		if e == null or not is_instance_valid(e) or e.is_queued_for_deletion():
+			continue
+		if e.has_method("is_alive") and not e.is_alive():
+			continue
+		return true
+	return false
+
+
+func _check_portal_open() -> void:
+	if portal == null or portal.is_open:
+		return
+	if not _has_remaining_stage_enemies():
+		portal.open()
 
 
 # ---------- Geometri ----------
@@ -726,14 +751,11 @@ func _build_portal_room(r: DungeonLayout.Room, c: Vector2) -> void:
 	var count: int = _scaled_count(2 + level)
 	var queued: int = _queue_room_enemies(r.grid_pos, inner, used, count, depth, [_pick_elite(depth)], true)
 	_guards_left = queued
-	if queued == 0:
-		portal.open()
 
 
 func _on_guard_died(_enemy: Enemy) -> void:
-	_guards_left -= 1
-	if _guards_left <= 0 and portal != null and not portal.is_open:
-		portal.open()
+	_guards_left = maxi(_guards_left - 1, 0)
+	_check_portal_open()
 
 
 func _on_portal_entered(body: Node2D) -> void:
@@ -821,10 +843,12 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 			forced = [_pick_elite(depth)]
 			count = 2 + bonus
 	count = _scaled_count(count)
-	# Başlangıca bitişik odalar daha hafif
+	# Başlangıca bitişik odalar daha hafif (Rush modunda tek savaş odası asla boş kalmaz)
 	if r.distance <= 1:
 		count = mini(count, 2)
 		forced = []
+	if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH:
+		count = maxi(count, 2)
 	_queue_room_enemies(r.grid_pos, inner, used, count, depth, forced, false)
 
 
