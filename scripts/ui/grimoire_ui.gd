@@ -1,7 +1,10 @@
 class_name GrimoireUI
 extends Control
-## [TAB] ile açılan Hollow Grimoire Yetenek Kitabı.
-## Oyunu duraklatır; öğrenilen sayfaları gösterir ve Altın ile kilitli sayfaları erken açtırır.
+## [TAB] ile açılan Hollow Grimoire Yetenek Kitabı (Assets/HUD/grimoire_panel_224x160.png).
+## Sol sayfa: Yaşlı Büyücü | Sağ sayfa: Overn. Yükseltme seviyelerini upgrade_pips_sheet_24x8.png ile gösterir.
+
+const BOOK_TEX: Texture2D = preload("res://Assets/HUD/grimoire_panel_224x160.png")
+const PIPS_TEX: Texture2D = preload("res://Assets/HUD/upgrade_pips_sheet_24x8.png")
 
 var player: Player
 var is_open: bool = false
@@ -11,9 +14,29 @@ var _left_box: VBoxContainer
 var _right_box: VBoxContainer
 
 
+static func make_pip_row(level: int, max_level: int = 5) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 1)
+	for i: int in max_level:
+		var tr: TextureRect = TextureRect.new()
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.custom_minimum_size = Vector2(7, 7)
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var at: AtlasTexture = AtlasTexture.new()
+		at.atlas = PIPS_TEX
+		# Hücre 0: boş | Hücre 1: altın (Lv 1-3) | Hücre 2: camgöbeği Hollow (Lv 4-5)
+		var cell_idx: int = 0
+		if i < level:
+			cell_idx = 2 if i >= 3 else 1
+		at.region = Rect2(float(cell_idx * 8), 0.0, 8.0, 8.0)
+		tr.texture = at
+		row.add_child(tr)
+	return row
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_layout()
@@ -65,72 +88,77 @@ func close_book() -> void:
 
 
 func _build_layout() -> void:
-	# Arka plan karartması
 	var dim: ColorRect = ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.03, 0.03, 0.06, 0.78)
 	add_child(dim)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
-	# Kitap gövdesi (koyu deri + parşömen çerçeve)
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(400, 218)
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.11, 0.1, 0.14, 0.98)
-	sb.border_color = Color(0.55, 0.85, 0.82, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
+	# Açık piksel-art Grimoire kitabı (428x246)
+	var book_wrap: Control = Control.new()
+	book_wrap.custom_minimum_size = Vector2(428, 246)
+	center.add_child(book_wrap)
+
+	var bg_book: TextureRect = TextureRect.new()
+	bg_book.texture = BOOK_TEX
+	bg_book.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bg_book.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_book.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_book.stretch_mode = TextureRect.STRETCH_SCALE
+	book_wrap.add_child(bg_book)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 22)
+	book_wrap.add_child(margin)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
-	root_v.add_theme_constant_override("separation", 6)
-	panel.add_child(root_v)
+	root_v.add_theme_constant_override("separation", 4)
+	margin.add_child(root_v)
 
-	# Üst başlık çubuğu
+	# Üst ince başlık satırı
 	var header: HBoxContainer = HBoxContainer.new()
 	root_v.add_child(header)
 
 	var title: Label = Label.new()
 	title.text = "HOLLOW GRIMOIRE"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", Color(0.7, 0.96, 0.93))
+	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_color_override("font_color", Color(0.14, 0.11, 0.1))
 	header.add_child(title)
 
 	_gold_label = Label.new()
-	_gold_label.text = "Altın: 0"
-	_gold_label.add_theme_font_size_override("font_size", 10)
-	_gold_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	_gold_label.text = "0G"
+	_gold_label.add_theme_font_size_override("font_size", 7)
+	_gold_label.add_theme_color_override("font_color", Color(0.32, 0.22, 0.08))
 	header.add_child(_gold_label)
 
 	var close_hint: Label = Label.new()
-	close_hint.text = "   [TAB / ESC: Kapat]"
-	close_hint.add_theme_font_size_override("font_size", 8)
-	close_hint.add_theme_color_override("font_color", Color(0.6, 0.62, 0.72))
+	close_hint.text = "  [TAB/ESC]"
+	close_hint.add_theme_font_size_override("font_size", 7)
+	close_hint.add_theme_color_override("font_color", Color(0.35, 0.3, 0.25))
 	header.add_child(close_hint)
 
-	# İki sayfa (Sol: Büyücü | Sağ: Overn)
+	# İki sayfa (ortada kitabın cildi için geniş boşluk)
 	var pages_h: HBoxContainer = HBoxContainer.new()
 	pages_h.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pages_h.add_theme_constant_override("separation", 10)
+	pages_h.add_theme_constant_override("separation", 34)
 	root_v.add_child(pages_h)
 
-	_left_box = _make_column(pages_h, "YAŞLI BÜYÜCÜ  (Hollow Büyüleri)", Color(0.55, 0.92, 0.9))
-	_right_box = _make_column(pages_h, "OVERN  (Kombo Sanatları)", Color(1.0, 0.45, 0.42))
+	_left_box = _make_column(pages_h, "YAŞLI BÜYÜCÜ", Color(0.08, 0.34, 0.38))
+	_right_box = _make_column(pages_h, "OVERN", Color(0.55, 0.14, 0.16))
 
 
 func _make_column(parent: HBoxContainer, heading: String, col: Color) -> VBoxContainer:
 	var wrap: VBoxContainer = VBoxContainer.new()
 	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wrap.add_theme_constant_override("separation", 4)
+	wrap.add_theme_constant_override("separation", 3)
 	parent.add_child(wrap)
 
 	var h: Label = Label.new()
@@ -140,7 +168,7 @@ func _make_column(parent: HBoxContainer, heading: String, col: Color) -> VBoxCon
 	wrap.add_child(h)
 
 	var list: VBoxContainer = VBoxContainer.new()
-	list.add_theme_constant_override("separation", 5)
+	list.add_theme_constant_override("separation", 4)
 	wrap.add_child(list)
 	return list
 
@@ -149,8 +177,8 @@ func refresh() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
-	var core_tag: String = "  |  Çekirdek: %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
-	_gold_label.text = "%dG  |  Parça: %d  |  Ruh: %d%s" % [player.gold, player.hollow_shards, player.hollow_souls, core_tag]
+	var core_tag: String = " | Çekirdek: %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
+	_gold_label.text = "%dG | Parça:%d | Ruh:%d%s" % [player.gold, player.hollow_shards, player.hollow_souls, core_tag]
 
 	for c: Node in _left_box.get_children():
 		c.queue_free()
@@ -173,44 +201,44 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 
 	var card: PanelContainer = PanelContainer.new()
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.18, 0.24, 0.95) if unlocked else Color(0.09, 0.08, 0.12, 0.9)
-	sb.border_color = Color(0.55, 0.9, 0.88, 0.7) if unlocked else Color(0.32, 0.3, 0.4, 0.7)
+	sb.bg_color = Color(0.16, 0.13, 0.1, 0.14) if unlocked else Color(0.1, 0.08, 0.07, 0.08)
+	sb.border_color = Color(0.18, 0.36, 0.38, 0.55) if unlocked else Color(0.32, 0.27, 0.22, 0.38)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(2)
-	sb.content_margin_left = 5
-	sb.content_margin_right = 5
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
+	sb.content_margin_left = 4
+	sb.content_margin_right = 4
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
 	card.add_theme_stylebox_override("panel", sb)
 
 	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	v.add_theme_constant_override("separation", 1)
 	card.add_child(v)
 
 	var top: HBoxContainer = HBoxContainer.new()
 	v.add_child(top)
 
 	var name_lbl: Label = Label.new()
-	name_lbl.text = "%s  [%s]" % [String(page["title"]), String(page["key"])]
+	name_lbl.text = "%s [%s]" % [String(page["title"]), String(page["key"])]
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override("font_size", 8)
-	name_lbl.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0) if unlocked else Color(0.65, 0.65, 0.72))
+	name_lbl.add_theme_font_size_override("font_size", 7)
+	name_lbl.add_theme_color_override("font_color", Color(0.12, 0.1, 0.09) if unlocked else Color(0.38, 0.34, 0.3))
 	top.add_child(name_lbl)
 
 	if unlocked:
-		var ok: Label = Label.new()
 		if bool(page.get("upgradeable", false)):
-			ok.text = "Lv.%d/%d" % [grim.get_spell_level(pid), GrimoireState.MAX_SPELL_LEVEL]
+			top.add_child(make_pip_row(grim.get_spell_level(pid), GrimoireState.MAX_SPELL_LEVEL))
 		else:
+			var ok: Label = Label.new()
 			ok.text = "AÇIK"
-		ok.add_theme_font_size_override("font_size", 7)
-		ok.add_theme_color_override("font_color", Color(0.45, 0.95, 0.7))
-		top.add_child(ok)
+			ok.add_theme_font_size_override("font_size", 6)
+			ok.add_theme_color_override("font_color", Color(0.1, 0.42, 0.34))
+			top.add_child(ok)
 	else:
 		var buy_btn: Button = Button.new()
-		buy_btn.text = "%dG + %dP" % [cost, shard_cost] if shard_cost > 0 else "%dG" % cost
+		buy_btn.text = "%dG+%dP" % [cost, shard_cost] if shard_cost > 0 else "%dG" % cost
 		buy_btn.disabled = not can_afford
-		buy_btn.add_theme_font_size_override("font_size", 7)
+		buy_btn.add_theme_font_size_override("font_size", 6)
 		buy_btn.pressed.connect(func() -> void:
 			if grim.try_buy_page(pid, player):
 				refresh())
@@ -221,12 +249,12 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 		desc.text = String(page["desc"])
 	elif req_core != "":
 		var has_c: bool = player.has_boss_core(req_core)
-		desc.text = "Gerekli: %s (%s, harcanmaz) + %dG + %d Parça" % [req_core_name, "Var" if has_c else "Yok", cost, shard_cost]
+		desc.text = "%s (%s) + %dG + %dP" % [req_core_name, "Var" if has_c else "Yok", cost, shard_cost]
 	else:
-		desc.text = "Seviye %d'de açılır veya Tüccar'da (%dG + %d Parça)." % [int(page["unlock_level"]), cost, shard_cost]
+		desc.text = "Sv.%d veya Tüccar (%dG + %dP)" % [int(page["unlock_level"]), cost, shard_cost]
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 7)
-	desc.add_theme_color_override("font_color", Color(0.75, 0.8, 0.88) if unlocked else Color(0.55, 0.54, 0.62))
+	desc.add_theme_font_size_override("font_size", 6)
+	desc.add_theme_color_override("font_color", Color(0.22, 0.19, 0.16) if unlocked else Color(0.42, 0.38, 0.33))
 	v.add_child(desc)
 
 	return card

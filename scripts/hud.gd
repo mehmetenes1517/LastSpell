@@ -13,6 +13,9 @@ extends CanvasLayer
 @onready var core_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/CoreCount") as Label
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
+@onready var boss_bar_box: VBoxContainer = get_node_or_null("BossBarBox") as VBoxContainer
+@onready var boss_name_label: Label = get_node_or_null("BossBarBox/BossName") as Label
+@onready var boss_bar: Range = get_node_or_null("BossBarBox/BossBar") as Range
 
 @onready var wiz_slot1: PanelContainer = get_node_or_null("SkillBar/WizSlot1") as PanelContainer
 @onready var wiz_slot2: PanelContainer = get_node_or_null("SkillBar/WizSlot2") as PanelContainer
@@ -91,7 +94,29 @@ func bind_player(p: Player) -> void:
 
 ## Seviye sayacı üstten kaldırıldı (Dungeon çağrısı bozulmasın diye güvenli no-op)
 func set_level(_level: int, _max_level: int) -> void:
-	pass
+	hide_boss_bar()
+
+
+func show_boss_bar(boss_title: String, hp: int, max_hp: int) -> void:
+	if boss_bar_box == null or boss_bar == null:
+		return
+	if boss_name_label != null:
+		boss_name_label.text = boss_title
+	boss_bar.max_value = float(maxi(max_hp, 1))
+	boss_bar.value = float(clampi(hp, 0, max_hp))
+	boss_bar_box.visible = true
+
+
+func update_boss_bar(hp: int, max_hp: int) -> void:
+	if boss_bar == null:
+		return
+	boss_bar.max_value = float(maxi(max_hp, 1))
+	boss_bar.value = float(clampi(hp, 0, max_hp))
+
+
+func hide_boss_bar() -> void:
+	if boss_bar_box != null:
+		boss_bar_box.visible = false
 
 
 func _update_skill_slots() -> void:

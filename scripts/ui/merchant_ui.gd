@@ -1,10 +1,9 @@
 class_name MerchantUI
 extends Control
 ## Zindan Tüccarı Büyü & Yükseltme Dükkanı ([E] ile açılır).
-## - Mevcut Büyü Yükseltmeleri (Lv 1 -> Maks Lv 5):
-##   * Lv 1->3: Altın + Hollow Parçası (1 düşüş tipi)
-##   * Lv 3->5: Altın + Hollow Parçası + Hollow Ruhu (2 düşüş tipi)
-## - Yeni Büyüler: Altın + Hollow Parçası (+ kalıcı Boss Çekirdeği; çekirdek HARCANMAZ!).
+## Assets/HUD/merchant_shop_panel_192x148.png çerçevesi ve upgrade_pips_sheet_24x8.png seviye noktaları.
+
+const PANEL_TEX: Texture2D = preload("res://Assets/HUD/merchant_shop_panel_192x148.png")
 
 var player: Player
 var is_open: bool = false
@@ -16,7 +15,7 @@ var _list_box: VBoxContainer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_layout()
@@ -61,31 +60,50 @@ func close_shop() -> void:
 
 func _build_layout() -> void:
 	var dim: ColorRect = ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.03, 0.03, 0.06, 0.8)
 	add_child(dim)
 
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(404, 232)
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.1, 0.14, 0.98)
-	sb.border_color = Color(0.45, 0.88, 0.92, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", sb)
-	center.add_child(panel)
+	# Piksel-art demir çerçeveli Tüccar Paneli
+	var wrap: Control = Control.new()
+	wrap.custom_minimum_size = Vector2(410, 236)
+	center.add_child(wrap)
+
+	var frame: NinePatchRect = NinePatchRect.new()
+	frame.texture = PANEL_TEX
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.patch_margin_left = 6
+	frame.patch_margin_right = 6
+	frame.patch_margin_top = 6
+	frame.patch_margin_bottom = 6
+	wrap.add_child(frame)
+
+	# İç dolgu koyu zemin (alt şablon çizgileri kaydırılan kartların arkasında karışmasın)
+	var inner_bg: ColorRect = ColorRect.new()
+	inner_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inner_bg.offset_left = 5
+	inner_bg.offset_right = -5
+	inner_bg.offset_top = 5
+	inner_bg.offset_bottom = -5
+	inner_bg.color = Color(0.085, 0.092, 0.125, 0.96)
+	wrap.add_child(inner_bg)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	wrap.add_child(margin)
 
 	var root_v: VBoxContainer = VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 5)
-	panel.add_child(root_v)
+	margin.add_child(root_v)
 
 	var header: HBoxContainer = HBoxContainer.new()
 	root_v.add_child(header)
@@ -134,26 +152,24 @@ func refresh() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
-	_wallet_label.text = "%dG   |   ◇ Parça: %d   |   ● Ruh: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
+	_wallet_label.text = "%dG   |   Parça: %d   |   Ruh: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
 	if player.boss_cores.is_empty():
 		_cores_label.text = "Çekirdek: Yok"
 	else:
 		var names: PackedStringArray = PackedStringArray()
 		for k: String in player.boss_cores:
 			names.append(String(player.boss_cores[k]))
-		_cores_label.text = "★ Çekirdek (kalıcı): " + ", ".join(names)
+		_cores_label.text = "Çekirdek (kalıcı): " + ", ".join(names)
 
 	for c: Node in _list_box.get_children():
 		c.queue_free()
 
-	# 1. Bölüm: Açık Büyüleri Yükselt (Lv 1 -> 5)
 	_add_section_header("BÜYÜ YÜKSELTME  (Lv.1–5 · Lv.3 sonrası 2 düşüş tipi)", Color(0.65, 0.95, 0.9))
 	for p: Dictionary in GrimoireState.PAGES:
 		var pid: String = String(p["id"])
 		if grim.is_unlocked(pid) and bool(p.get("upgradeable", false)):
 			_list_box.add_child(_build_upgrade_row(p, grim))
 
-	# 2. Bölüm: Yeni Büyüler & Boss Çekirdeği Büyüleri
 	_add_section_header("YENİ BÜYÜLER  (Boss Çekirdeği kalıcıdır, harcanmaz)", Color(0.95, 0.78, 0.45))
 	for p: Dictionary in GrimoireState.PAGES:
 		var pid: String = String(p["id"])
@@ -177,20 +193,24 @@ func _build_upgrade_row(page: Dictionary, grim: GrimoireState) -> PanelContainer
 	var cost: Dictionary = grim.get_upgrade_cost(pid)
 	var is_max: bool = cost.is_empty()
 
-	var card: PanelContainer = _make_card(Color(0.12, 0.15, 0.2, 0.95), Color(0.42, 0.86, 0.88, 0.75))
+	var card: PanelContainer = _make_card(Color(0.12, 0.14, 0.19, 0.95), Color(0.36, 0.64, 0.72, 0.75))
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	card.add_child(v)
 
 	var top: HBoxContainer = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
 	v.add_child(top)
 
 	var title: Label = Label.new()
-	title.text = "%s  [Lv.%d/%d]" % [String(page["title"]), lv, GrimoireState.MAX_SPELL_LEVEL]
+	title.text = String(page["title"])
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 8)
 	title.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
 	top.add_child(title)
+
+	# 5 adet piksel seviye noktası (upgrade_pips_sheet_24x8.png)
+	top.add_child(GrimoireUI.make_pip_row(lv, GrimoireState.MAX_SPELL_LEVEL))
 
 	if is_max:
 		var mx: Label = Label.new()
@@ -201,10 +221,10 @@ func _build_upgrade_row(page: Dictionary, grim: GrimoireState) -> PanelContainer
 	else:
 		var parts: PackedStringArray = PackedStringArray([
 			"%dG" % int(cost["gold"]),
-			"%d◇" % int(cost["shards"]),
+			"%d Parça" % int(cost["shards"]),
 		])
 		if int(cost["souls"]) > 0:
-			parts.append("%d●" % int(cost["souls"]))
+			parts.append("%d Ruh" % int(cost["souls"]))
 		var btn: Button = Button.new()
 		btn.text = "Lv.%d (%s)" % [int(cost["next_level"]), " + ".join(parts)]
 		btn.disabled = not grim.can_upgrade_spell(pid, player)
@@ -252,7 +272,7 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	if gold_cost > 0:
 		cost_parts.append("%dG" % gold_cost)
 	if shard_cost > 0:
-		cost_parts.append("%d◇" % shard_cost)
+		cost_parts.append("%d Parça" % shard_cost)
 	var btn: Button = Button.new()
 	btn.text = "Al (" + " + ".join(cost_parts) + ")"
 	btn.disabled = not can_buy
@@ -267,7 +287,7 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	if req_core != "":
 		var has_it: bool = player.has_boss_core(req_core)
 		var tag: String = "✓ Var (harcanmaz)" if has_it else "✗ Gerekli (harcanmaz)"
-		desc_txt += "\n[★ %s: %s]" % [req_core_name, tag]
+		desc_txt += "\n[%s: %s]" % [req_core_name, tag]
 	desc.text = desc_txt
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 7)

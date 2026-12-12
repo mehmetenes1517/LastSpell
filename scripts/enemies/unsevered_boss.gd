@@ -17,6 +17,7 @@ const SFX_HUM: AudioStream = preload("res://Assets/Animations/SUP_Idle_Lament.wa
 const SFX_WAVE: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
 const SFX_HIT: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
 const SFX_DEATH: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
+const SHOCKWAVE_TEX: Texture2D = preload("res://Assets/Animations/unsevered_shockwave_sheet.png")
 
 @export_group("Boss Dengesi")
 @export var wake_radius: float = 175.0
@@ -81,6 +82,7 @@ func _enemy_process(delta: float) -> void:
 			if p_ok and is_in_same_room_as(_target.global_position) and dist < wake_radius:
 				state = State.IDLE
 				_state_timer = 1.0
+				_show_hud_bar()
 				Sfx.play_at(self, global_position, SFX_HUM, -4.0, 0.04, 0.55)
 				var cam: GameCamera = GameCamera.get_current(self)
 				if cam != null:
@@ -170,6 +172,7 @@ func _spawn_shockwave(max_r: float, spd: float) -> void:
 	wave.max_radius = max_r
 	wave.speed = spd
 	wave.target = _target
+	wave.sprite_sheet = SHOCKWAVE_TEX
 	get_parent().add_child(wave)
 	_spawned_fx.append(wave)
 	Sfx.play_at(self, global_position, SFX_WAVE, -3.0, 0.05, 0.65)
@@ -253,11 +256,32 @@ func _sprite_modulate() -> Color:
 	return Color.WHITE
 
 
+func _show_hud_bar() -> void:
+	var h: HUD = get_tree().get_first_node_in_group("hud") as HUD
+	if h != null:
+		h.show_boss_bar("THE UNSEVERED", health, max_health)
+
+
+func _update_hud_bar() -> void:
+	var h: HUD = get_tree().get_first_node_in_group("hud") as HUD
+	if h != null:
+		h.update_boss_bar(health, max_health)
+
+
+func _hide_hud_bar() -> void:
+	var h: HUD = get_tree().get_first_node_in_group("hud") as HUD
+	if h != null:
+		h.hide_boss_bar()
+
+
 func _on_hurt() -> void:
 	Sfx.play_at(self, global_position, SFX_HIT, -3.0, 0.08, 0.78)
 	if state == State.DORMANT:
 		state = State.IDLE
 		_state_timer = 0.6
+		_show_hud_bar()
+	else:
+		_update_hud_bar()
 
 
 func _drop_loot() -> void:
@@ -272,6 +296,7 @@ func _drop_loot() -> void:
 
 
 func _on_death() -> void:
+	_hide_hud_bar()
 	Sfx.play_at(self, global_position, SFX_DEATH, 0.0, 0.03, 0.7)
 	# Kalan tüm çağrılmış ruhları ve sisleri temizle
 	_clear_summons_and_fx()
@@ -283,6 +308,7 @@ func _on_death() -> void:
 
 
 func _on_reset() -> void:
+	_hide_hud_bar()
 	_clear_summons_and_fx()
 	phase = 1
 	_phase2_triggered = false
@@ -304,14 +330,6 @@ func _draw() -> void:
 		if _next_attack == AttackKind.SUMMON_SOULS:
 			col = Color(0.8, 0.45, 1.0, 0.25 + 0.5 * _telegraph_k)
 		draw_arc(Vector2(0, -10), r, 0.0, TAU, 32, col, 2.0)
-	# Boss adı ve geniş HP barı
-	var bar_w: float = 54.0
-	var ratio: float = float(maxi(health, 0)) / float(max_health)
-	var font: Font = ThemeDB.fallback_font
-	draw_string(font, Vector2(-bar_w, health_bar_y - 4), "THE UNSEVERED", HORIZONTAL_ALIGNMENT_CENTER, bar_w * 2.0, 8, Color(0.82, 0.94, 1.0))
-	draw_rect(Rect2(-bar_w * 0.5 - 1, health_bar_y, bar_w + 2, 5), Color(0.06, 0.06, 0.09, 0.9))
-	var fill_col: Color = Color(0.35, 0.88, 0.95) if phase == 2 else Color(0.85, 0.2, 0.28)
-	draw_rect(Rect2(-bar_w * 0.5, health_bar_y + 1, bar_w * ratio, 3), fill_col)
 
 
 class _MistLob extends Node2D:

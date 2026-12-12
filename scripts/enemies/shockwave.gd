@@ -20,6 +20,7 @@ var inner_width: float = 1.2
 var outer_alpha_scale: float = 0.65
 var inner_alpha_scale: float = 0.55
 var arc_segments: int = 48
+var sprite_sheet: Texture2D = null   ## isteğe bağlı 4 karelik 64x64 patlama şeridi
 
 var _radius: float = 10.0
 var _hit: bool = false
@@ -79,6 +80,17 @@ func _draw() -> void:
 	if _ray_angles.size() < 2:
 		return
 	var life: float = clampf(1.0 - _radius / max_radius, 0.0, 1.0)
+
+	# İsteğe bağlı piksel-art şok dalgası patlama şeridi (4 kare 64x64)
+	if sprite_sheet != null and is_full_ring:
+		var prog: float = clampf((_radius - start_radius) / maxf(max_radius * 0.65, 1.0), 0.0, 1.0)
+		if prog < 1.0:
+			var f: int = mini(int(floor(prog * 4.0)), 3)
+			var src: Rect2 = Rect2(float(f * 64), 0.0, 64.0, 64.0)
+			var sz: float = maxf(_radius * 2.2, 32.0)
+			var sa: float = (1.0 - prog) * 0.72
+			draw_texture_rect_region(sprite_sheet, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), src, Color(1, 1, 1, sa))
+
 	var a_out: float = outer_alpha_scale * life + 0.12
 	var a_in: float = inner_alpha_scale * life + 0.08
 	var c_out: Color = Color(outer_color.r, outer_color.g, outer_color.b, a_out)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/dungeon/minimap.gd" id="2_map"]
@@ -18,6 +18,9 @@
 [ext_resource type="Texture2D" path="res://Assets/Pickups/hollow_shard_sheet_64x16.png" id="16_shard_sheet"]
 [ext_resource type="Texture2D" path="res://Assets/Pickups/hollow_soul_sheet_64x16.png" id="17_soul_sheet"]
 [ext_resource type="Texture2D" path="res://Assets/Pickups/unsevered_core_sheet_96x24.png" id="18_core_sheet"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_under_224x24.png" id="19_bbunder"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_over_224x24.png" id="20_bbover"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_fill_224x24.png" id="21_bbfill"]
 
 [sub_resource type="AtlasTexture" id="Atlas_shard"]
 atlas = ExtResource("16_shard_sheet")
@@ -357,6 +360,41 @@ offset_bottom = 70.0
 grow_horizontal = 0
 mouse_filter = 2
 script = ExtResource("2_map")
+
+[node name="BossBarBox" type="VBoxContainer" parent="."]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -112.0
+offset_top = 4.0
+offset_right = 112.0
+offset_bottom = 40.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="BossName" type="Label" parent="BossBarBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.95, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 8
+text = "THE UNSEVERED"
+horizontal_alignment = 1
+
+[node name="BossBar" type="TextureProgressBar" parent="BossBarBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(224, 24)
+layout_mode = 2
+max_value = 32.0
+step = 0.1
+value = 32.0
+nine_patch_stretch = true
+texture_under = ExtResource("19_bbunder")
+texture_over = ExtResource("20_bbover")
+texture_progress = ExtResource("21_bbfill")
 
 [node name="MessageLabel" type="Label" parent="."]
 anchors_preset = 12
