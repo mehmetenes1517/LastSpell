@@ -53,6 +53,8 @@ func _hovering_tetherable() -> bool:
 			continue
 		if e.has_method("is_alive") and not e.is_alive():
 			continue
+		if not st.is_in_same_room(player.global_position, e.global_position):
+			continue
 		var ap: Vector2 = e.get_tether_anchor_pos() if e.has_method("get_tether_anchor_pos") else e.global_position + Vector2(0, -10)
 		if origin.distance_to(ap) <= st.cast_range and m_world.distance_to(ap) <= st.cursor_snap_radius:
 			return true

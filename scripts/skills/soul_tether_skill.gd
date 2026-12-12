@@ -9,6 +9,8 @@ extends SkillBase
 @export var cast_range: float = 175.0
 @export var cursor_snap_radius: float = 36.0
 @export var max_tether_distance: float = 360.0
+@export var single_mark_duration: float = 5.0
+@export var pair_duration: float = 7.0
 @export var mark_bonus_damage: int = 1
 @export var mark_darkness_drain: float = 16.0
 @export var tether_kill_darkness_drain: float = 26.0
@@ -16,6 +18,7 @@ extends SkillBase
 var anchor_a: Node2D = null
 var anchor_b: Node2D = null
 var shatter_enabled: bool = false
+var _tether_timer: float = 0.0
 
 var _overlay: _TetherOverlay = null
 var _pulse_flash: float = 0.0
@@ -57,6 +60,10 @@ func _on_tick(delta: float) -> void:
 	_lash_age += delta
 	_break_alpha = maxf(_break_alpha - delta * 2.4, 0.0)
 	_shatter_alpha = maxf(_shatter_alpha - delta * 3.4, 0.0)
+	if anchor_a != null:
+		_tether_timer -= delta
+		if _tether_timer <= 0.0:
+			_trigger_break_and_clear()
 	_validate_anchors()
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.queue_redraw()
@@ -110,7 +117,7 @@ func _trigger_lash_visual(from_p: Vector2, to_p: Vector2) -> void:
 
 
 func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) -> Node2D:
-	# Öncelik 1: İmlecin tam üstündeki / çok yakınındaki HENÜZ BAĞLANMAMIŞ düşman
+	# Öncelik 1: İmlecin tam üstündeki / çok yakınındaki aynı odadaki HENÜZ BAĞLANMAMIŞ düşman
 	var cursor_best: Node2D = null
 	var cursor_dist: float = cursor_snap_radius
 	for n: Node in get_tree().get_nodes_in_group("enemy"):
@@ -118,6 +125,10 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
 			continue
 		if enemy == anchor_a or enemy == anchor_b:
+			continue
+		if not is_in_same_room(owner_player.global_position, enemy.global_position):
+			continue
+		if anchor_a != null and is_instance_valid(anchor_a) and not is_in_same_room(anchor_a.global_position, enemy.global_position):
 			continue
 		var target_p: Vector2 = _anchor_pos(enemy)
 		if origin.distance_to(target_p) > cast_range:
@@ -131,7 +142,7 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 	if cursor_best != null:
 		return cursor_best
 
-	# Öncelik 2: 360° fare yönündeki konideki HENÜZ BAĞLANMAMIŞ en iyi düşman
+	# Öncelik 2: 360° fare yönündeki konideki aynı odadaki HENÜZ BAĞLANMAMIŞ en iyi düşman
 	var best: Node2D = null
 	var best_score: float = INF
 	for n: Node in get_tree().get_nodes_in_group("enemy"):
@@ -139,6 +150,10 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
 			continue
 		if enemy == anchor_a or enemy == anchor_b:
+			continue
+		if not is_in_same_room(owner_player.global_position, enemy.global_position):
+			continue
+		if anchor_a != null and is_instance_valid(anchor_a) and not is_in_same_room(anchor_a.global_position, enemy.global_position):
 			continue
 		var target_p: Vector2 = _anchor_pos(enemy)
 		var to_e: Vector2 = target_p - origin
@@ -186,11 +201,13 @@ func _bind_target(target: Node2D) -> void:
 
 func _bind_anchor_a(target: Node2D) -> void:
 	anchor_a = target
+	_tether_timer = single_mark_duration
 	_connect_enemy(target)
 
 
 func _bind_anchor_b(target: Node2D) -> void:
 	anchor_b = target
+	_tether_timer = pair_duration
 	_connect_enemy(target)
 
 
@@ -244,9 +261,13 @@ func _on_linked_enemy_died(enemy: Node2D) -> void:
 		_disconnect_enemy(anchor_a)
 		anchor_a = anchor_b
 		anchor_b = null
+		if anchor_a != null:
+			_tether_timer = minf(_tether_timer, single_mark_duration)
 	elif enemy == anchor_b:
 		_disconnect_enemy(anchor_b)
 		anchor_b = null
+		if anchor_a != null:
+			_tether_timer = minf(_tether_timer, single_mark_duration)
 	state_changed.emit()
 
 
@@ -274,6 +295,25 @@ func _get_partner(enemy: Node2D) -> Node2D:
 	return null
 
 
+## İki dünya noktasının aynı zindan odası hücresinde olup olmadığını kontrol eder.
+func is_in_same_room(a: Vector2, b: Vector2) -> bool:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return true
+	var d: Dungeon = tree.get_first_node_in_group("dungeon") as Dungeon
+	if d == null:
+		return true
+	return d.world_to_cell(a) == d.world_to_cell(b)
+
+
+func _trigger_break_and_clear() -> void:
+	if anchor_a != null and anchor_b != null and is_instance_valid(anchor_a) and is_instance_valid(anchor_b):
+		_break_from = _anchor_pos(anchor_a)
+		_break_to = _anchor_pos(anchor_b)
+		_break_alpha = 1.0
+	_clear_all_anchors()
+
+
 func _validate_anchors() -> void:
 	var changed: bool = false
 	if anchor_a != null and (not is_instance_valid(anchor_a) or not _is_target_alive(anchor_a)):
@@ -285,13 +325,14 @@ func _validate_anchors() -> void:
 		_disconnect_enemy(anchor_b)
 		anchor_b = null
 		changed = true
+	if anchor_a != null and owner_player != null:
+		if not is_in_same_room(owner_player.global_position, anchor_a.global_position):
+			_trigger_break_and_clear()
+			return
 	if anchor_a != null and anchor_b != null:
-		if anchor_a.global_position.distance_to(anchor_b.global_position) > max_tether_distance:
-			_break_from = _anchor_pos(anchor_a)
-			_break_to = _anchor_pos(anchor_b)
-			_break_alpha = 1.0
-			_clear_all_anchors()
-			changed = true
+		if not is_in_same_room(anchor_a.global_position, anchor_b.global_position) or anchor_a.global_position.distance_to(anchor_b.global_position) > max_tether_distance:
+			_trigger_break_and_clear()
+			return
 	if changed:
 		state_changed.emit()
 
@@ -307,6 +348,7 @@ func _clear_all_anchors() -> void:
 	_disconnect_enemy(anchor_b)
 	anchor_a = null
 	anchor_b = null
+	_tether_timer = 0.0
 	state_changed.emit()
 
 
@@ -376,25 +418,33 @@ class _TetherOverlay extends Node2D:
 			var ba: float = skill._break_alpha * skill._break_alpha
 			draw_line(skill._break_from, skill._break_to, Color(0.45, 0.9, 0.9, ba * 0.5), 2.0 * ba)
 
+		# Süre dolmaya yakınken bağ ve mühürler uyarmak için titreşir
+		var max_dur: float = skill.pair_duration if (skill.anchor_a != null and skill.anchor_b != null) else skill.single_mark_duration
+		var time_ratio: float = clampf(skill._tether_timer / maxf(max_dur, 0.01), 0.0, 1.0)
+		var expire_flicker: float = 1.0
+		if skill._tether_timer > 0.0 and skill._tether_timer < 1.6:
+			expire_flicker = 0.45 + 0.55 * absf(sin(t * 9.0))
+
 		if skill.anchor_a != null and is_instance_valid(skill.anchor_a):
-			_draw_mark(skill._anchor_pos(skill.anchor_a), t, flash)
+			_draw_mark(skill._anchor_pos(skill.anchor_a), t, flash, time_ratio, expire_flicker)
 		if skill.anchor_b != null and is_instance_valid(skill.anchor_b):
-			_draw_mark(skill._anchor_pos(skill.anchor_b), t + 1.5, flash)
+			_draw_mark(skill._anchor_pos(skill.anchor_b), t + 1.5, flash, time_ratio, expire_flicker)
 		if skill.anchor_a != null and skill.anchor_b != null and is_instance_valid(skill.anchor_a) and is_instance_valid(skill.anchor_b):
 			var pa: Vector2 = skill._anchor_pos(skill.anchor_a)
 			var pb: Vector2 = skill._anchor_pos(skill.anchor_b)
 			var mid: Vector2 = (pa + pb) * 0.5
 			var normal: Vector2 = (pb - pa).orthogonal().normalized()
 			var wave: Vector2 = normal * sin(t * 2.4) * (4.0 + flash * 3.0)
-			var outer_col: Color = Color(0.45, 0.95, 0.9, 0.45 + flash * 0.45)
-			var inner_col: Color = Color(0.92, 1.0, 1.0, 0.85 + flash * 0.15)
-			draw_line(pa, mid + wave, outer_col, 3.0 + flash * 2.0)
-			draw_line(mid + wave, pb, outer_col, 3.0 + flash * 2.0)
-			draw_line(pa, mid + wave, inner_col, 1.2)
-			draw_line(mid + wave, pb, inner_col, 1.2)
+			var outer_col: Color = Color(0.45, 0.95, 0.9, (0.45 + flash * 0.45) * expire_flicker)
+			var inner_col: Color = Color(0.92, 1.0, 1.0, (0.85 + flash * 0.15) * expire_flicker)
+			draw_line(pa, mid + wave, outer_col, (3.0 + flash * 2.0) * (0.65 + 0.35 * time_ratio))
+			draw_line(mid + wave, pb, outer_col, (3.0 + flash * 2.0) * (0.65 + 0.35 * time_ratio))
+			draw_line(pa, mid + wave, inner_col, 1.2 * expire_flicker)
+			draw_line(mid + wave, pb, inner_col, 1.2 * expire_flicker)
 
-	func _draw_mark(pos: Vector2, t: float, flash: float) -> void:
+	func _draw_mark(pos: Vector2, t: float, flash: float, time_ratio: float, flicker: float) -> void:
 		var r: float = 9.0 + sin(t * 2.0) * 1.2 + flash * 2.5
-		var col: Color = Color(0.55, 0.95, 0.9, 0.7 + flash * 0.3)
-		draw_arc(pos + Vector2(0, 8), r, 0.0, TAU, 16, col, 1.3)
-		draw_circle(pos, 2.5 + flash, Color(0.9, 1.0, 0.98, 0.85))
+		var col: Color = Color(0.55, 0.95, 0.9, (0.7 + flash * 0.3) * flicker)
+		# Kalan bağ süresini gösteren dolgu yayı
+		draw_arc(pos + Vector2(0, 8), r, -PI * 0.5, -PI * 0.5 + TAU * time_ratio, 18, col, 1.4)
+		draw_circle(pos, 2.5 + flash, Color(0.9, 1.0, 0.98, 0.85 * flicker))

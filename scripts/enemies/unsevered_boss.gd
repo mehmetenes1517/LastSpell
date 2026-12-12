@@ -195,6 +195,7 @@ func _throw_mist_clouds() -> void:
 		lob.end_pos = dest
 		lob.target = _target
 		lob.world_parent = get_parent()
+		lob.owner_boss = self
 		get_parent().add_child(lob)
 		_spawned_fx.append(lob)
 	Sfx.play_at(self, global_position, SFX_WAVE, -5.0, 0.08, 1.1)
@@ -310,6 +311,7 @@ class _MistLob extends Node2D:
 	var flight_time: float = 0.65
 	var target: Player
 	var world_parent: Node
+	var owner_boss: UnseveredBoss
 
 	var _t: float = 0.0
 
@@ -331,11 +333,13 @@ class _MistLob extends Node2D:
 		if world_parent == null or not is_instance_valid(world_parent):
 			return
 		var cloud: MistCloud = MistCloud.new()
-		cloud.global_position = end_pos
-		cloud.radius = 28.0
-		cloud.lifetime = 3.5
+		cloud.radius = 30.0
+		cloud.lifetime = 3.8
 		cloud.target = target
 		world_parent.add_child(cloud)
+		cloud.global_position = end_pos
+		if owner_boss != null and is_instance_valid(owner_boss):
+			owner_boss._spawned_fx.append(cloud)
 
 	func _draw() -> void:
 		# İniş noktası gölgesi (telegraph!)

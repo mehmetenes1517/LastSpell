@@ -116,6 +116,10 @@ var _guards_left: int = 0
 var _fade_rect: ColorRect
 var _transitioning: bool = false
 var _last_portal_hint_ms: int = 0
+var _cleared_rooms: Dictionary = {}   ## Vector2i -> true
+var _locked_cell: Vector2i = Vector2i(9999, 9999)
+var _is_room_locked: bool = false
+var _lock_gates: Array[RoomLockGate] = []
 
 
 func _ready() -> void:
@@ -145,6 +149,8 @@ func _ready() -> void:
 	var bg: ColorRect = get_node_or_null("Background/ColorRect") as ColorRect
 	if bg != null:
 		bg.color = VOID_COLOR
+	if player != null and not player.respawned.is_connected(_on_player_respawned):
+		player.respawned.connect(_on_player_respawned)
 	var start_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
 	generate(seed_value, start_lvl)
 	_play_arrival()
@@ -180,6 +186,7 @@ func _process(_delta: float) -> void:
 		_current_cell = cell
 		if hud != null and hud.minimap != null:
 			hud.minimap.set_current(cell)
+	_update_room_lockdown(cell)
 
 
 func generate(p_seed: int, p_level: int = 1) -> void:
@@ -261,8 +268,106 @@ func _clear() -> void:
 	portal = null
 	entry_portal = null
 	_guards_left = 0
+	_cleared_rooms.clear()
+	_locked_cell = Vector2i(9999, 9999)
+	_is_room_locked = false
+	_lock_gates.clear()
 	for c: Node in content.get_children():
 		c.queue_free()
+
+
+func _on_player_respawned() -> void:
+	# Oyuncu kilitli odada ölürse kapıları hemen aç (softlock önlemi)
+	if _is_room_locked:
+		_unlock_current_room(false)
+
+
+func _count_living_enemies_in_cell(cell: Vector2i) -> int:
+	var n: int = 0
+	for node: Node in get_tree().get_nodes_in_group("enemy"):
+		var e: Node2D = node as Node2D
+		if e == null or not is_instance_valid(e):
+			continue
+		if e.has_method("is_alive") and not e.is_alive():
+			continue
+		if world_to_cell(e.global_position) == cell:
+			n += 1
+	return n
+
+
+func _update_room_lockdown(cell: Vector2i) -> void:
+	if layout == null or player == null or player.is_dead or _transitioning:
+		return
+	if _is_room_locked:
+		if _count_living_enemies_in_cell(_locked_cell) <= 0:
+			_cleared_rooms[_locked_cell] = true
+			_unlock_current_room(true)
+		return
+	if _cleared_rooms.has(cell):
+		return
+	var r: DungeonLayout.Room = layout.get_room(cell)
+	if r == null:
+		return
+	if r.type == DungeonLayout.RoomType.START or r.type == DungeonLayout.RoomType.CHECKPOINT:
+		_cleared_rooms[cell] = true
+		return
+	# Oyuncu kapı eşiğini güvenle geçip odanın içine girince kilitle (kapının içinde sıkışma olmaz)
+	var inner_world: Rect2 = Rect2(
+		Vector2(r.rect.position * TILE) + Vector2(18.0, 18.0),
+		Vector2(r.rect.size * TILE) - Vector2(36.0, 36.0)
+	)
+	if inner_world.size.x <= 0.0 or inner_world.size.y <= 0.0:
+		return
+	if not inner_world.has_point(player.global_position):
+		return
+	if player.has_frozen_mage() and not inner_world.has_point(player.get_frozen_mage_pos()):
+		return
+	if _count_living_enemies_in_cell(cell) > 0:
+		_lock_room(r)
+
+
+func _lock_room(r: DungeonLayout.Room) -> void:
+	_is_room_locked = true
+	_locked_cell = r.grid_pos
+	_lock_gates.clear()
+	var center: Vector2i = _room_center(r)
+	var boss_room: bool = r.type == DungeonLayout.RoomType.BOSS
+	for nb: Vector2i in r.connections:
+		var dir: Vector2i = nb - r.grid_pos
+		var gate: RoomLockGate = RoomLockGate.new()
+		if dir == Vector2i.UP:
+			gate.configure(Vector2(3 * TILE, TILE), boss_room)
+			gate.position = Vector2(center.x * TILE + TILE * 0.5, (r.rect.position.y - 1) * TILE + TILE * 0.5)
+		elif dir == Vector2i.DOWN:
+			gate.configure(Vector2(3 * TILE, TILE), boss_room)
+			gate.position = Vector2(center.x * TILE + TILE * 0.5, r.rect.end.y * TILE + TILE * 0.5)
+		elif dir == Vector2i.LEFT:
+			gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+			gate.position = Vector2((r.rect.position.x - 1) * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
+		elif dir == Vector2i.RIGHT:
+			gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+			gate.position = Vector2(r.rect.end.x * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
+		else:
+			gate.queue_free()
+			continue
+		content.add_child(gate)
+		_lock_gates.append(gate)
+	var cam: GameCamera = GameCamera.get_current(player)
+	if cam != null:
+		cam.add_trauma(0.22)
+
+
+func _unlock_current_room(play_fx: bool) -> void:
+	_is_room_locked = false
+	_locked_cell = Vector2i(9999, 9999)
+	for g: RoomLockGate in _lock_gates:
+		if is_instance_valid(g):
+			g.unlock_and_free(play_fx)
+	_lock_gates.clear()
+	if play_fx:
+		var cam: GameCamera = GameCamera.get_current(player)
+		if cam != null:
+			cam.add_trauma(0.18)
 
 
 # ---------- Geometri ----------
