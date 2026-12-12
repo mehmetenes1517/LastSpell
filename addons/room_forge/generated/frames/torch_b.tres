@@ -1,0 +1,59 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://bbrnobi1pabr7"]
+
+[ext_resource type="Texture2D" uid="uid://ubctytqj5wl2" path="res://addons/room_forge/assets/craftpix/p1/fire_animation.png" id="1_kr8ai"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ufduc"]
+atlas = ExtResource("1_kr8ai")
+region = Rect2(40, 8, 30, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g4ab2"]
+atlas = ExtResource("1_kr8ai")
+region = Rect2(40, 56, 30, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wmk4k"]
+atlas = ExtResource("1_kr8ai")
+region = Rect2(40, 104, 30, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l2w85"]
+atlas = ExtResource("1_kr8ai")
+region = Rect2(40, 152, 30, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mfiod"]
+atlas = ExtResource("1_kr8ai")
+region = Rect2(40, 200, 30, 30)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ui2oc"]
+atlas = ExtResource("1_kr8ai")
+region = Rect2(40, 248, 30, 30)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ufduc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g4ab2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wmk4k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l2w85")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mfiod")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ui2oc")
+}],
+"loop": 1,
+"name": &"loop",
+"speed": 6.666666666666667
+}]

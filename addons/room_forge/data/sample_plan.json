@@ -1,0 +1,17 @@
+{
+  "_comment": "5-room sample verification plan (1 per room type, identical 28x20 size).",
+  "output_dir": "res://samples",
+  "base_seed": 100,
+  "size": [28, 20],
+  "density": 2,
+  "previews": true,
+  "preview_scale": 2,
+  "counts": {"combat": 1, "loot": 1, "merchant": 1, "checkpoint": 1, "boss": 1},
+  "door_sets": {
+    "combat": [["N", "S"]],
+    "loot": [["S"]],
+    "merchant": [["N", "S"]],
+    "checkpoint": [["N", "S"]],
+    "boss": [["S"]]
+  }
+}

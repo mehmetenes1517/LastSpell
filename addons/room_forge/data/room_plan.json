@@ -1,0 +1,17 @@
+{
+  "_comment": "Batch plan. Change counts freely; types without a template (e.g. merchant) are skipped and reported. Seeds are base_seed + type_offset + index so every room is reproducible.",
+  "output_dir": "res://generated_rooms",
+  "base_seed": 1000,
+  "size": [28, 20],
+  "density": 2,
+  "previews": true,
+  "preview_scale": 2,
+  "counts": {"combat": 15, "loot": 2, "merchant": 1, "checkpoint": 1, "boss": 1},
+  "door_sets": {
+    "combat": [["N", "S"], ["N", "E"], ["N", "W"], ["N", "E", "W"], ["N"]],
+    "loot": [["N"], ["S"]],
+    "merchant": [["S"], ["N", "S"]],
+    "checkpoint": [["N", "S"]],
+    "boss": [["S"]]
+  }
+}

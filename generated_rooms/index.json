@@ -1,0 +1,315 @@
+{
+  "plan": {
+    "_comment": "Batch plan. Change counts freely; types without a template (e.g. merchant) are skipped and reported. Seeds are base_seed + type_offset + index so every room is reproducible.",
+    "base_seed": 1000.0,
+    "counts": {
+      "boss": 1.0,
+      "checkpoint": 1.0,
+      "combat": 15.0,
+      "loot": 2.0,
+      "merchant": 1.0
+    },
+    "density": 2.0,
+    "door_sets": {
+      "boss": [
+        [
+          "S"
+        ]
+      ],
+      "checkpoint": [
+        [
+          "N",
+          "S"
+        ]
+      ],
+      "combat": [
+        [
+          "N",
+          "S"
+        ],
+        [
+          "N",
+          "E"
+        ],
+        [
+          "N",
+          "W"
+        ],
+        [
+          "N",
+          "E",
+          "W"
+        ],
+        [
+          "N"
+        ]
+      ],
+      "loot": [
+        [
+          "N"
+        ],
+        [
+          "S"
+        ]
+      ],
+      "merchant": [
+        [
+          "S"
+        ],
+        [
+          "N",
+          "S"
+        ]
+      ]
+    },
+    "output_dir": "res://generated_rooms",
+    "preview_scale": 2.0,
+    "previews": true,
+    "size": [
+      28.0,
+      20.0
+    ]
+  },
+  "result": {
+    "errors": [],
+    "rooms": [
+      {
+        "doors": [
+          "N",
+          "S"
+        ],
+        "name": "combat_01",
+        "preview": "res://generated_rooms/previews/combat_01.png",
+        "scene": "res://generated_rooms/scenes/combat_01.tscn",
+        "seed": 1000,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "E"
+        ],
+        "name": "combat_02",
+        "preview": "res://generated_rooms/previews/combat_02.png",
+        "scene": "res://generated_rooms/scenes/combat_02.tscn",
+        "seed": 1001,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "W"
+        ],
+        "name": "combat_03",
+        "preview": "res://generated_rooms/previews/combat_03.png",
+        "scene": "res://generated_rooms/scenes/combat_03.tscn",
+        "seed": 1002,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "E",
+          "W"
+        ],
+        "name": "combat_04",
+        "preview": "res://generated_rooms/previews/combat_04.png",
+        "scene": "res://generated_rooms/scenes/combat_04.tscn",
+        "seed": 1003,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N"
+        ],
+        "name": "combat_05",
+        "preview": "res://generated_rooms/previews/combat_05.png",
+        "scene": "res://generated_rooms/scenes/combat_05.tscn",
+        "seed": 1004,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "S"
+        ],
+        "name": "combat_06",
+        "preview": "res://generated_rooms/previews/combat_06.png",
+        "scene": "res://generated_rooms/scenes/combat_06.tscn",
+        "seed": 1005,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "E"
+        ],
+        "name": "combat_07",
+        "preview": "res://generated_rooms/previews/combat_07.png",
+        "scene": "res://generated_rooms/scenes/combat_07.tscn",
+        "seed": 1006,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "W"
+        ],
+        "name": "combat_08",
+        "preview": "res://generated_rooms/previews/combat_08.png",
+        "scene": "res://generated_rooms/scenes/combat_08.tscn",
+        "seed": 1007,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "E",
+          "W"
+        ],
+        "name": "combat_09",
+        "preview": "res://generated_rooms/previews/combat_09.png",
+        "scene": "res://generated_rooms/scenes/combat_09.tscn",
+        "seed": 1008,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N"
+        ],
+        "name": "combat_10",
+        "preview": "res://generated_rooms/previews/combat_10.png",
+        "scene": "res://generated_rooms/scenes/combat_10.tscn",
+        "seed": 1009,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "S"
+        ],
+        "name": "combat_11",
+        "preview": "res://generated_rooms/previews/combat_11.png",
+        "scene": "res://generated_rooms/scenes/combat_11.tscn",
+        "seed": 1010,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "E"
+        ],
+        "name": "combat_12",
+        "preview": "res://generated_rooms/previews/combat_12.png",
+        "scene": "res://generated_rooms/scenes/combat_12.tscn",
+        "seed": 1011,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "W"
+        ],
+        "name": "combat_13",
+        "preview": "res://generated_rooms/previews/combat_13.png",
+        "scene": "res://generated_rooms/scenes/combat_13.tscn",
+        "seed": 1012,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "E",
+          "W"
+        ],
+        "name": "combat_14",
+        "preview": "res://generated_rooms/previews/combat_14.png",
+        "scene": "res://generated_rooms/scenes/combat_14.tscn",
+        "seed": 1013,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N"
+        ],
+        "name": "combat_15",
+        "preview": "res://generated_rooms/previews/combat_15.png",
+        "scene": "res://generated_rooms/scenes/combat_15.tscn",
+        "seed": 1014,
+        "type": "combat",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N"
+        ],
+        "name": "loot_01",
+        "preview": "res://generated_rooms/previews/loot_01.png",
+        "scene": "res://generated_rooms/scenes/loot_01.tscn",
+        "seed": 2000,
+        "type": "loot",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "S"
+        ],
+        "name": "loot_02",
+        "preview": "res://generated_rooms/previews/loot_02.png",
+        "scene": "res://generated_rooms/scenes/loot_02.tscn",
+        "seed": 2001,
+        "type": "loot",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "S"
+        ],
+        "name": "merchant_01",
+        "preview": "res://generated_rooms/previews/merchant_01.png",
+        "scene": "res://generated_rooms/scenes/merchant_01.tscn",
+        "seed": 3000,
+        "type": "merchant",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "N",
+          "S"
+        ],
+        "name": "checkpoint_01",
+        "preview": "res://generated_rooms/previews/checkpoint_01.png",
+        "scene": "res://generated_rooms/scenes/checkpoint_01.tscn",
+        "seed": 4000,
+        "type": "checkpoint",
+        "warnings": []
+      },
+      {
+        "doors": [
+          "S"
+        ],
+        "name": "boss_01",
+        "preview": "res://generated_rooms/previews/boss_01.png",
+        "scene": "res://generated_rooms/scenes/boss_01.tscn",
+        "seed": 5000,
+        "type": "boss",
+        "warnings": []
+      }
+    ],
+    "skipped": []
+  }
+}
