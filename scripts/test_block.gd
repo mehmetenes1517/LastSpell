@@ -53,11 +53,23 @@ func hit_by_spell(_spell: Node) -> void:
 
 func hit_by_melee(_attacker: Node) -> void:
 	if kind == Kind.CRATE:
-		print("Sandık kırıldı!")
-		_drop_gold()
-		queue_free()
+		_break_container()
 	elif kind == Kind.MAGIC_BARRIER:
 		_hit_flash = 0.15
+
+
+func take_skill_damage(_amount: int, _knockback: Vector2, _source: String = "skill", _attacker: Node = null) -> bool:
+	if kind == Kind.CRATE:
+		_break_container()
+		return true
+	return false
+
+
+func _break_container() -> void:
+	_drop_gold()
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), global_position + Vector2(0, -8), Color(0.85, 0.78, 0.55), 6)
+	queue_free()
 
 
 ## Kırılan sandıktan altın saçılır
@@ -79,12 +91,25 @@ func interact(_player: Node) -> void:
 
 const OBJECTS_TEX: Texture2D = preload("res://Assets/Tiles/Objects.png")
 const WALLS_TEX: Texture2D = preload("res://Assets/Tiles/walls_floor.png")
-## Objects.png içindeki kırılabilir eşyalar: sandık, fıçı, küçük sandık, koyu sandık
+## Yalnızca sandıklar, fıçılar ve eski vazolar kırılabilir (Altın düşürür) — Dungeon_1/Objects.png
 const CRATE_REGIONS: Array[Rect2] = [
-	Rect2(39, 68, 19, 27), Rect2(96, 63, 16, 25), Rect2(66, 66, 13, 18), Rect2(160, 63, 16, 24)]
-## walls_floor.png: ön yüzün taş kenarı ve parke taşı
-const WALL_CAP_REGION: Rect2 = Rect2(16, 40, 16, 8)
-const WALL_FACE_REGION: Rect2 = Rect2(16, 48, 16, 16)
+	Rect2(55, 85, 19, 25),
+	Rect2(82, 83, 13, 18),
+	Rect2(96, 80, 17, 23),
+	Rect2(112, 80, 16, 24),
+	Rect2(135, 85, 19, 25),
+	Rect2(162, 83, 13, 18),
+	Rect2(190, 80, 18, 24),
+	Rect2(207, 80, 16, 19),
+	Rect2(226, 83, 11, 16),
+	Rect2(244, 86, 9, 12),
+	Rect2(257, 80, 14, 19),
+	Rect2(274, 83, 11, 16),
+	Rect2(292, 86, 9, 12),
+]
+## Dungeon_1/walls_floor.png: sütun üst taş şeridi (2,3 alt yarısı) ve koyu taş ön yüz (2,4)
+const WALL_CAP_REGION: Rect2 = Rect2(32, 56, 16, 8)
+const WALL_FACE_REGION: Rect2 = Rect2(32, 64, 16, 16)
 
 
 func _crate_variant() -> int:

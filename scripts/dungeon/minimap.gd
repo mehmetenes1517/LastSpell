@@ -71,6 +71,7 @@ func _draw() -> void:
 			DungeonLayout.RoomType.ARENA: icon = Color(0.9, 0.3, 0.3); always = false
 			DungeonLayout.RoomType.HALL: icon = Color(0.4, 0.6, 1.0); always = false
 			DungeonLayout.RoomType.STOREROOM: icon = Color(0.8, 0.55, 0.25); always = false
+			DungeonLayout.RoomType.LIBRARY: icon = Color(0.55, 0.72, 0.92); always = false
 			DungeonLayout.RoomType.ELITE: icon = Color(0.85, 0.4, 1.0); always = false
 		if not always and not visited.has(p):
 			icon = Color.TRANSPARENT

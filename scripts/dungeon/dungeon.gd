@@ -15,28 +15,26 @@ const CELL: Vector2i = Vector2i(30, 20)
 
 const SRC_ID: int = 0
 const TILES_TEX: Texture2D = preload("res://Assets/Tiles/walls_floor.png")
-## walls_floor.png içindeki karo koordinatları (16x16)
-## Zemin: 2x2 dikişsiz taş döşeme; konumun paritesine göre seçilir
-const T_FLOOR_SET: Array[Vector2i] = [Vector2i(0, 21), Vector2i(1, 21), Vector2i(0, 22), Vector2i(1, 22)]
-## Daha açık tonlu döşeme (rastgele 2x2 yamalar)
-const T_FLOOR_ALT_SET: Array[Vector2i] = [Vector2i(11, 21), Vector2i(12, 21), Vector2i(11, 22), Vector2i(12, 22)]
-## Duvar üstü: karanlık boşluk
-const T_WALL_TOP: Vector2i = Vector2i(1, 1)
-## Duvarın odaya bakan ön yüzü (parke taşı)
-const T_WALL_FACE: Vector2i = Vector2i(1, 3)
-## Ön yüzün üstündeki taş kenar (dekor, çarpışmasız)
-const T_WALL_RIM: Vector2i = Vector2i(1, 2)
-## Alt duvar (üstünde zemin olan): üst kenarında taş bordür. Collision'ı aşağı kaydırılmış,
-## 3/4 bakışta karakter duvarın üstüne biraz taşabilir
-const T_WALL_BOTTOM: Vector2i = Vector2i(1, 0)
-## Yan duvarlar: bordür zemine bakan tarafta. Karakterin yanından taşan asa/sprite duvarın
-## arkasında kalsın diye y-sort noktası aşağı kaydırılmış
-const T_WALL_SIDE_L: Vector2i = Vector2i(2, 1)   ## odanın sol duvarı (zemin sağda)
-const T_WALL_SIDE_R: Vector2i = Vector2i(0, 1)   ## odanın sağ duvarı (zemin solda)
+## Dungeon_1/walls_floor.png (272x464) içindeki karo koordinatları (16x16)
+## Zemin: sakin koyu eski parke taşı (okunabilirliği yüksek), ara sıra çatlaklı soluk ay ışığı yamaları
+const T_FLOOR_SET: Array[Vector2i] = [Vector2i(12, 13), Vector2i(12, 14), Vector2i(12, 14), Vector2i(12, 13)]
+## Çatlaklı ay ışığı dokulu eski döşeme yamaları (rastgele 2x2)
+const T_FLOOR_ALT_SET: Array[Vector2i] = [Vector2i(7, 13), Vector2i(8, 13), Vector2i(7, 14), Vector2i(8, 14)]
+## Duvar üstü: karanlık boşluk (2,2)
+const T_WALL_TOP: Vector2i = Vector2i(2, 2)
+## Duvarın odaya bakan ön yüzü (koyu taş 2,4)
+const T_WALL_FACE: Vector2i = Vector2i(2, 4)
+## Ön yüzün üstündeki taş kenar (dekor, çarpışmasız 2,3)
+const T_WALL_RIM: Vector2i = Vector2i(2, 3)
+## Alt duvar (üstünde zemin olan 2,1): üst kenarında taş bordür.
+const T_WALL_BOTTOM: Vector2i = Vector2i(2, 1)
+## Yan duvarlar: bordür zemine bakan tarafta
+const T_WALL_SIDE_L: Vector2i = Vector2i(3, 2)   ## odanın sol duvarı (zemin sağda)
+const T_WALL_SIDE_R: Vector2i = Vector2i(1, 2)   ## odanın sağ duvarı (zemin solda)
 ## T_WALL_RIM'in çarpışmalı alternatifi (dışa dönen köşelerde duvar katmanında kullanılır)
 const RIM_SOLID_ALT: int = 1
-## Arka plan = duvar üstü boşluğun rengi
-const VOID_COLOR: Color = Color(0.114, 0.11, 0.169)
+## Arka plan = walls_floor.png (2,2) boşluk karosuyla birebir aynı RGB (19,19,26)
+const VOID_COLOR: Color = Color(0.0745, 0.0745, 0.102)
 const TORCH_SCENE_TEX: Texture2D = preload("res://Assets/Tiles/fire_animation.png")
 
 const MAX_LEVELS: int = 5
@@ -62,24 +60,26 @@ const ELITE_POOL: Array = [[SCN_CAJOLER, 6], [SCN_WITNESS, 8], [SCN_RECIPROCANT,
 
 ## Oda tipi seçimi: [tip, ağırlık, başlangıca min. uzaklık, seviye başına en fazla oda]
 const ROOM_TYPE_TABLE: Array = [
-	[DungeonLayout.RoomType.ARENA, 3.0, 2, 99],
-	[DungeonLayout.RoomType.HALL, 2.5, 1, 99],
-	[DungeonLayout.RoomType.STOREROOM, 2.5, 1, 99],
-	[DungeonLayout.RoomType.PASSAGE, 2.0, 1, 99],
-	[DungeonLayout.RoomType.ELITE, 2.5, 3, 3],
+	[DungeonLayout.RoomType.PASSAGE, 3.2, 1, 99],    # Çoğu oda boş, soluk ay ışıklı ve sessiz
+	[DungeonLayout.RoomType.ARENA, 2.8, 2, 99],
+	[DungeonLayout.RoomType.HALL, 2.2, 1, 99],
+	[DungeonLayout.RoomType.STOREROOM, 2.4, 1, 4],   # Kırılabilir sandık & eski vazolar
+	[DungeonLayout.RoomType.LIBRARY, 2.2, 1, 4],     # Okunamayan uğursuz kitaplıklar (kırılmaz)
+	[DungeonLayout.RoomType.ELITE, 2.4, 3, 3],
 ]
 
-## Odaların zemin tonu (oda tiplerini ayırt etmek için)
+## Odaların zemin tonu (grim-dark soluk ay ışığı dokunuşu)
 const ROOM_TINTS: Dictionary = {
-	DungeonLayout.RoomType.START: Color(0.3, 0.95, 0.5, 0.07),
-	DungeonLayout.RoomType.CHECKPOINT: Color(1.0, 0.6, 0.2, 0.09),
-	DungeonLayout.RoomType.BOSS: Color(0.9, 0.1, 0.15, 0.16),
-	DungeonLayout.RoomType.PORTAL: Color(0.65, 0.3, 1.0, 0.13),
-	DungeonLayout.RoomType.MERCHANT: Color(0.28, 0.88, 0.92, 0.1),
-	DungeonLayout.RoomType.ARENA: Color(0.95, 0.25, 0.25, 0.08),
-	DungeonLayout.RoomType.HALL: Color(0.35, 0.55, 1.0, 0.09),
-	DungeonLayout.RoomType.STOREROOM: Color(0.85, 0.55, 0.2, 0.1),
-	DungeonLayout.RoomType.ELITE: Color(0.8, 0.35, 1.0, 0.12),
+	DungeonLayout.RoomType.START: Color(0.75, 0.9, 1.0, 0.04),
+	DungeonLayout.RoomType.CHECKPOINT: Color(0.55, 0.85, 1.0, 0.06),
+	DungeonLayout.RoomType.BOSS: Color(0.85, 0.14, 0.2, 0.12),
+	DungeonLayout.RoomType.PORTAL: Color(0.55, 0.45, 0.95, 0.09),
+	DungeonLayout.RoomType.MERCHANT: Color(0.32, 0.88, 0.92, 0.08),
+	DungeonLayout.RoomType.ARENA: Color(0.85, 0.9, 1.0, 0.03),
+	DungeonLayout.RoomType.HALL: Color(0.7, 0.82, 0.98, 0.04),
+	DungeonLayout.RoomType.STOREROOM: Color(0.72, 0.62, 0.45, 0.04),
+	DungeonLayout.RoomType.LIBRARY: Color(0.52, 0.65, 0.88, 0.06),
+	DungeonLayout.RoomType.ELITE: Color(0.68, 0.35, 0.92, 0.08),
 }
 
 @export var seed_value: int = 0           ## 0 = her seferinde rastgele
@@ -505,7 +505,8 @@ func _assign_room_rects() -> void:
 			DungeonLayout.RoomType.ARENA: size = Vector2i(rng.randi_range(20, 24), rng.randi_range(13, 16))
 			DungeonLayout.RoomType.HALL: size = Vector2i(22, 14)
 			DungeonLayout.RoomType.STOREROOM: size = Vector2i(rng.randi_range(16, 18), rng.randi_range(11, 12))
-			DungeonLayout.RoomType.PASSAGE: size = Vector2i(rng.randi_range(12, 14), rng.randi_range(9, 10))
+			DungeonLayout.RoomType.LIBRARY: size = Vector2i(rng.randi_range(18, 22), rng.randi_range(12, 14))
+			DungeonLayout.RoomType.PASSAGE: size = Vector2i(rng.randi_range(12, 15), rng.randi_range(9, 11))
 			DungeonLayout.RoomType.ELITE: size = Vector2i(20, 14)
 			_: size = Vector2i(rng.randi_range(14, 22), rng.randi_range(10, 15))
 		r.rect = Rect2i(p * CELL + (CELL - size) / 2, size)
@@ -549,7 +550,7 @@ func _paint_tiles() -> void:
 	for t: Vector2i in _floor:
 		var block: Vector2i = Vector2i(floori(t.x / 2.0), floori(t.y / 2.0))
 		if not alt_blocks.has(block):
-			alt_blocks[block] = rng.randf() < 0.05
+			alt_blocks[block] = rng.randf() < 0.22
 		var idx: int = posmod(t.x, 2) + posmod(t.y, 2) * 2
 		var variants: Array[Vector2i] = T_FLOOR_ALT_SET if alt_blocks[block] else T_FLOOR_SET
 		floor_layer.set_cell(t, SRC_ID, variants[idx])
@@ -771,38 +772,52 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 	var bonus: int = (level - 1) / 2
 	var count: int = 0
 	var forced: Array = []
+	_place_room_cobwebs(r)
 	match r.type:
 		DungeonLayout.RoomType.ARENA:
-			# Geniş dövüş alanı: köşelerde sütun, ortası açık; kalabalık düşman + 2 zemin tuzağı
+			# Geniş dövüş alanı: köşelerde kırılmaz sütunlar, ortası açık; güvenli mesafede tuzaklar
 			var ox: int = maxi(4, inner.size.x / 2 - 3)
 			var oy: int = maxi(3, inner.size.y / 2 - 3)
 			for s: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 				_try_spawn_at(center + Vector2i(s.x * ox, s.y * oy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
+			# Geniş arenalarda kenar boşluğunda güvenli dönen bıçak veya kazık tuzakları (asla yol kapatmaz)
+			if inner.size.x >= 18 and inner.size.y >= 11 and rng.randf() < 0.5:
+				_try_spawn_blade_trap(inner, center, used)
 			_try_spawn_traps(inner, center, used, 2)
+			for i: int in rng.randi_range(1, 3):
+				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
 			count = rng.randi_range(3, 5) + bonus
 		DungeonLayout.RoomType.HALL:
-			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık + 2 zemin tuzağı
+			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık + güvenli kenar tuzakları
 			for dy: int in [-4, 4]:
 				for dx: int in [-8, -4, 4, 8]:
 					_try_spawn_at(center + Vector2i(dx, dy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 			_try_spawn_traps(inner, center, used, 2)
+			for i: int in rng.randi_range(1, 2):
+				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
 			count = rng.randi_range(2, 3) + bonus
 		DungeonLayout.RoomType.STOREROOM:
-			# Depo: sandık dolu, az düşman (sandıkların arasından çıkarlar)
+			# Depo: yalnızca sandıklar ve eski vazolar kırılabilir (Altın düşürür)
 			for i: int in rng.randi_range(8, 13):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
 			count = rng.randi_range(1, 2)
+		DungeonLayout.RoomType.LIBRARY:
+			# Okunamayan uğursuz kitaplıklar ve okuma masaları (tamamen KIRILMAZ) + birkaç kırılabilir vazo
+			_populate_library_props(inner, center, used)
+			for i: int in rng.randi_range(2, 4):
+				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
+			count = rng.randi_range(1, 2)
 		DungeonLayout.RoomType.PASSAGE:
-			# Küçük, sakin geçit: nefes alma odası + 1 sürpriz zemin tuzağı
+			# Çoğu oda gibi boş, sessiz ve eski taşlı geçit (tuzak yok -> dar odada sıkışma olmaz)
 			for i: int in rng.randi_range(0, 2):
-				_try_spawn_random(inner, center, used, TestBlock.Kind.WALL, Vector2(16, 24))
-			_try_spawn_traps(inner, center, used, 1)
-			count = 1 if rng.randf() < 0.5 else 0
+				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
+			count = 1 if rng.randf() < 0.45 else 0
 		DungeonLayout.RoomType.ELITE:
-			# Elit odası: zorunlu güçlü düşman + eskortlar
+			# Elit odası: zorunlu güçlü düşman + eskortlar + güvenli kenar tuzakları
 			for s: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0)]:
 				_try_spawn_at(center + Vector2i(s.x * 7, -4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 				_try_spawn_at(center + Vector2i(s.x * 7, 4), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
+			_try_spawn_traps(inner, center, used, 2)
 			forced = [_pick_elite(depth)]
 			count = 2 + bonus
 	count = _scaled_count(count)
@@ -894,19 +909,109 @@ func _pick_enemy(distance: int, type_counts: Dictionary) -> PackedScene:
 	return last[0]
 
 
+## Güvenli tuzak yerleşimi: kapı şeritlerinden ve duvar/sütunlardan en az 2 karo açıkta (sıfır softlock!).
+func _is_safe_trap_tile(t: Vector2i, inner: Rect2i, center: Vector2i, used: Dictionary, clearance: int = 2) -> bool:
+	if not inner.grow(-1).has_point(t):
+		return false
+	if _is_lane(t, center):
+		return false
+	for dx: int in range(-clearance, clearance + 1):
+		for dy: int in range(-clearance, clearance + 1):
+			if used.has(t + Vector2i(dx, dy)):
+				return false
+	return true
+
+
 func _try_spawn_traps(inner: Rect2i, center: Vector2i, used: Dictionary, count: int) -> void:
+	if inner.size.x < 12 or inner.size.y < 8:
+		return
 	for i: int in count:
-		for attempt: int in 14:
+		for attempt: int in 20:
 			var t: Vector2i = Vector2i(
 				rng.randi_range(inner.position.x + 2, inner.end.x - 3),
 				rng.randi_range(inner.position.y + 2, inner.end.y - 3))
-			if used.has(t) or _is_lane(t, center):
+			if not _is_safe_trap_tile(t, inner, center, used, 2):
 				continue
-			used[t] = true
+			for dx: int in range(-1, 2):
+				for dy: int in range(-1, 2):
+					used[t + Vector2i(dx, dy)] = true
 			var trap: FloorTrap = FloorTrap.new()
 			trap.position = tile_to_world(t)
 			content.add_child(trap)
 			break
+
+
+func _try_spawn_blade_trap(inner: Rect2i, center: Vector2i, used: Dictionary) -> void:
+	var candidates: Array[Vector2i] = [
+		center + Vector2i(-4, -3), center + Vector2i(4, -3),
+		center + Vector2i(-4, 3), center + Vector2i(4, 3),
+	]
+	candidates.shuffle()
+	for t: Vector2i in candidates:
+		if not _is_safe_trap_tile(t, inner, center, used, 2):
+			continue
+		for dx: int in range(-2, 3):
+			for dy: int in range(-2, 3):
+				used[t + Vector2i(dx, dy)] = true
+		var blade: RotatingBladeTrap = RotatingBladeTrap.new()
+		blade.position = tile_to_world(t)
+		content.add_child(blade)
+		return
+
+
+## Kütüphane odası: kuzey duvarı boyunca kırılmaz kitaplıklar + kenarlarda karanlık okuma masaları
+func _populate_library_props(inner: Rect2i, center: Vector2i, used: Dictionary) -> void:
+	var top_y: int = inner.position.y + 1
+	var shelf_xs: Array[int] = []
+	var x: int = inner.position.x + 2
+	while x <= inner.end.x - 3:
+		if absi(x - center.x) > 3:
+			shelf_xs.append(x)
+		x += 3
+	for sx: int in shelf_xs:
+		var t: Vector2i = Vector2i(sx, top_y)
+		if used.has(t):
+			continue
+		for dx: int in range(-1, 2):
+			for dy: int in range(-1, 2):
+				used[t + Vector2i(dx, dy)] = true
+		var reg: Rect2 = DungeonProp.BOOKSHELF_REGIONS[rng.randi() % DungeonProp.BOOKSHELF_REGIONS.size()]
+		var prop: DungeonProp = DungeonProp.new()
+		prop.position = Vector2(t * TILE) + Vector2(TILE * 0.5, TILE)
+		prop.configure(DungeonProp.OBJECTS2_TEX, reg, true, Vector2(minf(reg.size.x - 4.0, 32.0), 12.0), false,
+			"Okunamayan çarpık yazılar... Burada ne yapıldığını anlamak istemiyorsun.")
+		content.add_child(prop)
+	# Alt kenarlarda 2 kırılmaz araştırma masası (kapı şeritlerinden tamamen açıkta)
+	for side: int in [-1, 1]:
+		var tx: int = center.x + side * maxi(4, inner.size.x / 2 - 4)
+		var ty: int = inner.end.y - 3
+		var t: Vector2i = Vector2i(tx, ty)
+		if not inner.has_point(t) or used.has(t) or _is_lane(t, center):
+			continue
+		for dx: int in range(-2, 3):
+			for dy: int in range(-1, 2):
+				used[t + Vector2i(dx, dy)] = true
+		var reg: Rect2 = DungeonProp.TABLE_REGIONS[rng.randi() % DungeonProp.TABLE_REGIONS.size()]
+		var prop: DungeonProp = DungeonProp.new()
+		prop.position = Vector2(t * TILE) + Vector2(TILE * 0.5, TILE)
+		prop.configure(DungeonProp.OBJECTS2_TEX, reg, true, Vector2(minf(reg.size.x - 4.0, 38.0), 14.0))
+		content.add_child(prop)
+
+
+## Oda üst köşelerine çarpışmasız örümcek ağları (web.png)
+func _place_room_cobwebs(r: DungeonLayout.Room) -> void:
+	if rng.randf() < 0.65:
+		var w1: DungeonProp = DungeonProp.new()
+		var reg1: Rect2 = DungeonProp.WEB_REGIONS[rng.randi() % DungeonProp.WEB_REGIONS.size()]
+		w1.position = Vector2(r.rect.position.x * TILE + reg1.size.x * 0.45, r.rect.position.y * TILE + reg1.size.y * 0.8)
+		w1.configure(DungeonProp.WEB_TEX, reg1, false, Vector2.ZERO, true)
+		content.add_child(w1)
+	if rng.randf() < 0.65:
+		var w2: DungeonProp = DungeonProp.new()
+		var reg2: Rect2 = DungeonProp.WEB_REGIONS[rng.randi() % DungeonProp.WEB_REGIONS.size()]
+		w2.position = Vector2(r.rect.end.x * TILE - reg2.size.x * 0.45, r.rect.position.y * TILE + reg2.size.y * 0.8)
+		w2.configure(DungeonProp.WEB_TEX, reg2, false, Vector2.ZERO, false)
+		content.add_child(w2)
 
 
 func _try_spawn_random(inner: Rect2i, center: Vector2i, used: Dictionary, kind: TestBlock.Kind, size: Vector2) -> void:

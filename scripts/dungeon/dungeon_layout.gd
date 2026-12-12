@@ -4,7 +4,7 @@ extends RefCounted
 
 ## NORMAL: üretici çıktısı (henüz tipsiz). Dungeon bunları ARENA/HALL/... olarak türlere ayırır.
 ## BOSS: en uzak çıkmaz oda. Son seviyede boss, diğerlerinde PORTAL odasına dönüşür.
-enum RoomType { NORMAL, START, CHECKPOINT, BOSS, ARENA, HALL, STOREROOM, PASSAGE, ELITE, PORTAL, MERCHANT }
+enum RoomType { NORMAL, START, CHECKPOINT, BOSS, ARENA, HALL, STOREROOM, PASSAGE, ELITE, PORTAL, MERCHANT, LIBRARY }
 
 
 class Room:

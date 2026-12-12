@@ -1,20 +1,20 @@
 class_name FloorTrap
 extends Area2D
-## Zindan 1 zemin kazık tuzağı (Assets/Tiles/trap_animation.png).
-## Üstüne basılınca kısa bir uyarı (telegraph) ardından kazıklar fırlar;
+## Zindan 1 zemin kazık tuzağı (Assets/Tiles/trap_animation.png: 208x496, 5 kare, 96px dikey adım).
+## Üstüne basılınca kısa bir uyarı (telegraph) ardından kazıklar yukarı fırlar;
 ## hem oyuncuya hem de üstüne çekilen Hollow düşmanlarına hasar verir!
 
 enum State { IDLE, ARMED, ACTIVE, COOLDOWN }
 
 const TRAP_TEX: Texture2D = preload("res://Assets/Tiles/trap_animation.png")
-const FRAME_STRIDE_Y: int = 80
-const CELL_X: int = 64
-const CELL_Y: int = 32
-const TILE_SZ: int = 16
+const FRAME_STRIDE_Y: int = 96
+const CELL_X: int = 96
+const CROP_W: int = 16
+const CROP_H: int = 24
 
-@export var arm_time: float = 0.42
-@export var active_time: float = 0.72
-@export var cooldown_time: float = 1.6
+@export var arm_time: float = 0.44
+@export var active_time: float = 0.7
+@export var cooldown_time: float = 1.65
 @export var player_damage: int = 1
 @export var enemy_damage: int = 2
 
@@ -110,8 +110,8 @@ func _current_frame() -> int:
 
 func _draw() -> void:
 	var f: int = _current_frame()
-	var src: Rect2 = Rect2(float(CELL_X), float(f * FRAME_STRIDE_Y + CELL_Y), float(TILE_SZ), float(TILE_SZ))
-	draw_texture_rect_region(TRAP_TEX, Rect2(-8.0, -8.0, 16.0, 16.0), src)
+	var y_bottom: float = float((f + 1) * FRAME_STRIDE_Y)
+	var src: Rect2 = Rect2(float(CELL_X), y_bottom - float(CROP_H), float(CROP_W), float(CROP_H))
+	draw_texture_rect_region(TRAP_TEX, Rect2(-8.0, -16.0, float(CROP_W), float(CROP_H)), src)
 	if state == State.ARMED:
-		# Uyarı anında hafif parıltı çerçevesi
 		draw_rect(Rect2(-8.0, -8.0, 16.0, 16.0), Color(0.85, 0.95, 1.0, 0.35), false, 1.0)
