@@ -1,0 +1,1889 @@
+{
+ "tile_size": 16,
+ "base_ms": 150,
+ "atlases": {
+  "walls_floor": "res://addons/room_forge/assets/craftpix/p1/walls_floor.png",
+  "fire": "res://addons/room_forge/assets/craftpix/p1/fire_animation.png",
+  "fire2": "res://addons/room_forge/assets/craftpix/p1/fire_animation2.png",
+  "doors": "res://addons/room_forge/assets/craftpix/p1/doors_lever_chest_animation.png",
+  "traps": "res://addons/room_forge/assets/craftpix/p1/trap_animation.png",
+  "p1_objects": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+  "p2_objects": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+  "scull": "res://addons/room_forge/assets/craftpix/p2/scull.png",
+  "flasks": "res://addons/room_forge/assets/craftpix/p2/Flasks_monsters.png",
+  "blades": "res://addons/room_forge/assets/craftpix/p2/Rotating_blades.png",
+  "web": "res://addons/room_forge/assets/craftpix/p2/web.png",
+  "cracks_floor": "res://addons/room_forge/assets/craftpix/p1/decorative_cracks_floor.png",
+  "cracks_walls": "res://addons/room_forge/assets/craftpix/p1/decorative_cracks_walls.png"
+ },
+ "tileset_atlases": [
+  "walls_floor",
+  "cracks_floor",
+  "cracks_walls"
+ ],
+ "terrain": {
+  "_comment": "[col,row] in walls_floor.png (Tiled_files version, 17 cols). void=dark fill, wall rows are the 3-tile brick face (cap, brick, base), dais is a 3x3 raised light panel (9-slice) with a brick ledge row.",
+  "void": [
+   2,
+   2
+  ],
+  "wall": {
+   "left": [
+    1,
+    3
+   ],
+   "mid": [
+    2,
+    3
+   ],
+   "right": [
+    3,
+    3
+   ],
+   "rows": 3
+  },
+  "floor_rim": {
+   "w": [
+    1,
+    8
+   ],
+   "e": [
+    3,
+    8
+   ],
+   "sw": [
+    1,
+    9
+   ],
+   "s": [
+    2,
+    9
+   ],
+   "se": [
+    3,
+    9
+   ],
+   "ledge": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     10
+    ]
+   ]
+  },
+  "floor_rim_dark": {
+   "nw": [
+    11,
+    13
+   ],
+   "n": [
+    12,
+    13
+   ],
+   "ne": [
+    13,
+    13
+   ],
+   "w": [
+    11,
+    14
+   ],
+   "e": [
+    13,
+    14
+   ],
+   "sw": [
+    11,
+    15
+   ],
+   "s": [
+    12,
+    15
+   ],
+   "se": [
+    13,
+    15
+   ]
+  },
+  "dais": {
+   "nw": [
+    1,
+    7
+   ],
+   "n": [
+    2,
+    7
+   ],
+   "ne": [
+    3,
+    7
+   ],
+   "w": [
+    1,
+    8
+   ],
+   "c": [
+    2,
+    8
+   ],
+   "e": [
+    3,
+    8
+   ],
+   "sw": [
+    1,
+    9
+   ],
+   "s": [
+    2,
+    9
+   ],
+   "se": [
+    3,
+    9
+   ],
+   "ledge": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     10
+    ]
+   ]
+  },
+  "pit": {
+   "nw": [
+    5,
+    7
+   ],
+   "n": [
+    6,
+    7
+   ],
+   "ne": [
+    7,
+    7
+   ],
+   "w": [
+    5,
+    8
+   ],
+   "c": [
+    6,
+    8
+   ],
+   "e": [
+    7,
+    8
+   ],
+   "sw": [
+    5,
+    9
+   ],
+   "s": [
+    6,
+    9
+   ],
+   "se": [
+    7,
+    9
+   ]
+  },
+  "stairs": {
+   "single": {
+    "top": [
+     1,
+     12
+    ],
+    "bot": [
+     1,
+     13
+    ]
+   },
+   "double": {
+    "top": [
+     [
+      10,
+      10
+     ],
+     [
+      11,
+      10
+     ]
+    ],
+    "bot": [
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      11
+     ]
+    ]
+   }
+  },
+  "side_door": {
+   "e": [
+    [
+     12,
+     10
+    ],
+    [
+     12,
+     11
+    ]
+   ],
+   "w": [
+    [
+     15,
+     10
+    ],
+    [
+     15,
+     11
+    ]
+   ]
+  },
+  "arch": {
+   "dark": [
+    4,
+    26,
+    2,
+    2
+   ],
+   "wood": [
+    8,
+    26,
+    2,
+    2
+   ],
+   "gate": [
+    12,
+    26,
+    2,
+    2
+   ]
+  }
+ },
+ "objects": {
+  "torch_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation.png",
+   "rect": [
+    3,
+    10,
+    28,
+    28
+   ],
+   "anchor": "center",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "torch_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation.png",
+   "rect": [
+    40,
+    8,
+    30,
+    30
+   ],
+   "anchor": "center",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "brazier_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation.png",
+   "rect": [
+    84,
+    1,
+    41,
+    41
+   ],
+   "anchor": "bottom",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "brazier_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation.png",
+   "rect": [
+    132,
+    3,
+    37,
+    37
+   ],
+   "anchor": "bottom",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "candle_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation2.png",
+   "rect": [
+    6,
+    2,
+    20,
+    20
+   ],
+   "anchor": "bottom",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 3,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "candle_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation2.png",
+   "rect": [
+    38,
+    4,
+    18,
+    18
+   ],
+   "anchor": "bottom",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 3,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "candle_c": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation2.png",
+   "rect": [
+    71,
+    5,
+    17,
+    17
+   ],
+   "anchor": "bottom",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 3,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "candle_d": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/fire_animation2.png",
+   "rect": [
+    6,
+    31,
+    20,
+    20
+   ],
+   "anchor": "bottom",
+   "layer": "Lights",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 3,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "spikes_small": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/trap_animation.png",
+   "rect": [
+    130,
+    69,
+    13,
+    25
+   ],
+   "anchor": "bottom",
+   "layer": "TrapsHazards",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     96
+    ],
+    "count": 5,
+    "anims": {
+     "loop": [
+      [
+       0,
+       450
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       450
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       1,
+       150
+      ]
+     ],
+     "retracted": [
+      [
+       0,
+       150
+      ]
+     ],
+     "extended": [
+      [
+       4,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "spikes_cross": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/trap_animation.png",
+   "rect": [
+    146,
+    19,
+    45,
+    77
+   ],
+   "anchor": "bottom",
+   "layer": "TrapsHazards",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     96
+    ],
+    "count": 5,
+    "anims": {
+     "loop": [
+      [
+       0,
+       450
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       450
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       1,
+       150
+      ]
+     ],
+     "retracted": [
+      [
+       0,
+       150
+      ]
+     ],
+     "extended": [
+      [
+       4,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "blades": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Rotating_blades.png",
+   "rect": [
+    4,
+    7,
+    41,
+    39
+   ],
+   "anchor": "bottom",
+   "layer": "TrapsHazards",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 4,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "chest_anim": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/doors_lever_chest_animation.png",
+   "rect": [
+    135,
+    16,
+    19,
+    22
+   ],
+   "anchor": "bottom",
+   "layer": "Objects",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 5,
+    "anims": {
+     "loop": [
+      [
+       0,
+       450
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       450
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       1,
+       150
+      ]
+     ],
+     "closed": [
+      [
+       0,
+       150
+      ]
+     ],
+     "open": [
+      [
+       4,
+       150
+      ]
+     ],
+     "opening": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "skull_altar": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/scull.png",
+   "rect": [
+    0,
+    0,
+    49,
+    48
+   ],
+   "anchor": "bottom",
+   "layer": "Objects",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     48
+    ],
+    "count": 3,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "flask_monster": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Flasks_monsters.png",
+   "rect": [
+    6,
+    8,
+    37,
+    52
+   ],
+   "anchor": "bottom",
+   "layer": "Objects",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "flask_round": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Flasks_monsters.png",
+   "rect": [
+    51,
+    31,
+    27,
+    29
+   ],
+   "anchor": "bottom",
+   "layer": "Objects",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "flask_cone": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Flasks_monsters.png",
+   "rect": [
+    80,
+    22,
+    33,
+    38
+   ],
+   "anchor": "bottom",
+   "layer": "Objects",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "flask_small": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Flasks_monsters.png",
+   "rect": [
+    117,
+    31,
+    23,
+    29
+   ],
+   "anchor": "bottom",
+   "layer": "Objects",
+   "anim": {
+    "default": "loop",
+    "step": [
+     0,
+     64
+    ],
+    "count": 6,
+    "anims": {
+     "loop": [
+      [
+       0,
+       150
+      ],
+      [
+       1,
+       150
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       3,
+       150
+      ],
+      [
+       4,
+       150
+      ],
+      [
+       5,
+       150
+      ]
+     ]
+    }
+   }
+  },
+  "chest_closed": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    151,
+    20,
+    19,
+    18
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "chest_gold": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    179,
+    52,
+    29,
+    22
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "gold_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    215,
+    23,
+    19,
+    17
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "gold_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    240,
+    23,
+    16,
+    12
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "gold_c": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    257,
+    24,
+    14,
+    10
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "gold_d": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    213,
+    54,
+    22,
+    17
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "gold_e": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    177,
+    113,
+    15,
+    13
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "gold_f": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    192,
+    113,
+    16,
+    12
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "key_gold": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    274,
+    64,
+    12,
+    8
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "lever_floor": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    135,
+    85,
+    22,
+    37
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "trapdoor": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    20,
+    85,
+    24,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "FloorDetails"
+  },
+  "ladder_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    114,
+    17,
+    12,
+    49
+   ],
+   "anchor": "bottom",
+   "layer": "WallProps"
+  },
+  "crate_stack_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    274,
+    26,
+    25,
+    30
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "crate_stack_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    306,
+    21,
+    28,
+    36
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "crate_pair": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    344,
+    16,
+    19,
+    27
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "crate_big": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    55,
+    85,
+    25,
+    51
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "crate_small": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    82,
+    83,
+    13,
+    18
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "crate_barrel": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    96,
+    80,
+    32,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "crate_barrel_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    176,
+    80,
+    32,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "barrel_crate": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    341,
+    80,
+    22,
+    29
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "barrel_stack": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    308,
+    64,
+    27,
+    30
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "barrel_stash": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    336,
+    48,
+    29,
+    32
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pot_big": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    209,
+    80,
+    14,
+    19
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pot_mid": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    226,
+    83,
+    11,
+    16
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pot_small": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    244,
+    86,
+    9,
+    12
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pot_brown": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    257,
+    80,
+    14,
+    19
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pot_cluster_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    23,
+    112,
+    21,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pot_cluster_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    49,
+    115,
+    14,
+    19
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shield_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    97,
+    117,
+    15,
+    15
+   ],
+   "anchor": "center",
+   "layer": "WallProps"
+  },
+  "shield_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p1/Objects.png",
+   "rect": [
+    112,
+    112,
+    15,
+    15
+   ],
+   "anchor": "center",
+   "layer": "WallProps"
+  },
+  "pod_big": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    7,
+    9,
+    66,
+    68
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pod_mid": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    73,
+    87,
+    49,
+    48
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "pod_small": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    144,
+    64,
+    32,
+    29
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "roots_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    81,
+    1,
+    70,
+    79
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "roots_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    173,
+    6,
+    43,
+    64
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "roots_c": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    19,
+    87,
+    36,
+    51
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "roots_d": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    130,
+    106,
+    33,
+    30
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "tank_big": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    231,
+    9,
+    35,
+    50
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "tank_cone": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    305,
+    23,
+    31,
+    36
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "tank_round": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    276,
+    32,
+    25,
+    27
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_long_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    81,
+    144,
+    63,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_long_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    81,
+    182,
+    63,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    160,
+    150,
+    32,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    160,
+    176,
+    32,
+    24
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "stool_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    196,
+    160,
+    9,
+    12
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_wide": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    229,
+    160,
+    37,
+    40
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_books": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    21,
+    256,
+    37,
+    40
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_herbs": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    67,
+    254,
+    26,
+    42
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_herb_tall": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    104,
+    253,
+    21,
+    43
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_alchemy": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    133,
+    256,
+    37,
+    40
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_potions": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    179,
+    254,
+    26,
+    42
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "shelf_lantern": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    216,
+    253,
+    21,
+    43
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "bench_alchemy": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    321,
+    271,
+    47,
+    31
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "merchant_counter": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    321,
+    271,
+    47,
+    31
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "merchant_stall_potions": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    113,
+    314,
+    47,
+    30
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "merchant_stall_herbs": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    225,
+    311,
+    47,
+    33
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "merchant_stall_books": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    321,
+    323,
+    47,
+    27
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "merchant_rack": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    288,
+    250,
+    20,
+    53
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "potions_row_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    19,
+    222,
+    26,
+    18
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "potions_row_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    100,
+    226,
+    25,
+    14
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "herb_basket": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    288,
+    224,
+    16,
+    16
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "potion_blue": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    243,
+    223,
+    11,
+    17
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "potion_red": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    259,
+    225,
+    11,
+    15
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "potion_green": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    276,
+    226,
+    9,
+    14
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_books_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    16,
+    321,
+    32,
+    29
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_books_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    64,
+    312,
+    32,
+    32
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_flask": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    176,
+    313,
+    32,
+    31
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "table_blue": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/Objects.png",
+   "rect": [
+    256,
+    261,
+    20,
+    35
+   ],
+   "anchor": "bottom",
+   "layer": "Objects"
+  },
+  "web_a": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/web.png",
+   "rect": [
+    12,
+    12,
+    41,
+    37
+   ],
+   "anchor": "topleft",
+   "layer": "WallProps"
+  },
+  "web_b": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/web.png",
+   "rect": [
+    78,
+    8,
+    41,
+    37
+   ],
+   "anchor": "topleft",
+   "layer": "WallProps"
+  },
+  "web_c": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/web.png",
+   "rect": [
+    138,
+    9,
+    41,
+    37
+   ],
+   "anchor": "topleft",
+   "layer": "WallProps"
+  },
+  "web_d": {
+   "atlas": "res://addons/room_forge/assets/craftpix/p2/web.png",
+   "rect": [
+    197,
+    14,
+    41,
+    37
+   ],
+   "anchor": "topleft",
+   "layer": "WallProps"
+  }
+ }
+}

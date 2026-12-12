@@ -1,0 +1,311 @@
+{
+  "_comment": "Room templates. Coordinates are NORMALIZED to the floor interior [0..1]; objects are anchored by their def.anchor. Visual layout only: no gameplay, enemies, doors logic or room links.",
+  "defaults": {"size": [28, 20], "density": 2, "theme": "auto"},
+  "size_presets": {"S": [24, 17], "M": [28, 20], "L": [36, 24]},
+  "min_size": [22, 16],
+  "themes": {
+    "light": {"label": "Taş (açık)", "floor": [2, 8], "variants": [[7, 13], [8, 13], [7, 14], [8, 14]]},
+    "dark":  {"label": "Karanlık", "floor": [12, 14], "variants": [[9, 13], [10, 13], [9, 14], [10, 14]]}
+  },
+  "types": {
+    "combat": {
+      "label": "Savaş Odası",
+      "theme": "light",
+      "arch": "dark",
+      "purpose": "Five distinct tactical combat archetypes with clear door sightlines and flank/cover play.",
+      "keep_clear": [[0.32, 0.24, 0.36, 0.52]],
+      "wall": [
+        {"obj": "torch_a", "on": "wall", "xs": [0.17, 0.5, 0.83]},
+        {"obj": "shield_a", "on": "wall", "xs": [0.33], "min_density": 1},
+        {"obj": "shield_b", "on": "wall", "xs": [0.67], "min_density": 1}
+      ],
+      "floor_variants": 8,
+      "wall_cracks": 2,
+      "variants": [
+        {
+          "name": "flank_cover",
+          "core": [
+            {"obj": "brazier_a", "at": [0.05, 0.96]},
+            {"obj": "brazier_a", "at": [0.95, 0.96]}
+          ],
+          "slots": [
+            {"name": "cover_w", "pick": 1, "cands": [{"obj": "crate_stack_a", "at": [0.10, 0.22]}, {"obj": "barrel_stack", "at": [0.10, 0.22]}, {"obj": "crate_barrel", "at": [0.11, 0.22]}]},
+            {"name": "cover_e", "pick": 1, "cands": [{"obj": "crate_stack_b", "at": [0.90, 0.22]}, {"obj": "barrel_stash", "at": [0.90, 0.22]}, {"obj": "crate_barrel_b", "at": [0.89, 0.22]}]},
+            {"name": "cover_sw", "pick": 1, "cands": [{"obj": "barrel_crate", "at": [0.11, 0.88]}, {"obj": "crate_big", "at": [0.10, 0.90]}, {"obj": "pot_cluster_a", "at": [0.11, 0.88]}]},
+            {"name": "cover_se", "pick": 1, "cands": [{"obj": "barrel_crate", "at": [0.89, 0.88]}, {"obj": "crate_big", "at": [0.90, 0.90]}, {"obj": "pot_cluster_b", "at": [0.89, 0.88]}]},
+            {"name": "hazard_w", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_small", "at": [0.22, 0.56]}, {"obj": "blades", "at": [0.21, 0.62]}]},
+            {"name": "hazard_e", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_small", "at": [0.78, 0.56]}, {"obj": "blades", "at": [0.79, 0.62]}]}
+          ],
+          "dressing": [
+            {"objs": ["pot_big", "pot_mid", "pot_small", "pot_brown"], "count": [2, 4], "region": [0.03, 0.14, 0.94, 0.82], "min_density": 1},
+            {"objs": ["gold_b", "gold_c", "gold_e"], "count": [1, 2], "region": [0.06, 0.18, 0.88, 0.72], "min_density": 2}
+          ]
+        },
+        {
+          "name": "four_pillars",
+          "keep_clear": [[0.38, 0.15, 0.24, 0.72]],
+          "pillars": [
+            {"at": [0.27, 0.24], "size": [2, 2], "top_obj": "brazier_b"},
+            {"at": [0.73, 0.24], "size": [2, 2], "top_obj": "brazier_b"},
+            {"at": [0.27, 0.78], "size": [2, 2], "top_obj": "candle_a"},
+            {"at": [0.73, 0.78], "size": [2, 2], "top_obj": "candle_a"}
+          ],
+          "core": [],
+          "slots": [
+            {"name": "cover_nw", "pick": 1, "cands": [{"obj": "barrel_stash", "at": [0.08, 0.20]}, {"obj": "crate_stack_a", "at": [0.08, 0.20]}]},
+            {"name": "cover_ne", "pick": 1, "cands": [{"obj": "crate_stack_b", "at": [0.92, 0.20]}, {"obj": "barrel_stack", "at": [0.92, 0.20]}]},
+            {"name": "hazard_w", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_small", "at": [0.27, 0.52]}, {"obj": "blades", "at": [0.27, 0.52]}]},
+            {"name": "hazard_e", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_small", "at": [0.73, 0.52]}, {"obj": "blades", "at": [0.73, 0.52]}]}
+          ],
+          "dressing": [
+            {"objs": ["pot_mid", "pot_small", "crate_small"], "count": [2, 3], "region": [0.04, 0.14, 0.92, 0.80], "min_density": 1}
+          ]
+        },
+        {
+          "name": "central_dais",
+          "dais": {"at": [0.5, 0.50], "size": [8, 4], "stairs": true},
+          "keep_clear": [[0.36, 0.14, 0.28, 0.20]],
+          "core": [
+            {"obj": "brazier_b", "at": [0.50, 0.52]},
+            {"obj": "candle_b", "at": [0.39, 0.44]},
+            {"obj": "candle_b", "at": [0.61, 0.44]}
+          ],
+          "slots": [
+            {"name": "cover_nw", "pick": 1, "cands": [{"obj": "crate_stack_a", "at": [0.09, 0.22]}, {"obj": "barrel_stack", "at": [0.09, 0.22]}]},
+            {"name": "cover_ne", "pick": 1, "cands": [{"obj": "crate_stack_b", "at": [0.91, 0.22]}, {"obj": "barrel_stash", "at": [0.91, 0.22]}]},
+            {"name": "cover_sw", "pick": 1, "cands": [{"obj": "crate_barrel", "at": [0.10, 0.90]}, {"obj": "pot_cluster_a", "at": [0.10, 0.90]}]},
+            {"name": "cover_se", "pick": 1, "cands": [{"obj": "crate_barrel_b", "at": [0.90, 0.90]}, {"obj": "pot_cluster_b", "at": [0.90, 0.90]}]},
+            {"name": "hazard_w", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_cross", "at": [0.23, 0.54]}, {"obj": "blades", "at": [0.23, 0.52]}]},
+            {"name": "hazard_e", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_cross", "at": [0.77, 0.54]}, {"obj": "blades", "at": [0.77, 0.52]}]}
+          ],
+          "dressing": [
+            {"objs": ["pot_big", "pot_brown", "gold_c", "gold_f"], "count": [2, 3], "region": [0.04, 0.14, 0.92, 0.80], "min_density": 1}
+          ]
+        },
+        {
+          "name": "sunken_pits",
+          "keep_clear": [[0.35, 0.16, 0.30, 0.68]],
+          "pits": [
+            {"at": [0.27, 0.28], "size": [4, 3]},
+            {"at": [0.73, 0.28], "size": [4, 3]}
+          ],
+          "core": [
+            {"obj": "brazier_a", "at": [0.06, 0.22]},
+            {"obj": "brazier_a", "at": [0.94, 0.22]}
+          ],
+          "slots": [
+            {"name": "cover_sw", "pick": 1, "cands": [{"obj": "crate_big", "at": [0.10, 0.90]}, {"obj": "barrel_stash", "at": [0.10, 0.90]}]},
+            {"name": "cover_se", "pick": 1, "cands": [{"obj": "crate_big", "at": [0.90, 0.90]}, {"obj": "crate_stack_b", "at": [0.90, 0.90]}]},
+            {"name": "hazard_w", "min_density": 2, "pick": 1, "cands": [{"obj": "blades", "at": [0.27, 0.74]}, {"obj": "spikes_small", "at": [0.27, 0.74]}]},
+            {"name": "hazard_e", "min_density": 2, "pick": 1, "cands": [{"obj": "blades", "at": [0.73, 0.74]}, {"obj": "spikes_small", "at": [0.73, 0.74]}]}
+          ],
+          "dressing": [
+            {"objs": ["pot_big", "pot_mid", "pot_small"], "count": [2, 4], "region": [0.04, 0.14, 0.92, 0.80], "min_density": 1},
+            {"objs": ["trapdoor"], "count": [0, 1], "region": [0.40, 0.42, 0.20, 0.20], "min_density": 2}
+          ]
+        },
+        {
+          "name": "barricade_gauntlet",
+          "keep_clear": [[0.36, 0.20, 0.28, 0.60]],
+          "wall": [
+            {"obj": "torch_b", "on": "wall", "xs": [0.17, 0.5, 0.83]},
+            {"obj": "web_a", "on": "wall", "xs": [0.0], "min_density": 1},
+            {"obj": "web_b", "on": "wall", "xs": [1.0], "flip": true, "min_density": 1}
+          ],
+          "pillars": [
+            {"at": [0.29, 0.70], "size": [2, 2], "top_obj": "brazier_a"},
+            {"at": [0.71, 0.30], "size": [2, 2], "top_obj": "brazier_a"}
+          ],
+          "core": [],
+          "slots": [
+            {"name": "barricade_nw", "pick": 1, "cands": [{"obj": "barrel_stash", "at": [0.10, 0.22]}, {"obj": "crate_stack_a", "at": [0.10, 0.22]}]},
+            {"name": "barricade_se", "pick": 1, "cands": [{"obj": "crate_barrel_b", "at": [0.90, 0.88]}, {"obj": "barrel_crate", "at": [0.90, 0.88]}]},
+            {"name": "hazard_nw", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_cross", "at": [0.29, 0.32]}, {"obj": "blades", "at": [0.29, 0.32]}]},
+            {"name": "hazard_se", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_cross", "at": [0.71, 0.72]}, {"obj": "blades", "at": [0.71, 0.72]}]}
+          ],
+          "dressing": [
+            {"objs": ["crate_pair", "crate_small", "pot_cluster_a", "pot_brown"], "count": [2, 4], "region": [0.04, 0.14, 0.92, 0.80], "min_density": 1},
+            {"objs": ["gold_e", "gold_f"], "count": [1, 2], "region": [0.10, 0.20, 0.80, 0.65], "min_density": 2}
+          ]
+        }
+      ]
+    },
+
+    "loot": {
+      "label": "Sandık / Ganimet Odası",
+      "theme": "dark",
+      "arch": "gate",
+      "purpose": "Dark vault chamber with raised stone treasure dais, stairs, and guarded gold caches.",
+      "keep_clear": [[0.30, 0.68, 0.40, 0.30]],
+      "wall": [
+        {"obj": "torch_a", "on": "wall", "xs": [0.22, 0.78]},
+        {"obj": "web_a", "on": "wall", "xs": [0.0], "min_density": 1},
+        {"obj": "web_b", "on": "wall", "xs": [1.0], "flip": true, "min_density": 1}
+      ],
+      "floor_variants": 4,
+      "wall_cracks": 2,
+      "variants": [
+        {
+          "name": "royal_vault",
+          "dais": {"at": [0.5, 0.46], "size": [10, 5], "stairs": true},
+          "core": [
+            {"obj": "chest_anim", "at": [0.50, 0.50]},
+            {"obj": "candle_a", "at": [0.37, 0.38]},
+            {"obj": "candle_a", "at": [0.63, 0.38]},
+            {"obj": "gold_a", "at": [0.43, 0.54]},
+            {"obj": "gold_d", "at": [0.57, 0.55]}
+          ],
+          "slots": [
+            {"name": "chest_w", "pick": 1, "cands": [{"obj": "chest_gold", "at": [0.15, 0.34]}, {"obj": "chest_closed", "at": [0.15, 0.34]}]},
+            {"name": "chest_e", "pick": 1, "cands": [{"obj": "chest_gold", "at": [0.85, 0.34]}, {"obj": "chest_closed", "at": [0.85, 0.34]}]},
+            {"name": "stash_w", "pick": 1, "cands": [{"obj": "barrel_stash", "at": [0.08, 0.90]}, {"obj": "crate_stack_b", "at": [0.08, 0.90]}]},
+            {"name": "stash_e", "pick": 1, "cands": [{"obj": "crate_stack_a", "at": [0.92, 0.90]}, {"obj": "pot_cluster_b", "at": [0.92, 0.90]}]}
+          ],
+          "dressing": [
+            {"objs": ["gold_a", "gold_b", "gold_c", "gold_d", "gold_e", "gold_f"], "count": [3, 5], "region": [0.06, 0.16, 0.88, 0.78], "min_density": 1},
+            {"objs": ["pot_big", "pot_mid", "pot_brown"], "count": [1, 2], "region": [0.04, 0.16, 0.92, 0.76], "min_density": 2}
+          ]
+        },
+        {
+          "name": "cursed_vault",
+          "arch": "dark",
+          "dais": {"at": [0.5, 0.48], "size": [8, 5], "stairs": true},
+          "pillars": [
+            {"at": [0.24, 0.48], "size": [2, 2], "top_obj": "brazier_b"},
+            {"at": [0.76, 0.48], "size": [2, 2], "top_obj": "brazier_b"}
+          ],
+          "core": [
+            {"obj": "chest_anim", "at": [0.50, 0.52]},
+            {"obj": "gold_d", "at": [0.43, 0.56]},
+            {"obj": "gold_e", "at": [0.57, 0.56]},
+            {"obj": "key_gold", "at": [0.50, 0.38]}
+          ],
+          "slots": [
+            {"name": "chest_w", "pick": 1, "cands": [{"obj": "chest_gold", "at": [0.12, 0.24]}, {"obj": "chest_closed", "at": [0.12, 0.24]}]},
+            {"name": "chest_e", "pick": 1, "cands": [{"obj": "chest_gold", "at": [0.88, 0.24]}, {"obj": "chest_closed", "at": [0.88, 0.24]}]},
+            {"name": "guard_w", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_small", "at": [0.12, 0.36]}, {"obj": "candle_c", "at": [0.12, 0.36]}]},
+            {"name": "guard_e", "min_density": 2, "pick": 1, "cands": [{"obj": "spikes_small", "at": [0.88, 0.36]}, {"obj": "candle_c", "at": [0.88, 0.36]}]},
+            {"name": "stash_w", "pick": 1, "cands": [{"obj": "pot_cluster_a", "at": [0.09, 0.90]}, {"obj": "barrel_crate", "at": [0.09, 0.90]}]},
+            {"name": "stash_e", "pick": 1, "cands": [{"obj": "pot_cluster_b", "at": [0.91, 0.90]}, {"obj": "crate_barrel_b", "at": [0.91, 0.90]}]}
+          ],
+          "dressing": [
+            {"objs": ["gold_a", "gold_b", "gold_c", "gold_f"], "count": [3, 5], "region": [0.06, 0.16, 0.88, 0.78], "min_density": 1},
+            {"objs": ["candle_b", "candle_d"], "count": [2, 3], "region": [0.06, 0.20, 0.88, 0.70], "min_density": 1}
+          ]
+        }
+      ]
+    },
+
+    "merchant": {
+      "label": "Tüccar / İksir Odası",
+      "theme": "light",
+      "arch": "wood",
+      "purpose": "Warm dungeon shop: raised merchant counter dais, apothecary shelves, treasure & supply displays, clear browsing floor.",
+      "keep_clear": [[0.26, 0.56, 0.48, 0.40]],
+      "dais": {"at": [0.5, 0.38], "size": [12, 4], "stairs": true},
+      "wall": [
+        {"obj": "torch_a", "on": "wall", "xs": [0.36, 0.64]},
+        {"obj": "shield_a", "on": "wall", "xs": [0.05], "min_density": 1},
+        {"obj": "shield_b", "on": "wall", "xs": [0.95], "min_density": 1}
+      ],
+      "core": [
+        {"obj": "merchant_counter", "at": [0.50, 0.44]},
+        {"obj": "merchant_stall_potions", "at": [0.37, 0.44]},
+        {"obj": "merchant_stall_books", "at": [0.63, 0.44]},
+        {"obj": "stool_a", "at": [0.50, 0.30]},
+        {"obj": "candle_a", "at": [0.29, 0.46]},
+        {"obj": "candle_a", "at": [0.71, 0.46]},
+        {"obj": "shelf_books", "at": [0.10, 0.04]},
+        {"obj": "shelf_alchemy", "at": [0.24, 0.04]},
+        {"obj": "shelf_herbs", "at": [0.76, 0.04]},
+        {"obj": "shelf_lantern", "at": [0.90, 0.04]},
+        {"obj": "brazier_b", "at": [0.20, 0.56]},
+        {"obj": "brazier_b", "at": [0.80, 0.56]}
+      ],
+      "slots": [
+        {"name": "apothecary_w", "pick": 1, "cands": [{"obj": "flask_round", "at": [0.10, 0.32]}, {"obj": "tank_round", "at": [0.10, 0.32]}]},
+        {"name": "apothecary_e", "pick": 1, "cands": [{"obj": "flask_small", "at": [0.90, 0.32]}, {"obj": "tank_cone", "at": [0.90, 0.32]}]},
+        {"name": "wares_w", "pick": 1, "cands": [{"obj": "barrel_stash", "at": [0.09, 0.90]}, {"obj": "crate_barrel_b", "at": [0.09, 0.90]}]},
+        {"name": "wares_e", "pick": 1, "cands": [{"obj": "chest_gold", "at": [0.91, 0.90]}, {"obj": "barrel_crate", "at": [0.91, 0.90]}]}
+      ],
+      "dressing": [
+        {"objs": ["herb_basket", "potion_blue", "potion_red", "potion_green", "pot_small"], "count": [2, 4], "region": [0.04, 0.20, 0.92, 0.72], "min_density": 1},
+        {"objs": ["gold_b", "gold_c", "gold_e", "candle_b", "candle_c"], "count": [2, 3], "region": [0.06, 0.26, 0.88, 0.66], "min_density": 1}
+      ],
+      "floor_variants": 5,
+      "wall_cracks": 1
+    },
+
+    "checkpoint": {
+      "label": "Boss Öncesi Checkpoint Odası",
+      "theme": "light",
+      "arch": "wood",
+      "purpose": "Calm, symmetric rest sanctuary: central brazier on a stepped dais, study tables, shelves and supplies.",
+      "keep_clear": [[0.32, 0.08, 0.36, 0.22]],
+      "dais": {"at": [0.5, 0.56], "size": [10, 5], "stairs": true},
+      "wall": [
+        {"obj": "torch_a", "on": "wall", "xs": [0.36, 0.64]},
+        {"obj": "torch_b", "on": "wall", "xs": [0.04, 0.96], "min_density": 1}
+      ],
+      "core": [
+        {"obj": "brazier_a", "at": [0.50, 0.60]},
+        {"obj": "candle_a", "at": [0.36, 0.52]},
+        {"obj": "candle_a", "at": [0.64, 0.52]},
+        {"obj": "shelf_books", "at": [0.10, 0.04]},
+        {"obj": "shelf_potions", "at": [0.25, 0.04]},
+        {"obj": "shelf_alchemy", "at": [0.75, 0.04]},
+        {"obj": "shelf_lantern", "at": [0.90, 0.04]},
+        {"obj": "table_books_a", "at": [0.17, 0.58]},
+        {"obj": "table_flask", "at": [0.83, 0.58]}
+      ],
+      "slots": [
+        {"name": "supplies_w", "pick": 1, "cands": [{"obj": "barrel_crate", "at": [0.08, 0.92]}, {"obj": "crate_barrel", "at": [0.09, 0.92]}]},
+        {"name": "supplies_e", "pick": 1, "cands": [{"obj": "barrel_crate", "at": [0.92, 0.92]}, {"obj": "crate_barrel_b", "at": [0.91, 0.92]}]},
+        {"name": "seat_w", "pick": 1, "cands": [{"obj": "stool_a", "at": [0.17, 0.68]}, {"obj": "pot_mid", "at": [0.17, 0.68]}]},
+        {"name": "seat_e", "pick": 1, "cands": [{"obj": "stool_a", "at": [0.83, 0.68]}, {"obj": "pot_mid", "at": [0.83, 0.68]}]}
+      ],
+      "dressing": [
+        {"objs": ["pot_small", "pot_mid", "herb_basket"], "count": [2, 3], "region": [0.04, 0.30, 0.92, 0.60], "min_density": 1},
+        {"objs": ["candle_b", "candle_c", "candle_d"], "count": [2, 3], "region": [0.10, 0.30, 0.80, 0.60], "min_density": 2}
+      ],
+      "floor_variants": 5,
+      "wall_cracks": 1
+    },
+
+    "boss": {
+      "label": "Boss Odası",
+      "theme": "dark",
+      "arch": "gate",
+      "purpose": "Wide flat dark-slate combat arena kept completely open; skull altar, braziers and corrupted pods frame the north sanctum.",
+      "keep_clear": [[0.18, 0.36, 0.64, 0.58]],
+      "wall": [
+        {"obj": "torch_a", "on": "wall", "xs": [0.08, 0.92]},
+        {"obj": "torch_b", "on": "wall", "xs": [0.38, 0.62], "min_density": 1},
+        {"obj": "web_a", "on": "wall", "xs": [0.0], "min_density": 1},
+        {"obj": "web_b", "on": "wall", "xs": [1.0], "flip": true, "min_density": 1}
+      ],
+      "core": [
+        {"obj": "skull_altar", "at": [0.50, 0.25]},
+        {"obj": "brazier_a", "at": [0.31, 0.26]},
+        {"obj": "brazier_a", "at": [0.69, 0.26]},
+        {"obj": "pod_big", "at": [0.07, 0.28]},
+        {"obj": "pod_big", "at": [0.93, 0.28]},
+        {"obj": "flask_monster", "at": [0.18, 0.06]},
+        {"obj": "flask_monster", "at": [0.82, 0.06]},
+        {"obj": "brazier_b", "at": [0.07, 0.58]},
+        {"obj": "brazier_b", "at": [0.93, 0.58]}
+      ],
+      "slots": [
+        {"name": "roots_w", "pick": 1, "cands": [{"obj": "roots_c", "at": [0.05, 0.94]}, {"obj": "roots_d", "at": [0.06, 0.94]}, {"obj": "pod_small", "at": [0.06, 0.94]}]},
+        {"name": "roots_e", "pick": 1, "cands": [{"obj": "roots_c", "at": [0.95, 0.94]}, {"obj": "roots_d", "at": [0.94, 0.94]}, {"obj": "pod_small", "at": [0.94, 0.94]}]},
+        {"name": "side_w", "min_density": 1, "pick": 1, "cands": [{"obj": "flask_cone", "at": [0.30, 0.06]}, {"obj": "flask_round", "at": [0.30, 0.06]}]},
+        {"name": "side_e", "min_density": 1, "pick": 1, "cands": [{"obj": "flask_cone", "at": [0.70, 0.06]}, {"obj": "flask_round", "at": [0.70, 0.06]}]}
+      ],
+      "dressing": [
+        {"objs": ["candle_b", "candle_c", "candle_d"], "count": [3, 5], "region": [0.04, 0.22, 0.92, 0.72], "min_density": 1}
+      ],
+      "floor_variants": 6,
+      "wall_cracks": 2
+    }
+  }
+}

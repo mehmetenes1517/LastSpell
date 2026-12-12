@@ -1,0 +1,35 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://ddoxrvumt6p6q"]
+
+[ext_resource type="Texture2D" uid="uid://ceejn80q6jmn6" path="res://addons/room_forge/assets/craftpix/p2/scull.png" id="1_77mhe"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jf18w"]
+atlas = ExtResource("1_77mhe")
+region = Rect2(0, 0, 49, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2w773"]
+atlas = ExtResource("1_77mhe")
+region = Rect2(0, 48, 49, 48)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5ywgj"]
+atlas = ExtResource("1_77mhe")
+region = Rect2(0, 96, 49, 48)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jf18w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2w773")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5ywgj")
+}],
+"loop": 1,
+"name": &"loop",
+"speed": 6.666666666666667
+}]

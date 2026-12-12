@@ -1,0 +1,35 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://boqmowa3era6b"]
+
+[ext_resource type="Texture2D" uid="uid://tce0gklhx275" path="res://addons/room_forge/assets/craftpix/p1/fire_animation2.png" id="1_p3uot"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5vgol"]
+atlas = ExtResource("1_p3uot")
+region = Rect2(6, 2, 20, 20)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bm2a6"]
+atlas = ExtResource("1_p3uot")
+region = Rect2(6, 66, 20, 20)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v1e40"]
+atlas = ExtResource("1_p3uot")
+region = Rect2(6, 130, 20, 20)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5vgol")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bm2a6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v1e40")
+}],
+"loop": 1,
+"name": &"loop",
+"speed": 6.666666666666667
+}]
