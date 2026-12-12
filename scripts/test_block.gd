@@ -47,7 +47,7 @@ func hit_by_spell(_spell: Node) -> void:
 	if kind == Kind.MAGIC_BARRIER:
 		print("Büyülü engel çözüldü!")
 		queue_free()
-	else:
+	elif kind == Kind.CRATE:
 		_hit_flash = 0.15
 
 
@@ -56,7 +56,7 @@ func hit_by_melee(_attacker: Node) -> void:
 		print("Sandık kırıldı!")
 		_drop_gold()
 		queue_free()
-	else:
+	elif kind == Kind.MAGIC_BARRIER:
 		_hit_flash = 0.15
 
 

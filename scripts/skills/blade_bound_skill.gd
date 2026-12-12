@@ -84,7 +84,8 @@ func _execute() -> bool:
 	if not owner_player.spend_stamina(stamina_cost):
 		return false
 	phase = Phase.FLYING
-	blade_dir = owner_player.facing
+	blade_dir = owner_player.get_aim_dir()
+	owner_player.face_aim_dir(blade_dir)
 	blade_pos = owner_player.global_position + Vector2(0, -8) + blade_dir * 8.0
 	_travelled = 0.0
 	_throw_hit_ids.clear()

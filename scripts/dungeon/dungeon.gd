@@ -159,12 +159,16 @@ func _play_arrival() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _transitioning:
 		return
+	if hud != null and hud.grimoire_ui != null and hud.grimoire_ui.is_open:
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
 
 
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("regenerate_dungeon"):
+		if player.hollow_skills != null:
+			player.hollow_skills.reset_progression()
 		generate(0)
 		player.set_gold(0)
 		_play_arrival()
@@ -213,6 +217,8 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		hud.set_level(level, MAX_LEVELS)
 		var mode_tag: String = " [RUSH]" if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH else ""
 		hud.show_message("SEVİYE %d / %d%s" % [level, MAX_LEVELS, mode_tag], 2.0)
+	if player.hollow_skills != null and player.hollow_skills.grimoire != null:
+		player.hollow_skills.grimoire.unlock_for_level(level)
 	generated.emit(layout)
 	level_started.emit(level)
 

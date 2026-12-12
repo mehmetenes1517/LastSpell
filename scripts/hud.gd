@@ -4,25 +4,45 @@ extends CanvasLayer
 @export var player: Player
 
 @onready var form_label: Label = $Margin/VBox/FormLabel
-@onready var darkness_bar: ProgressBar = $Margin/VBox/DarknessBar
-@onready var level_label: Label = get_node_or_null("Margin/VBox/LevelLabel") as Label
-@onready var gold_label: Label = get_node_or_null("Margin/VBox/GoldLabel") as Label
-@onready var stamina_bar: ProgressBar = get_node_or_null("Margin/VBox/StaminaBar") as ProgressBar
-@onready var health_bar: ProgressBar = get_node_or_null("Margin/VBox/HealthBar") as ProgressBar
-@onready var skill_label: Label = get_node_or_null("Margin/VBox/SkillLabel") as Label
+@onready var darkness_bar: Range = $Margin/VBox/DarknessRow/DarknessBar
+@onready var gold_counter: GoldCounter = get_node_or_null("Margin/VBox/GoldRow/GoldCounter") as GoldCounter
+@onready var stamina_bar: Range = get_node_or_null("Margin/VBox/StaminaRow/StaminaBar") as Range
+@onready var health_bar: Range = get_node_or_null("Margin/VBox/HealthRow/HealthBar") as Range
 @onready var status_label: Label = $Margin/VBox/StatusLabel
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
 
+@onready var wiz_slot1: PanelContainer = get_node_or_null("SkillBar/WizSlot1") as PanelContainer
+@onready var wiz_slot2: PanelContainer = get_node_or_null("SkillBar/WizSlot2") as PanelContainer
+@onready var war_slot1: PanelContainer = get_node_or_null("SkillBar/WarSlot1") as PanelContainer
+@onready var war_slot2: PanelContainer = get_node_or_null("SkillBar/WarSlot2") as PanelContainer
+
 var _message_tween: Tween
+var grimoire_ui: GrimoireUI
+var dread_vignette: DreadVignette
+var aim_reticle: AimReticle
 
 
 func _ready() -> void:
 	add_to_group("hud")
 	if message_label != null:
 		message_label.modulate.a = 0.0
+	dread_vignette = DreadVignette.new()
+	dread_vignette.name = "DreadVignette"
+	add_child(dread_vignette)
+	move_child(dread_vignette, 0)
+	aim_reticle = AimReticle.new()
+	aim_reticle.name = "AimReticle"
+	add_child(aim_reticle)
+	grimoire_ui = GrimoireUI.new()
+	grimoire_ui.name = "GrimoireUI"
+	add_child(grimoire_ui)
 	if player != null:
 		bind_player(player)
+
+
+func _process(_delta: float) -> void:
+	_update_skill_slots()
 
 
 func bind_player(p: Player) -> void:
@@ -34,22 +54,79 @@ func bind_player(p: Player) -> void:
 	player.health_changed.connect(_on_health_changed)
 	player.stamina_changed.connect(_on_stamina_changed)
 	player.gold_changed.connect(_on_gold_changed)
-	_on_gold_changed(player.gold)
+	if gold_counter != null:
+		gold_counter.set_gold(player.gold, false)
+	player.damaged.connect(func(_amt: int) -> void:
+		if dread_vignette != null:
+			dread_vignette.trigger_hurt())
 	player.died.connect(func() -> void: show_message("ÖLDÜN", 1.0))
 	player.warrior_time_up.connect(func() -> void: show_message("RUH BEDENE ÇEKİLDİ", 1.0))
 	player.interacted.connect(_on_player_interacted)
 	if player.hollow_skills != null:
-		player.hollow_skills.hint_changed.connect(_on_skill_hint_changed)
-		_on_skill_hint_changed(player.hollow_skills.get_current_hint())
+		player.hollow_skills.page_unlocked.connect(_on_grimoire_page_unlocked)
+	if grimoire_ui != null:
+		grimoire_ui.bind_player(player)
+	if aim_reticle != null:
+		aim_reticle.player = player
 	_on_health_changed(player.health, player.max_health)
 	_on_form_changed(player.form)
 	_on_darkness_changed(player.darkness, player.darkness_max)
 	status_label.text = ""
+	_update_skill_slots()
 
 
-func set_level(level: int, max_level: int) -> void:
-	if level_label != null:
-		level_label.text = "Seviye %d / %d" % [level, max_level]
+## Seviye sayacı üstten kaldırıldı (Dungeon çağrısı bozulmasın diye güvenli no-op)
+func set_level(_level: int, _max_level: int) -> void:
+	pass
+
+
+func _update_skill_slots() -> void:
+	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
+		return
+	var hs: HollowSkills = player.hollow_skills
+	var grim: GrimoireState = hs.grimoire
+	var is_wiz: bool = player.form == Player.Form.WIZARD
+
+	# Slot 1 (Wizard): Ruh Bağı [LMB]
+	var tether_txt: String = "BAĞ"
+	if hs.soul_tether.anchor_a != null and hs.soul_tether.anchor_b != null:
+		tether_txt = "2/2"
+	elif hs.soul_tether.anchor_a != null:
+		tether_txt = "1/2"
+	_style_slot(wiz_slot1, true, is_wiz, tether_txt, hs.soul_tether._cooldown_timer, false)
+
+	# Slot 2 (Wizard): Ruh Kabuğu [RMB]
+	var husk_on: bool = grim.is_unlocked("hollow_husk")
+	var husk_active: bool = hs.hollow_husk.active_husk != null and is_instance_valid(hs.hollow_husk.active_husk)
+	_style_slot(wiz_slot2, husk_on, is_wiz, "AKTİF" if husk_active else "KABUK", hs.hollow_husk._cooldown_timer, husk_active)
+
+	# Slot 3 (Overn): Kılıç Bağı [RMB]
+	var blade_on: bool = grim.is_unlocked("blade_bound")
+	var embedded: bool = hs.blade_bound.phase == BladeBoundSkill.Phase.EMBEDDED
+	_style_slot(war_slot1, blade_on, not is_wiz, "ATIL!" if embedded else "KILIÇ", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
+
+	# Slot 4 (Overn): Kargı Girdabı [F]
+	var whirl_on: bool = grim.is_unlocked("reaper_whirl")
+	_style_slot(war_slot2, whirl_on, not is_wiz, "GİRDAP", hs.reaper_whirl._cooldown_timer, false)
+
+
+func _style_slot(slot: PanelContainer, unlocked: bool, active_form: bool, label_txt: String, cd: float, highlight: bool) -> void:
+	if slot == null:
+		return
+	var lbl: Label = slot.get_node_or_null("Name") as Label
+	if not unlocked:
+		slot.modulate = Color(0.42, 0.42, 0.48, 0.55)
+		if lbl != null:
+			lbl.text = "KİLİT"
+		return
+	if highlight:
+		slot.modulate = Color(1.25, 1.25, 1.25, 1.0)
+	elif active_form:
+		slot.modulate = Color(0.65, 0.65, 0.72, 0.85) if cd > 0.05 else Color.WHITE
+	else:
+		slot.modulate = Color(0.6, 0.6, 0.68, 0.55)
+	if lbl != null:
+		lbl.text = "%.1f" % cd if cd > 0.05 else label_txt
 
 
 ## Ekranın ortasında kısa süre görünen mesaj (ör. "ATEŞ YAKILDI")
@@ -71,22 +148,9 @@ func _on_form_changed(form: Player.Form) -> void:
 	status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
 
 
-var _gold_shown: int = 0
-var _gold_tween: Tween
-
-
 func _on_gold_changed(total: int) -> void:
-	if gold_label == null:
-		return
-	gold_label.text = "Altın: %d" % total
-	# Kazanınca küçük parlama
-	if total > _gold_shown:
-		if _gold_tween != null:
-			_gold_tween.kill()
-		gold_label.modulate = Color(1.6, 1.5, 0.8)
-		_gold_tween = create_tween()
-		_gold_tween.tween_property(gold_label, "modulate", Color.WHITE, 0.25)
-	_gold_shown = total
+	if gold_counter != null:
+		gold_counter.set_gold(total, true)
 
 
 func _on_stamina_changed(value: float, max_value: float) -> void:
@@ -106,11 +170,14 @@ func _on_health_changed(value: int, max_value: int) -> void:
 func _on_darkness_changed(value: float, max_value: float) -> void:
 	darkness_bar.max_value = max_value
 	darkness_bar.value = value
+	if dread_vignette != null and max_value > 0.0:
+		dread_vignette.set_darkness_ratio(value / max_value)
 
 
-func _on_skill_hint_changed(text: String) -> void:
-	if skill_label != null:
-		skill_label.text = text
+func _on_grimoire_page_unlocked(_page_id: String, page_data: Dictionary) -> void:
+	var title: String = String(page_data.get("title", ""))
+	var key_txt: String = String(page_data.get("key", ""))
+	show_message("GRİMOİRE AÇILDI: %s [%s]" % [title, key_txt], 2.6)
 
 
 func _on_player_interacted(target: Node) -> void:
@@ -118,6 +185,3 @@ func _on_player_interacted(target: Node) -> void:
 		var tb: TestBlock = target as TestBlock
 		if tb.kind == TestBlock.Kind.SIGN:
 			show_message(tb.message, 3.0)
-
-
-

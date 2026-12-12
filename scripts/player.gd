@@ -87,6 +87,9 @@ var _invuln_timer: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
 
 var _attack_timer: float = 0.0
+var _attack_buffer: float = 0.0
+var _skill_buffer: float = 0.0
+var _slash_flip: float = 1.0
 ## Savaşçı dışarıdayken geride kalan donmuş büyücü bedeni
 var _frozen_mage: FrozenMage
 ## Toplanan altın (seviyeler arası ve ölümde korunur; yeni oyunda sıfırlanır)
@@ -150,6 +153,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_attack_timer = maxf(_attack_timer - delta, 0.0)
+	_attack_buffer = maxf(_attack_buffer - delta, 0.0)
+	_skill_buffer = maxf(_skill_buffer - delta, 0.0)
 	_attack_flash = maxf(_attack_flash - delta, 0.0)
 	_invuln_timer = maxf(_invuln_timer - delta, 0.0)
 	_dash_timer = maxf(_dash_timer - delta, 0.0)
@@ -379,9 +384,16 @@ func _process_input(delta: float) -> void:
 	if Input.is_action_just_pressed("switch_form"):
 		switch_form()
 	if Input.is_action_just_pressed("attack"):
+		_attack_buffer = 0.12
+	if _attack_buffer > 0.0 and _attack_timer <= 0.0:
+		_attack_buffer = 0.0
 		attack()
 	if Input.is_action_just_pressed("secondary_skill"):
-		use_secondary_skill()
+		_skill_buffer = 0.12
+	if _skill_buffer > 0.0 and use_secondary_skill():
+		_skill_buffer = 0.0
+	if Input.is_action_just_pressed("combo_finisher"):
+		use_combo_finisher()
 	if Input.is_action_just_pressed("interact"):
 		interact()
 	if Input.is_action_just_pressed("respawn"):
@@ -661,6 +673,11 @@ func attack() -> void:
 
 
 func _do_melee() -> void:
+	var aim: Vector2 = get_aim_dir()
+	face_aim_dir(aim)
+	melee_hitbox.position = Vector2(0, -5) + aim * melee_reach
+	SlashArc.spawn(get_parent(), global_position + Vector2(0, -8), aim, _slash_flip)
+	_slash_flip = -_slash_flip
 	_attack_flash = melee_active_time
 	_is_attacking = true
 	warrior_sprite.play("attack_" + _facing_name())
@@ -691,24 +708,45 @@ func _do_melee() -> void:
 	match impact:
 		2:
 			cam.add_trauma(melee_hit_trauma)
-			cam.kick(facing, melee_hit_kick)
+			cam.kick(aim, melee_hit_kick)
 			cam.hitstop(melee_hitstop)
 		1:
 			cam.add_trauma(melee_wall_trauma)
-			cam.kick(facing, melee_wall_kick)
+			cam.kick(aim, melee_wall_kick)
 		_:
-			cam.kick(facing, melee_miss_kick)
+			cam.kick(aim, melee_miss_kick)
 
 
 # ---------- Hollow Yetenek Arayüzü (OOP) ----------
 
-func use_secondary_skill() -> void:
+func use_secondary_skill() -> bool:
 	if hollow_skills != null:
-		hollow_skills.use_current_secondary()
+		return hollow_skills.use_current_secondary()
+	return false
+
+
+func use_combo_finisher() -> void:
+	if hollow_skills != null:
+		hollow_skills.use_combo_finisher()
 
 
 func get_world_container() -> Node:
 	return get_parent()
+
+
+## 360° fare imleci nişan yönü (tüm saldırı ve Hollow yetenekleri için)
+func get_aim_dir() -> Vector2:
+	var origin: Vector2 = global_position + Vector2(0, -10)
+	var to_mouse: Vector2 = get_global_mouse_position() - origin
+	if to_mouse.length_squared() < 4.0:
+		return facing
+	return to_mouse.normalized()
+
+
+## Verilen 360° nişan yönüne en yakın 4 yönlü sprite bakışına döner
+func face_aim_dir(aim: Vector2) -> void:
+	if aim != Vector2.ZERO:
+		_set_facing(aim)
 
 
 func has_frozen_mage() -> bool:
