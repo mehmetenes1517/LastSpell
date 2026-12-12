@@ -678,6 +678,9 @@ func _build_boss_room(c: Vector2) -> void:
 	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
 	boss.defeated.connect(func() -> void:
+		# Boss yenilince beyaz sisin içinden Zindan Tüccarı belirir
+		_spawn_merchant(c + Vector2(0, -34))
+		HitSparks.spawn(content, c + Vector2(0, -44), Color(0.92, 0.96, 1.0), 12)
 		if hud != null:
 			hud.show_message("AYRILMAMIŞLAR PARÇALANDI  -  BÖLÜM 1 TAMAMLANDI", 5.0)
 		game_completed.emit())
@@ -750,17 +753,19 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 	var forced: Array = []
 	match r.type:
 		DungeonLayout.RoomType.ARENA:
-			# Geniş dövüş alanı: köşelerde sütun, ortası açık; kalabalık düşman
+			# Geniş dövüş alanı: köşelerde sütun, ortası açık; kalabalık düşman + 2 zemin tuzağı
 			var ox: int = maxi(4, inner.size.x / 2 - 3)
 			var oy: int = maxi(3, inner.size.y / 2 - 3)
 			for s: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 				_try_spawn_at(center + Vector2i(s.x * ox, s.y * oy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
+			_try_spawn_traps(inner, center, used, 2)
 			count = rng.randi_range(3, 5) + bonus
 		DungeonLayout.RoomType.HALL:
-			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık
+			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık + 2 zemin tuzağı
 			for dy: int in [-4, 4]:
 				for dx: int in [-8, -4, 4, 8]:
 					_try_spawn_at(center + Vector2i(dx, dy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
+			_try_spawn_traps(inner, center, used, 2)
 			count = rng.randi_range(2, 3) + bonus
 		DungeonLayout.RoomType.STOREROOM:
 			# Depo: sandık dolu, az düşman (sandıkların arasından çıkarlar)
@@ -768,9 +773,10 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
 			count = rng.randi_range(1, 2)
 		DungeonLayout.RoomType.PASSAGE:
-			# Küçük, sakin geçit: nefes alma odası
+			# Küçük, sakin geçit: nefes alma odası + 1 sürpriz zemin tuzağı
 			for i: int in rng.randi_range(0, 2):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.WALL, Vector2(16, 24))
+			_try_spawn_traps(inner, center, used, 1)
 			count = 1 if rng.randf() < 0.5 else 0
 		DungeonLayout.RoomType.ELITE:
 			# Elit odası: zorunlu güçlü düşman + eskortlar
@@ -866,6 +872,21 @@ func _pick_enemy(distance: int, type_counts: Dictionary) -> PackedScene:
 	var last: Array = pool[pool.size() - 1]
 	type_counts[last[0]] = type_counts.get(last[0], 0) + 1
 	return last[0]
+
+
+func _try_spawn_traps(inner: Rect2i, center: Vector2i, used: Dictionary, count: int) -> void:
+	for i: int in count:
+		for attempt: int in 14:
+			var t: Vector2i = Vector2i(
+				rng.randi_range(inner.position.x + 2, inner.end.x - 3),
+				rng.randi_range(inner.position.y + 2, inner.end.y - 3))
+			if used.has(t) or _is_lane(t, center):
+				continue
+			used[t] = true
+			var trap: FloorTrap = FloorTrap.new()
+			trap.position = tile_to_world(t)
+			content.add_child(trap)
+			break
 
 
 func _try_spawn_random(inner: Rect2i, center: Vector2i, used: Dictionary, kind: TestBlock.Kind, size: Vector2) -> void:

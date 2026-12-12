@@ -1,7 +1,10 @@
 class_name MerchantUI
 extends Control
-## Zindan Tüccarı Büyü Dükkanı ([E] ile açılır).
-## Altın + Hollow Parçası harcanır; gerekli Boss Çekirdeği kontrol edilir ama HARCANMAZ (kalıcı kalır).
+## Zindan Tüccarı Büyü & Yükseltme Dükkanı ([E] ile açılır).
+## - Mevcut Büyü Yükseltmeleri (Lv 1 -> Maks Lv 5):
+##   * Lv 1->3: Altın + Hollow Parçası (1 düşüş tipi)
+##   * Lv 3->5: Altın + Hollow Parçası + Hollow Ruhu (2 düşüş tipi)
+## - Yeni Büyüler: Altın + Hollow Parçası (+ kalıcı Boss Çekirdeği; çekirdek HARCANMAZ!).
 
 var player: Player
 var is_open: bool = false
@@ -67,7 +70,7 @@ func _build_layout() -> void:
 	add_child(center)
 
 	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(390, 224)
+	panel.custom_minimum_size = Vector2(404, 232)
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(0.09, 0.1, 0.14, 0.98)
 	sb.border_color = Color(0.45, 0.88, 0.92, 0.85)
@@ -84,7 +87,6 @@ func _build_layout() -> void:
 	root_v.add_theme_constant_override("separation", 5)
 	panel.add_child(root_v)
 
-	# Üst başlık
 	var header: HBoxContainer = HBoxContainer.new()
 	root_v.add_child(header)
 
@@ -101,7 +103,6 @@ func _build_layout() -> void:
 	close_btn.pressed.connect(close_shop)
 	header.add_child(close_btn)
 
-	# Cüzdan + Boss Çekirdekleri satırı
 	var wallet_row: HBoxContainer = HBoxContainer.new()
 	wallet_row.add_theme_constant_override("separation", 10)
 	root_v.add_child(wallet_row)
@@ -118,7 +119,6 @@ func _build_layout() -> void:
 	_cores_label.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0))
 	wallet_row.add_child(_cores_label)
 
-	# Kaydırılabilir büyü listesi
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -134,45 +134,105 @@ func refresh() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
-	_wallet_label.text = "%dG   |   Parça: %d   |   Ruh: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
+	_wallet_label.text = "%dG   |   ◇ Parça: %d   |   ● Ruh: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
 	if player.boss_cores.is_empty():
 		_cores_label.text = "Çekirdek: Yok"
 	else:
 		var names: PackedStringArray = PackedStringArray()
 		for k: String in player.boss_cores:
 			names.append(String(player.boss_cores[k]))
-		_cores_label.text = "Çekirdek (kalıcı): " + ", ".join(names)
+		_cores_label.text = "★ Çekirdek (kalıcı): " + ", ".join(names)
 
 	for c: Node in _list_box.get_children():
 		c.queue_free()
 
+	# 1. Bölüm: Açık Büyüleri Yükselt (Lv 1 -> 5)
+	_add_section_header("BÜYÜ YÜKSELTME  (Lv.1–5 · Lv.3 sonrası 2 düşüş tipi)", Color(0.65, 0.95, 0.9))
 	for p: Dictionary in GrimoireState.PAGES:
+		var pid: String = String(p["id"])
+		if grim.is_unlocked(pid) and bool(p.get("upgradeable", false)):
+			_list_box.add_child(_build_upgrade_row(p, grim))
+
+	# 2. Bölüm: Yeni Büyüler & Boss Çekirdeği Büyüleri
+	_add_section_header("YENİ BÜYÜLER  (Boss Çekirdeği kalıcıdır, harcanmaz)", Color(0.95, 0.78, 0.45))
+	for p: Dictionary in GrimoireState.PAGES:
+		var pid: String = String(p["id"])
 		if int(p.get("cost", 0)) <= 0 and int(p.get("shard_cost", 0)) <= 0 and String(p.get("required_core", "")) == "":
 			continue
-		_list_box.add_child(_build_offer_row(p, grim))
+		if not grim.is_unlocked(pid):
+			_list_box.add_child(_build_unlock_row(p, grim))
 
 
-func _build_offer_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
+func _add_section_header(txt: String, col: Color) -> void:
+	var lbl: Label = Label.new()
+	lbl.text = txt
+	lbl.add_theme_font_size_override("font_size", 7)
+	lbl.add_theme_color_override("font_color", col)
+	_list_box.add_child(lbl)
+
+
+func _build_upgrade_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	var pid: String = String(page["id"])
-	var owned: bool = grim.is_unlocked(pid)
+	var lv: int = grim.get_spell_level(pid)
+	var cost: Dictionary = grim.get_upgrade_cost(pid)
+	var is_max: bool = cost.is_empty()
+
+	var card: PanelContainer = _make_card(Color(0.12, 0.15, 0.2, 0.95), Color(0.42, 0.86, 0.88, 0.75))
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	card.add_child(v)
+
+	var top: HBoxContainer = HBoxContainer.new()
+	v.add_child(top)
+
+	var title: Label = Label.new()
+	title.text = "%s  [Lv.%d/%d]" % [String(page["title"]), lv, GrimoireState.MAX_SPELL_LEVEL]
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 8)
+	title.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+	top.add_child(title)
+
+	if is_max:
+		var mx: Label = Label.new()
+		mx.text = "MAKS"
+		mx.add_theme_font_size_override("font_size", 7)
+		mx.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35))
+		top.add_child(mx)
+	else:
+		var parts: PackedStringArray = PackedStringArray([
+			"%dG" % int(cost["gold"]),
+			"%d◇" % int(cost["shards"]),
+		])
+		if int(cost["souls"]) > 0:
+			parts.append("%d●" % int(cost["souls"]))
+		var btn: Button = Button.new()
+		btn.text = "Lv.%d (%s)" % [int(cost["next_level"]), " + ".join(parts)]
+		btn.disabled = not grim.can_upgrade_spell(pid, player)
+		btn.add_theme_font_size_override("font_size", 7)
+		btn.pressed.connect(func() -> void:
+			if grim.try_upgrade_spell(pid, player):
+				refresh())
+		top.add_child(btn)
+
+	var desc: Label = Label.new()
+	desc.text = String(page.get("upgrade_desc", ""))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 7)
+	desc.add_theme_color_override("font_color", Color(0.7, 0.8, 0.88))
+	v.add_child(desc)
+	return card
+
+
+func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
+	var pid: String = String(page["id"])
 	var gold_cost: int = int(page.get("cost", 0))
 	var shard_cost: int = int(page.get("shard_cost", 0))
 	var req_core: String = String(page.get("required_core", ""))
 	var req_core_name: String = String(page.get("required_core_name", req_core))
 	var can_buy: bool = grim.can_buy_page(pid, player)
 
-	var card: PanelContainer = PanelContainer.new()
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.14, 0.17, 0.22, 0.95) if owned else Color(0.11, 0.1, 0.15, 0.94)
-	sb.border_color = Color(0.45, 0.9, 0.72, 0.7) if owned else (Color(0.55, 0.95, 1.0, 0.85) if req_core != "" else Color(0.32, 0.34, 0.44, 0.8))
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
-	card.add_theme_stylebox_override("panel", sb)
-
+	var border: Color = Color(0.55, 0.95, 1.0, 0.9) if req_core != "" else Color(0.35, 0.36, 0.48, 0.8)
+	var card: PanelContainer = _make_card(Color(0.11, 0.1, 0.15, 0.94), border)
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	card.add_child(v)
@@ -188,37 +248,44 @@ func _build_offer_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	title.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
 	top.add_child(title)
 
-	if owned:
-		var lbl: Label = Label.new()
-		lbl.text = "ALINDI"
-		lbl.add_theme_font_size_override("font_size", 7)
-		lbl.add_theme_color_override("font_color", Color(0.45, 0.95, 0.7))
-		top.add_child(lbl)
-	else:
-		var cost_parts: PackedStringArray = PackedStringArray()
-		if gold_cost > 0:
-			cost_parts.append("%dG" % gold_cost)
-		if shard_cost > 0:
-			cost_parts.append("%d Parça" % shard_cost)
-		var btn: Button = Button.new()
-		btn.text = "Al (" + " + ".join(cost_parts) + ")"
-		btn.disabled = not can_buy
-		btn.add_theme_font_size_override("font_size", 7)
-		btn.pressed.connect(func() -> void:
-			if grim.try_buy_page(pid, player):
-				refresh())
-		top.add_child(btn)
+	var cost_parts: PackedStringArray = PackedStringArray()
+	if gold_cost > 0:
+		cost_parts.append("%dG" % gold_cost)
+	if shard_cost > 0:
+		cost_parts.append("%d◇" % shard_cost)
+	var btn: Button = Button.new()
+	btn.text = "Al (" + " + ".join(cost_parts) + ")"
+	btn.disabled = not can_buy
+	btn.add_theme_font_size_override("font_size", 7)
+	btn.pressed.connect(func() -> void:
+		if grim.try_buy_page(pid, player):
+			refresh())
+	top.add_child(btn)
 
 	var desc: Label = Label.new()
 	var desc_txt: String = String(page["desc"])
-	if req_core != "" and not owned:
+	if req_core != "":
 		var has_it: bool = player.has_boss_core(req_core)
 		var tag: String = "✓ Var (harcanmaz)" if has_it else "✗ Gerekli (harcanmaz)"
-		desc_txt += "\n[%s: %s]" % [req_core_name, tag]
+		desc_txt += "\n[★ %s: %s]" % [req_core_name, tag]
 	desc.text = desc_txt
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 7)
 	desc.add_theme_color_override("font_color", Color(0.74, 0.8, 0.88))
 	v.add_child(desc)
+	return card
 
+
+func _make_card(bg: Color, border: Color) -> PanelContainer:
+	var card: PanelContainer = PanelContainer.new()
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	card.add_theme_stylebox_override("panel", sb)
 	return card

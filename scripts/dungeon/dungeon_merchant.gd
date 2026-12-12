@@ -1,32 +1,23 @@
 class_name DungeonMerchant
 extends StaticBody2D
-## Zindan Tüccarı: Boşluk tarafında feneriyle bekleyen gizemli satıcı.
-## [E] ile etkileşime girildiğinde Altın + Hollow Parçası (+ kalıcı Boss Çekirdeği) ile yeni büyüler satar.
+## Zindan Tüccarı (dungeon_merchant_sheet.png: 128x64, 2 satır x 4 kare 32x32).
+## Satır 0: sakin bekleme (parlayan beyaz gözler ve küçük kesesi).
+## Satır 1: saldırıya uğrarsa barışçıldır — karşılık vermez, beyaz sisin içinde kaybolur!
 
-const ASSET_PATHS: Array[String] = [
-	"res://Assets/Animations/dungeon_merchant_sheet.png",
-	"res://Assets/HUD/dungeon_merchant_sheet.png",
-	"res://Assets/Tiles/dungeon_merchant_sheet.png",
-]
+signal vanished()
 
-static var _sheet_tex: Texture2D
-static var _sheet_checked: bool = false
+const SHEET_TEX: Texture2D = preload("res://Assets/Animations/dungeon_merchant_sheet.png")
+const FRAME_SIZE: int = 32
+const IDLE_FRAMES: int = 4
+const VANISH_FRAMES: int = 4
+const VANISH_DURATION: float = 0.56
 
 var _t: float = 0.0
 var _player_near: bool = false
+var _vanishing: bool = false
+var _vanish_t: float = 0.0
+var _col: CollisionShape2D
 var _hint: Label
-
-
-static func _get_sheet() -> Texture2D:
-	if not _sheet_checked:
-		_sheet_checked = true
-		for p: String in ASSET_PATHS:
-			if ResourceLoader.exists(p):
-				var tex: Texture2D = load(p) as Texture2D
-				if tex != null:
-					_sheet_tex = tex
-					break
-	return _sheet_tex
 
 
 func _ready() -> void:
@@ -36,20 +27,20 @@ func _ready() -> void:
 	collision_mask = 0
 	_t = randf() * TAU
 
-	var cs: CollisionShape2D = CollisionShape2D.new()
+	_col = CollisionShape2D.new()
 	var rect: RectangleShape2D = RectangleShape2D.new()
 	rect.size = Vector2(18, 10)
-	cs.shape = rect
-	cs.position = Vector2(0, -5)
-	add_child(cs)
+	_col.shape = rect
+	_col.position = Vector2(0, -5)
+	add_child(_col)
 
 	_hint = Label.new()
 	_hint.text = "[E]"
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.position = Vector2(-16, -38)
+	_hint.position = Vector2(-16, -34)
 	_hint.size = Vector2(32, 12)
 	_hint.add_theme_font_size_override("font_size", 7)
-	_hint.add_theme_color_override("font_color", Color(0.7, 0.96, 0.95))
+	_hint.add_theme_color_override("font_color", Color(0.82, 0.96, 1.0))
 	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	_hint.add_theme_constant_override("outline_size", 3)
 	_hint.modulate.a = 0.0
@@ -58,6 +49,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _vanishing:
+		_vanish_t += delta
+		_hint.modulate.a = 0.0
+		if _vanish_t >= VANISH_DURATION:
+			queue_free()
+			return
+		queue_redraw()
+		return
+
 	var p: Player = get_tree().get_first_node_in_group("player") as Player
 	if p != null and is_instance_valid(p):
 		_player_near = global_position.distance_to(p.global_position) < 42.0
@@ -68,6 +68,8 @@ func _process(delta: float) -> void:
 
 
 func interact(_player: Node) -> void:
+	if _vanishing:
+		return
 	var hud_node: Node = get_tree().get_first_node_in_group("hud")
 	if hud_node != null and hud_node is HUD:
 		var h: HUD = hud_node as HUD
@@ -75,46 +77,55 @@ func interact(_player: Node) -> void:
 			h.merchant_ui.open_shop()
 
 
+## Saldırıya uğrarsa savaşmaz: anında beyaz sis bulutuna dağılıp kaybolur!
+func hit_by_melee(_attacker: Node) -> void:
+	_vanish_into_fog()
+
+
+func hit_by_spell(_spell: Node) -> void:
+	_vanish_into_fog()
+
+
+func take_skill_damage(_amount: int, _knockback: Vector2, _source: String = "skill", _attacker: Node = null) -> bool:
+	_vanish_into_fog()
+	return false
+
+
+func _vanish_into_fog() -> void:
+	if _vanishing:
+		return
+	_vanishing = true
+	_vanish_t = 0.0
+	collision_layer = 0
+	if _col != null:
+		_col.set_deferred("disabled", true)
+	var hud_node: Node = get_tree().get_first_node_in_group("hud")
+	if hud_node != null and hud_node is HUD:
+		var h: HUD = hud_node as HUD
+		if h.merchant_ui != null and h.merchant_ui.is_open:
+			h.merchant_ui.close_shop()
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), global_position + Vector2(0, -12), Color(0.92, 0.96, 1.0), 10)
+	vanished.emit()
+
+
 func _draw() -> void:
-	var pulse: float = 0.85 + 0.15 * sin(_t * 3.4)
-	# Soluk Boşluk feneri ışık halesi
-	var glow_r: float = 30.0 * pulse
-	draw_texture_rect(HouseProp.get_soft_glow_texture(),
-		Rect2(Vector2(-glow_r + 10.0, -glow_r - 10.0), Vector2(glow_r * 2.0, glow_r * 2.0)),
-		false, Color(0.32, 0.9, 0.96, 0.28 * pulse))
-
-	# Yıpranmış küçük kilim + yer gölgesi
-	draw_rect(Rect2(-14, -4, 28, 8), Color(0.18, 0.1, 0.16, 0.85))
-	draw_rect(Rect2(-14, -4, 28, 8), Color(0.45, 0.3, 0.36, 0.6), false, 1.0)
-	draw_rect(Rect2(-8, -2, 16, 4), Color(0, 0, 0, 0.32))
-
-	var tex: Texture2D = _get_sheet()
-	if tex != null:
-		var th: float = float(tex.get_height())
-		var tw: float = float(tex.get_width())
-		var frames: int = maxi(1, int(round(tw / th)))
-		var idx: int = int(floor(_t * 4.5)) % frames
-		var src: Rect2 = Rect2(float(idx) * th, 0.0, th, th)
-		draw_texture_rect_region(tex, Rect2(-th * 0.5, -th + 2.0, th, th), src)
+	if _vanishing:
+		var k: float = clampf(_vanish_t / VANISH_DURATION, 0.0, 1.0)
+		var f: int = mini(int(floor(k * float(VANISH_FRAMES))), VANISH_FRAMES - 1)
+		var src_v: Rect2 = Rect2(float(f * FRAME_SIZE), float(FRAME_SIZE), float(FRAME_SIZE), float(FRAME_SIZE))
+		var alpha: float = clampf(1.0 - maxf(k - 0.65, 0.0) / 0.35, 0.0, 1.0)
+		draw_texture_rect_region(SHEET_TEX, Rect2(-16.0, -30.0, 32.0, 32.0), src_v, Color(1, 1, 1, alpha))
 		return
 
-	# Piksel-art yedek çizim: kapüşonlu karanlık Boşluk tüccarı + fener
-	var bob: float = sin(_t * 2.6) * 0.8
-	# Pelerin gövdesi
-	var body_pts: PackedVector2Array = PackedVector2Array([
-		Vector2(-7, -2), Vector2(7, -2), Vector2(5, -18 + bob), Vector2(-5, -18 + bob)
-	])
-	draw_colored_polygon(body_pts, Color(0.11, 0.12, 0.17))
-	draw_polyline(body_pts + PackedVector2Array([body_pts[0]]), Color(0.28, 0.34, 0.44), 1.0)
-	# Kapüşon
-	draw_circle(Vector2(0, -21 + bob), 6.0, Color(0.14, 0.15, 0.22))
-	draw_rect(Rect2(-4, -23 + bob, 8, 5), Color(0.03, 0.03, 0.06))
-	# İki soluk parlayan göz
-	draw_rect(Rect2(-2.5, -21 + bob, 1.5, 1.5), Color(0.65, 0.98, 0.98))
-	draw_rect(Rect2(1.0, -21 + bob, 1.5, 1.5), Color(0.65, 0.98, 0.98))
-	# Yanında asılı camgöbeği fener
-	var sway: float = sin(_t * 2.2) * 1.2
-	draw_line(Vector2(5, -14 + bob), Vector2(11, -15 + bob), Color(0.35, 0.3, 0.25), 1.5)
-	draw_line(Vector2(11, -15 + bob), Vector2(11 + sway, -9 + bob), Color(0.3, 0.32, 0.38), 1.0)
-	draw_rect(Rect2(9.5 + sway, -9 + bob, 3, 4), Color(0.55, 0.96, 1.0, 0.95))
-	draw_rect(Rect2(9.5 + sway, -9 + bob, 3, 4), Color(0.16, 0.24, 0.3), false, 1.0)
+	var pulse: float = 0.85 + 0.15 * sin(_t * 3.0)
+	# Hafif soğuk beyaz aura
+	var glow_r: float = 24.0 * pulse
+	draw_texture_rect(HouseProp.get_soft_glow_texture(),
+		Rect2(Vector2(-glow_r, -glow_r - 12.0), Vector2(glow_r * 2.0, glow_r * 2.0)),
+		false, Color(0.75, 0.92, 1.0, 0.16 * pulse))
+
+	# Satır 0: 4 kare sakin bekleme animasyonu (32x32)
+	var idx: int = int(floor(_t * 4.5)) % IDLE_FRAMES
+	var src: Rect2 = Rect2(float(idx * FRAME_SIZE), 0.0, float(FRAME_SIZE), float(FRAME_SIZE))
+	draw_texture_rect_region(SHEET_TEX, Rect2(-16.0, -30.0, 32.0, 32.0), src)

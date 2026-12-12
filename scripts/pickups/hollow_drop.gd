@@ -9,19 +9,16 @@ enum Kind { HOLLOW_SHARD, HOLLOW_SOUL, BOSS_CORE }
 
 const ASSET_PATHS: Dictionary = {
 	Kind.HOLLOW_SHARD: [
+		"res://Assets/Pickups/hollow_shard_sheet_64x16.png",
 		"res://Assets/HUD/drop_hollow_shard.png",
-		"res://Assets/Pickups/drop_hollow_shard.png",
-		"res://Assets/Animations/drop_hollow_shard.png",
 	],
 	Kind.HOLLOW_SOUL: [
+		"res://Assets/Pickups/hollow_soul_sheet_64x16.png",
 		"res://Assets/HUD/drop_hollow_soul.png",
-		"res://Assets/Pickups/drop_hollow_soul.png",
-		"res://Assets/Animations/drop_hollow_soul.png",
 	],
 	Kind.BOSS_CORE: [
+		"res://Assets/Pickups/unsevered_core_sheet_96x24.png",
 		"res://Assets/HUD/drop_unsevered_core.png",
-		"res://Assets/Pickups/drop_unsevered_core.png",
-		"res://Assets/Animations/drop_unsevered_core.png",
 	],
 }
 
@@ -154,13 +151,16 @@ func _collect() -> void:
 
 
 func _draw() -> void:
-	var hover: float = sin(_t) * 1.6 if _grounded else 0.0
-	var c: Vector2 = Vector2(0, -4.0 - _z + hover)
-	var shadow_w: float = 10.0 if kind == Kind.BOSS_CORE else 6.0
-	draw_rect(Rect2(-shadow_w * 0.5, -1.0, shadow_w, 2.0), Color(0, 0, 0, 0.3))
+	var hover: float = sin(_t) * 1.4 if _grounded else 0.0
+	var c: Vector2 = Vector2(0, -6.0 - _z + hover)
 
-	# Asset üreticisinden özel PNG geldiyse doğrudan onu çiz (tek kare veya 4 karelik şerit)
+	# Özel animasyonlu PNG şeritleri (kendi piksel gölgeleri dahildir)
 	if _tex != null:
+		if kind == Kind.BOSS_CORE:
+			var pulse: float = 0.85 + 0.15 * sin(_t * 1.4)
+			var gr: float = 20.0 * pulse
+			draw_texture_rect(HouseProp.get_soft_glow_texture(),
+				Rect2(c - Vector2(gr, gr), Vector2(gr * 2.0, gr * 2.0)), false, Color(0.45, 0.92, 1.0, 0.35 * pulse))
 		var tw: float = float(_tex.get_width())
 		var th: float = float(_tex.get_height())
 		if tw >= th * 3.5:
@@ -171,6 +171,9 @@ func _draw() -> void:
 		else:
 			draw_texture_rect(_tex, Rect2(c - Vector2(tw * 0.5, th * 0.5), Vector2(tw, th)), false)
 		return
+
+	var shadow_w: float = 10.0 if kind == Kind.BOSS_CORE else 6.0
+	draw_rect(Rect2(-shadow_w * 0.5, -1.0, shadow_w, 2.0), Color(0, 0, 0, 0.3))
 
 	# Net piksel-art yedek çizimler
 	match kind:

@@ -199,7 +199,10 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 
 	if unlocked:
 		var ok: Label = Label.new()
-		ok.text = "AÇIK"
+		if bool(page.get("upgradeable", false)):
+			ok.text = "Lv.%d/%d" % [grim.get_spell_level(pid), GrimoireState.MAX_SPELL_LEVEL]
+		else:
+			ok.text = "AÇIK"
 		ok.add_theme_font_size_override("font_size", 7)
 		ok.add_theme_color_override("font_color", Color(0.45, 0.95, 0.7))
 		top.add_child(ok)

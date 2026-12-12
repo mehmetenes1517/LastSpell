@@ -905,6 +905,14 @@ func add_hollow_souls(amount: int) -> void:
 	inventory_changed.emit()
 
 
+func spend_hollow_souls(amount: int) -> bool:
+	if amount < 0 or hollow_souls < amount:
+		return false
+	hollow_souls -= amount
+	inventory_changed.emit()
+	return true
+
+
 func add_boss_core(core_id: String, display_name: String = "") -> void:
 	if core_id == "":
 		return

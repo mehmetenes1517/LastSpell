@@ -69,13 +69,33 @@ func _on_page_unlocked(page_id: String, page_data: Dictionary) -> void:
 
 
 func _sync_passives_and_hint() -> void:
-	if soul_tether != null and grimoire != null:
+	if grimoire == null:
+		return
+	var res_on: bool = grimoire.is_unlocked("unsevered_resonance")
+	if soul_tether != null:
+		var lv_t: int = maxi(1, grimoire.get_spell_level("soul_tether"))
 		soul_tether.shatter_enabled = grimoire.is_unlocked("tether_shatter")
-		var res_on: bool = grimoire.is_unlocked("unsevered_resonance")
-		soul_tether.pair_duration = 11.0 if res_on else 7.0
-		soul_tether.mark_bonus_damage = 2 if res_on else 1
-		if player != null:
-			player.darkness_recover_time = 3.5 if res_on else 6.0
+		soul_tether.pair_duration = 7.0 + float(lv_t - 1) * 1.5 + (4.0 if res_on else 0.0)
+		soul_tether.cast_range = 175.0 + float(lv_t - 1) * 12.0
+		soul_tether.mark_darkness_drain = 16.0 + float(lv_t - 1) * 4.0
+		soul_tether.mark_bonus_damage = (2 if lv_t >= 4 else 1) + (1 if res_on else 0)
+	if hollow_husk != null:
+		var lv_h: int = maxi(1, grimoire.get_spell_level("hollow_husk"))
+		hollow_husk.cooldown = maxf(1.2, 3.5 - float(lv_h - 1) * 0.55)
+		hollow_husk.husk_duration = 4.5 + float(lv_h - 1) * 0.8
+		hollow_husk.husk_taunt_radius = 145.0 + float(lv_h - 1) * 15.0
+	if blade_bound != null:
+		var lv_b: int = maxi(1, grimoire.get_spell_level("blade_bound"))
+		blade_bound.cooldown = maxf(0.8, 2.2 - float(lv_b - 1) * 0.35)
+		blade_bound.max_throw_distance = 128.0 + float(lv_b - 1) * 14.0
+		blade_bound.zip_damage = 3 + (1 if lv_b >= 3 else 0) + (1 if lv_b >= 5 else 0)
+	if reaper_whirl != null:
+		var lv_w: int = maxi(1, grimoire.get_spell_level("reaper_whirl"))
+		reaper_whirl.cooldown = maxf(0.55, 1.15 - float(lv_w - 1) * 0.15)
+		reaper_whirl.radius = 46.0 + float(lv_w - 1) * 5.0
+		reaper_whirl.damage = 3 + (1 if lv_w >= 3 else 0) + (1 if lv_w >= 5 else 0)
+	if player != null:
+		player.darkness_recover_time = 3.5 if res_on else 6.0
 	_emit_hint()
 
 
