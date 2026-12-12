@@ -2,7 +2,7 @@ class_name TitleScreen
 extends Control
 ## LastSpell Başlangıç Ekranı: Tam Zindan vs. Hızlı / Brainrot (1 oda/seviye) mod seçimi.
 
-const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
+const START_SCENE: String = "res://scenes/wizard_house.tscn"
 
 @onready var full_btn: Button = $Center/VBox/Buttons/FullButton
 @onready var rush_btn: Button = $Center/VBox/Buttons/RushButton
@@ -33,12 +33,12 @@ func _process(delta: float) -> void:
 
 func _on_full_pressed() -> void:
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.FULL
-	get_tree().change_scene_to_file(DUNGEON_SCENE)
+	get_tree().change_scene_to_file(START_SCENE)
 
 
 func _on_rush_pressed() -> void:
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.RUSH
-	get_tree().change_scene_to_file(DUNGEON_SCENE)
+	get_tree().change_scene_to_file(START_SCENE)
 
 
 func _draw_backdrop() -> void:

@@ -3,7 +3,6 @@ extends CanvasLayer
 
 @export var player: Player
 
-@onready var form_label: Label = $Margin/VBox/FormLabel
 @onready var darkness_bar: Range = $Margin/VBox/DarknessRow/DarknessBar
 @onready var gold_counter: GoldCounter = get_node_or_null("Margin/VBox/GoldRow/GoldCounter") as GoldCounter
 @onready var stamina_bar: Range = get_node_or_null("Margin/VBox/StaminaRow/StaminaBar") as Range
@@ -144,7 +143,6 @@ func show_message(text: String, duration: float = 1.6) -> void:
 
 
 func _on_form_changed(form: Player.Form) -> void:
-	form_label.text = "Form: BÜYÜCÜ" if form == Player.Form.WIZARD else "Form: OVERN"
 	status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
 
 

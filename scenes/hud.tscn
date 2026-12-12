@@ -53,14 +53,6 @@ theme_override_constants/margin_top = 4
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="FormLabel" type="Label" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 9
-text = "Form: BÜYÜCÜ"
-
 [node name="HealthRow" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 3
