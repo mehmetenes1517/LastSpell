@@ -161,7 +161,7 @@ func get_current_hint() -> String:
 			parts.append("[TAB] Grimoire")
 		return "  |  ".join(parts)
 
-	var w_parts: Array[String] = ["[LMB] Kargı"]
+	var w_parts: Array[String] = ["[LMB] Halberd"]
 	if grimoire.is_unlocked("blade_bound"):
 		w_parts.append(blade_bound.get_hud_label())
 	if grimoire.is_unlocked("reaper_whirl"):

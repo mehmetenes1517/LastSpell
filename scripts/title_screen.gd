@@ -51,14 +51,10 @@ func _on_boss_debug_pressed() -> void:
 
 
 func _draw_backdrop() -> void:
-	# Arka planda Büyücü ile Overn arasında titreşen soluk Ruh Bağı çizgisi
+	# Arka planda Büyücü ile Overn arasında titreşen çift sarmallı Ruh Bağı şeridi
 	if mage_anim == null or warrior_anim == null:
 		return
 	var pa: Vector2 = mage_anim.position + Vector2(18, -4)
 	var pb: Vector2 = warrior_anim.position + Vector2(-18, -4)
-	var mid: Vector2 = (pa + pb) * 0.5 + Vector2(0, sin(_t * 3.0) * 6.0)
-	var pulse: float = 0.65 + 0.35 * sin(_t * 4.2)
-	backdrop.draw_line(pa, mid, Color(0.45, 0.9, 0.88, 0.35 * pulse), 3.0)
-	backdrop.draw_line(mid, pb, Color(0.95, 0.25, 0.3, 0.35 * pulse), 3.0)
-	backdrop.draw_line(pa, mid, Color(0.9, 1.0, 1.0, 0.75 * pulse), 1.0)
-	backdrop.draw_line(mid, pb, Color(1.0, 0.7, 0.7, 0.75 * pulse), 1.0)
+	var pulse: float = 0.72 + 0.28 * sin(_t * 4.0)
+	ChainDrawer.draw_chain(backdrop, ChainDrawer.WIZARD_OVERN_BOND, pa, pb, Color(1.0, 1.0, 1.0, 0.78 * pulse), 26.0, 8.5, 4.5, _t * 3.2)

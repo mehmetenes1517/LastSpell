@@ -618,10 +618,10 @@ func _on_reset() -> void:
 func get_hud_label() -> String:
 	_validate_anchors()
 	if anchors.size() >= 2:
-		return "[LMB] Ruh Bağı: x%d ZİNCİR (Overn ile patlat!)" % anchors.size()
+		return "[LMB] Soul Tether: x%d CHAIN (Unleash Overn!)" % anchors.size()
 	if anchors.size() == 1:
-		return "[LMB] Ruh Bağı: 1 Mühürlü"
-	return "[LMB] Ruh Bağı"
+		return "[LMB] Soul Tether: 1 Linked"
+	return "[LMB] Soul Tether"
 
 
 func _anchor_pos(target: Node2D) -> Vector2:

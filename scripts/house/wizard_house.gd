@@ -211,31 +211,31 @@ func _build_first_floor() -> void:
 	_add_prop([Vector2i(7, 2)], 1, 1, Vector2(48, 62), false, Vector2.ZERO, "", false, warm, 32.0, 1)
 	_add_prop([Vector2i(7, 2)], 1, 1, Vector2(272, 62), false, Vector2.ZERO, "", false, warm, 32.0, 1)
 
-	# Yatak (sol üst, 1x2)
+	# Bed (top-left, 1x2)
 	_add_prop([Vector2i(3, 1), Vector2i(4, 1)], 1, 2, Vector2(49, 130), true, Vector2(24, 34),
-		"Yıllardır sadece uyumak için döndüğüm yer.")
-	# Komodin ve mum (yatağın sağında)
+		"Only ever come back here to sleep.")
+	# Nightstand & candle
 	_add_prop([Vector2i(5, 1)], 1, 1, Vector2(82, 92), true, Vector2(22, 14), "", false, warm, 28.0)
-	# Uzun gardırop (1x2)
+	# Tall wardrobe (1x2)
 	_add_prop([Vector2i(4, 2), Vector2i(5, 2)], 1, 2, Vector2(114, 102), true, Vector2(24, 16))
-	# Yazı masası + tabure + Kral'ın fermanı
+	# Writing desk + stool + King's decree
 	_add_prop([Vector2i(6, 1)], 1, 1, Vector2(176, 94), true, Vector2(26, 14),
-		"Kral'ın emri: 'Sınır köyüne git, basit bir büyü yap.' ...Yine ayak işi.")
+		"Royal Decree: 'Go to the border town, cast a simple ward.' ...Another errand.")
 	_add_prop([Vector2i(7, 1)], 1, 1, Vector2(176, 114), true, Vector2(14, 10))
 	_add_prop([Vector2i(2, 2)], 1, 1, Vector2(176, 62), false, Vector2.ZERO, "", false, Color.TRANSPARENT, 0.0, 1)
-	# Sandık (sol alt)
+	# Chest (bottom-left)
 	_add_prop([Vector2i(3, 2)], 1, 1, Vector2(52, 182), true, Vector2(22, 12))
 
-	# Etkileşim noktaları: Ön Kapı ve 2. Kat Merdiveni
+	# Front Door & 2nd Floor Stairs
 	_add_invisible_interact(Vector2(144, 68), Vector2(26, 14),
-		"Dışarıda sadece sıradan görevler var. Önce bodrumdaki bağı çözmeliyim.")
+		"Only errands outside. I need to sever this bond in the basement first.")
 	_add_invisible_interact(Vector2(240, 68), Vector2(26, 14),
-		"İkinci kata hiç çıkmadım. Umurumda değil.")
+		"Never went up to the second floor. Don't care to.")
 
-	# Bodruma inen kapak geçişi (soluk Boşluk sisi sızıyor!)
+	# Trapdoor to Basement (seeping pale Hollow mist!)
 	_stairs_down = HouseStairs.new()
 	_stairs_down.position = _tile_center(7, 4)
-	_stairs_down.configure(_tile_center(BASEMENT_OX + 1, 2) + Vector2(0, 14), "BODRUM", true, Vector2(20, 20))
+	_stairs_down.configure(_tile_center(BASEMENT_OX + 1, 2) + Vector2(0, 14), "BASEMENT", true, Vector2(20, 20))
 	_stairs_down.triggered.connect(_on_stairs_triggered)
 	content.add_child(_stairs_down)
 
@@ -296,33 +296,33 @@ func _build_basement() -> void:
 	_add_prop([Vector2i(1, 4), Vector2i(2, 4)], 1, 2, Vector2((ox + 2.6) * TILE, 94), true, Vector2(26, 16))
 	_add_prop([Vector2i(1, 4), Vector2i(2, 4)], 1, 2, Vector2((ox + 3.6) * TILE, 94), true, Vector2(26, 16))
 
-	# Uzun Simya / Ritüel Masası (2x1)
+	# Long Alchemy / Ritual Table (2x1)
 	_add_prop([Vector2i(3, 4), Vector2i(4, 4)], 2, 1, Vector2((ox + 5.8) * TILE, 90), true, Vector2(56, 16),
-		"Büyünün ters gittiği masa... Mürekkep hâlâ soğuk.", false, warm_glow, 22.0)
+		"Where the spell went wrong... The ink is still cold.", false, warm_glow, 22.0)
 
-	# Grimoire Kürsüsü ([E] ile Boşluk Grimoire'ını açar!)
+	# Grimoire Pedestal ([E] opens Hollow Grimoire!)
 	_add_prop([Vector2i(5, 4)], 1, 1, Vector2((ox + 4.3) * TILE, 170), true, Vector2(20, 14),
-		"Boşluk Grimoire'ı [TAB]", true, cyan_glow, 26.0)
+		"Hollow Grimoire [TAB]", true, cyan_glow, 26.0)
 
-	# Kaynayan Boşluk Kazanı
+	# Boiling Hollow Cauldron
 	_add_prop([Vector2i(6, 4)], 1, 1, Vector2((ox + 2.6) * TILE, 192), true, Vector2(20, 14),
-		"Eski büyülerim Boşluk'ta işe yaramıyor...", false, cyan_glow, 24.0)
+		"My old spells are useless on the Hollow Side...", false, cyan_glow, 24.0)
 
-	# Alt-sol köşede kitap yığını, fıçı, iksir sandığı
+	# Bottom-left book stack, barrel, potion chest
 	_add_prop([Vector2i(0, 5)], 1, 1, Vector2((ox + 1.5) * TILE, 212), true, Vector2(18, 12))
 	_add_prop([Vector2i(1, 5)], 1, 1, Vector2((ox + 2.4) * TILE, 216), true, Vector2(18, 12))
 	_add_prop([Vector2i(2, 5)], 1, 1, Vector2((ox + 3.4) * TILE, 216), true, Vector2(20, 12))
 
-	# Portalı çevreleyen mana kristalleri, mumlar ve taş sütunlar
+	# Mana crystals, candles, stone pillars around portal
 	_add_prop([Vector2i(5, 5)], 1, 1, Vector2((ox + 6.9) * TILE, 114), true, Vector2(16, 10), "", false, cyan_glow, 24.0)
 	_add_prop([Vector2i(4, 5)], 1, 1, Vector2((ox + 6.9) * TILE, 186), true, Vector2(14, 10), "", false, warm_glow, 20.0)
 	_add_prop([Vector2i(7, 4)], 1, 1, Vector2((ox + 10.2) * TILE, 100), true, Vector2(18, 14))
 	_add_prop([Vector2i(7, 4)], 1, 1, Vector2((ox + 10.2) * TILE, 212), true, Vector2(18, 14))
 
-	# 1. Kata çıkış merdiveni tetikleyicisi
+	# Stairs back to 1st Floor
 	_stairs_up = HouseStairs.new()
 	_stairs_up.position = Vector2((ox + 1.5) * TILE, 64)
-	_stairs_up.configure(_tile_center(7, 4) + Vector2(-26, 4), "1. KAT", false, Vector2(24, 14))
+	_stairs_up.configure(_tile_center(7, 4) + Vector2(-26, 4), "1ST FLOOR", false, Vector2(24, 14))
 	_stairs_up.triggered.connect(_on_stairs_triggered)
 	content.add_child(_stairs_up)
 

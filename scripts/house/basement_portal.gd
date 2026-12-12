@@ -31,7 +31,7 @@ func _ready() -> void:
 
 	# Yaklaşma ipucu (sadece yaklaşınca görünür)
 	_hint_label = Label.new()
-	_hint_label.text = "BOŞLUK GEÇİDİ"
+	_hint_label.text = "HOLLOW PORTAL"
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.position = Vector2(-52, -46)
 	_hint_label.size = Vector2(104, 14)

@@ -15,7 +15,7 @@ const MAX_SPELL_LEVEL: int = 5
 const PAGES: Array[Dictionary] = [
 	{
 		"id": "soul_tether",
-		"title": "Ruh Bağı",
+		"title": "Soul Tether",
 		"side": "wizard",
 		"key": "LMB",
 		"unlock_level": 1,
@@ -24,25 +24,25 @@ const PAGES: Array[Dictionary] = [
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": true,
-		"upgrade_desc": "+1.5 sn süre, +14 menzil (Lv2+: Keskin Zincir aktif!)",
-		"desc": "Hollow'ları ruh zinciriyle birbirine bağlar. Overn birine vurunca tüm zincir domino gibi patlar!"
+		"upgrade_desc": "+1.5s duration, +14 range (Lv2+: enables Razor Chain!)",
+		"desc": "Daisy-chain Hollows with glowing soul strands. Overn's strike detonates the entire chain in a domino cascade!"
 	},
 	{
 		"id": "razor_chain",
-		"title": "Keskin Zincir",
+		"title": "Razor Chain",
 		"side": "wizard",
-		"key": "PASİF",
+		"key": "PASSIVE",
 		"unlock_level": 2,
 		"cost": 18,
 		"shard_cost": 2,
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": false,
-		"desc": "Ruh Bağı çizgisinden geçen düşmanlar parlak zincir tarafından biçilerek sürekli hasar alır!"
+		"desc": "Enemies crossing your active Soul Tether strands are continuously sliced for damage!"
 	},
 	{
 		"id": "hollow_husk",
-		"title": "Ruh Kabuğu",
+		"title": "Hollow Husk",
 		"side": "wizard",
 		"key": "RMB / Q",
 		"unlock_level": 2,
@@ -51,12 +51,12 @@ const PAGES: Array[Dictionary] = [
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": true,
-		"upgrade_desc": "-0.6 sn bekleme, +0.8 sn yem süresi, daha geniş çekim alanı",
-		"desc": "Titreyen bir ruh kabuğu bırakır. Hollow'ları tek noktaya toplayıp Overn kombosu kurar."
+		"upgrade_desc": "-0.6s cooldown, +0.8s duration, wider lure radius",
+		"desc": "Leave a trembling soul decoy that lures Hollows together for an Overn chain slaughter."
 	},
 	{
 		"id": "blade_bound",
-		"title": "Kılıç Bağı",
+		"title": "Blade Bound",
 		"side": "overn",
 		"key": "RMB / Q",
 		"unlock_level": 2,
@@ -65,12 +65,12 @@ const PAGES: Array[Dictionary] = [
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": true,
-		"upgrade_desc": "-0.4 sn bekleme, +14 fırlatma menzili (Lv3 & Lv5: +1 hasar)",
-		"desc": "Overn kargısını fırlatır; 2. basışta çizgi boyunca atılarak arkadan biçer."
+		"upgrade_desc": "-0.4s cooldown, +14 throw range (Lv3 & Lv5: +1 dmg)",
+		"desc": "Hurl Overn's halberd; press again to zip straight through every enemy along the chain."
 	},
 	{
 		"id": "reaper_whirl",
-		"title": "Kargı Girdabı",
+		"title": "Reaper Whirl",
 		"side": "overn",
 		"key": "F",
 		"unlock_level": 3,
@@ -79,34 +79,34 @@ const PAGES: Array[Dictionary] = [
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": true,
-		"upgrade_desc": "-0.4 sn bekleme, +5 alan yarıçapı (Lv3 & Lv5: +1 hasar)",
-		"desc": "Overn 360° alan etkili kargı savurur. Ruh Bağı ile birleşince tüm odayı parçalar!"
+		"upgrade_desc": "-0.4s cooldown, +5 cleave radius (Lv3 & Lv5: +1 dmg)",
+		"desc": "Unleash a 360-degree crimson halberd cleave that tears through chained swarms."
 	},
 	{
 		"id": "tether_shatter",
-		"title": "Bağ Patlaması",
+		"title": "Tether Shatter",
 		"side": "wizard",
-		"key": "PASİF",
+		"key": "PASSIVE",
 		"unlock_level": 4,
 		"cost": 35,
 		"shard_cost": 5,
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": false,
-		"desc": "Bağlı bir düşman öldüğünde çevresine soluk ruh şok dalgası patlatır."
+		"desc": "Chained enemies explode on death, blasting nearby Hollows with spectral shockwaves."
 	},
 	{
 		"id": "unsevered_resonance",
-		"title": "Kopmamış Yankı",
+		"title": "Unsevered Echo",
 		"side": "overn",
-		"key": "PASİF",
+		"key": "PASSIVE",
 		"unlock_level": 99,
 		"cost": 40,
 		"shard_cost": 6,
 		"required_core": "unsevered_core",
 		"required_core_name": "Unsevered Core",
 		"upgradeable": false,
-		"desc": "Ruh Bağı süresi +4 sn uzar, bağlı hedeflere Overn +1 ek hasar vurur ve Yozlaşma hızla iner."
+		"desc": "+4s Soul Tether duration, +1 bonus damage on chained foes, and faster Corruption purge."
 	},
 ]
 

@@ -62,10 +62,10 @@ func _on_reset() -> void:
 
 func get_hud_label() -> String:
 	if active_husk != null and is_instance_valid(active_husk):
-		return "[RMB/Q] Ruh Kabuğu: AKTİF"
+		return "[RMB/Q] Hollow Husk: ACTIVE"
 	if _cooldown_timer > 0.0:
-		return "[RMB/Q] Ruh Kabuğu (%.1fs)" % _cooldown_timer
-	return "[RMB/Q] Ruh Kabuğu"
+		return "[RMB/Q] Hollow Husk (%.1fs)" % _cooldown_timer
+	return "[RMB/Q] Hollow Husk"
 
 
 class HollowHusk extends Node2D:

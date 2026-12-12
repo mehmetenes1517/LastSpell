@@ -15,7 +15,7 @@ enum Kind { WALL, MAGIC_BARRIER, CRATE, SIGN }
 		size = value
 		_update_shape()
 		queue_redraw()
-@export_multiline var message: String = "Merhaba, yaşlı büyücü."
+@export_multiline var message: String = "Greetings, old wizard."
 
 var _hit_flash: float = 0.0
 

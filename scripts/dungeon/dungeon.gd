@@ -36,6 +36,9 @@ const RIM_SOLID_ALT: int = 1
 ## Arka plan = walls_floor.png (2,2) boşluk karosuyla birebir aynı RGB (19,19,26)
 const VOID_COLOR: Color = Color(0.0745, 0.0745, 0.102)
 const TORCH_SCENE_TEX: Texture2D = preload("res://Assets/Tiles/fire_animation.png")
+const TORCH_SMOLDER_TEX: Texture2D = preload("res://Assets/Tiles/fire_smoldering_animation_176x288.png")
+const TORCH_VARIANTS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_wall_torch_variants_96x32.png")
+const WALL_VARS_TEX: Texture2D = preload("res://Assets/Tiles/dungeon_wall_variations_sheet.png")
 const BANNERS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_banners_sheet_96x32.png")
 const SCONCES_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_broken_sconces_48x16.png")
 const DECALS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_decals_sheet_96x32.png")
@@ -647,44 +650,85 @@ func _is_side_wall(c: Vector2i, side: Vector2i) -> bool:
 	return not _floor.has(c + Vector2i.DOWN) and not _floor.has(c + Vector2i.UP)
 
 
-## Ön yüz duvarlarına çeşitli dekorlar: hayalet meşaleler, yırtık sancaklar, kırık şamdanlar ve zincirler!
+## Ön yüz duvarlarına çeşitli dekorlar: hayalet meşaleler, tüten sönük meşaleler, kırık şamdanlar,
+## yırtık sancaklar ve çatlak/parmaklıklı duvar taş varyasyonları!
 func _place_torches(walls: Dictionary) -> void:
-	var frames: SpriteFrames = SpriteFrames.new()
-	frames.set_animation_speed("default", 9.0)
+	var lit_frames: SpriteFrames = SpriteFrames.new()
+	lit_frames.set_animation_speed("default", 9.0)
+	var smolder_frames: SpriteFrames = SpriteFrames.new()
+	smolder_frames.set_animation_speed("default", 6.5)
 	for i: int in 6:
 		var at: AtlasTexture = AtlasTexture.new()
 		at.atlas = TORCH_SCENE_TEX
 		at.region = Rect2(0, i * 48, 32, 48)
-		frames.add_frame("default", at)
+		lit_frames.add_frame("default", at)
+		var st: AtlasTexture = AtlasTexture.new()
+		st.atlas = TORCH_SMOLDER_TEX
+		st.region = Rect2(0, i * 48, 32, 48)
+		smolder_frames.add_frame("default", st)
+
 	var placed_x: Dictionary = {}
 	for w: Vector2i in walls:
 		if not _floor.has(w + Vector2i.DOWN):
 			continue
-		# Komşu yüzler de duvar olsun (köşelere/koridor ağızlarına koyma)
 		if not (_floor.has(w + Vector2i(-1, 1)) and _floor.has(w + Vector2i(1, 1))):
 			continue
-		# En az 3 karo aralıkla düzensiz doğal dağılım (her 5 karoda bir tekdüze dizilim yok!)
+		var base_pos: Vector2 = Vector2(w * TILE) + Vector2(TILE * 0.5, TILE)
+
+		# %18 olasılıkla duvar ön yüzüne benzersiz çatlak/parmaklık/halka/yosun taş varyasyonu ekle
+		if rng.randf() < 0.18:
+			var wv: Sprite2D = Sprite2D.new()
+			wv.texture = WALL_VARS_TEX
+			wv.region_enabled = true
+			# Satır 3 (y=48): 8 adet 16x16 ön yüz taş varyasyonu (çatlak, eksik taş, parlayan yarık, parmaklık, halka)
+			var col_i: int = rng.randi_range(1, 7)
+			wv.region_rect = Rect2(float(col_i * 16), 48.0, 16.0, 16.0)
+			wv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			wv.position = base_pos + Vector2(0, 0.5)
+			wv.offset = Vector2(0, -8)
+			content.add_child(wv)
+
 		var row_key: int = w.y
 		var last_x: int = int(placed_x.get(row_key, -9999))
 		if absi(w.x - last_x) < 4:
 			continue
 		var roll: float = rng.randf()
-		if roll > 0.48:
+		if roll > 0.52:
 			continue
 		placed_x[row_key] = w.x
-		var base_pos: Vector2 = Vector2(w * TILE) + Vector2(TILE * 0.5, TILE)
-		if roll < 0.17:
-			# Hayalet meşale
+		if roll < 0.14:
+			# Yanmakta olan hayalet meşale
 			var torch: AnimatedSprite2D = AnimatedSprite2D.new()
-			torch.sprite_frames = frames
+			torch.sprite_frames = lit_frames
 			torch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			torch.position = base_pos
+			torch.position = base_pos + Vector2(0, 1)
 			torch.offset = Vector2(0, -12)
 			torch.frame = rng.randi_range(0, 5)
 			torch.play()
 			content.add_child(torch)
-		elif roll < 0.34:
-			# Yırtık krallık / hollow duvar sancağı (4 varyant) — duvar ön yüzünün ÖNÜNDE!
+		elif roll < 0.25:
+			# Tüten, sönmeye yüz tutmuş dumanlı meşale (fire_smoldering_animation)
+			var sm: AnimatedSprite2D = AnimatedSprite2D.new()
+			sm.sprite_frames = smolder_frames
+			sm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sm.position = base_pos + Vector2(0, 1)
+			sm.offset = Vector2(0, -12)
+			sm.frame = rng.randi_range(0, 5)
+			sm.play()
+			content.add_child(sm)
+		elif roll < 0.36:
+			# Sönük, kırık veya boş duvar meşale varyantı (dungeon_wall_torch_variants_96x32)
+			var tv: Sprite2D = Sprite2D.new()
+			tv.texture = TORCH_VARIANTS_TEX
+			tv.region_enabled = true
+			var v_idx: int = rng.randi_range(1, 5)
+			tv.region_rect = Rect2(float(v_idx * 16), 0.0, 16.0, 32.0)
+			tv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			tv.position = base_pos + Vector2(0, 1)
+			tv.offset = Vector2(0, -14)
+			content.add_child(tv)
+		elif roll < 0.45:
+			# Yırtık krallık / hollow duvar sancağı (4 varyant)
 			var banner: Sprite2D = Sprite2D.new()
 			banner.texture = BANNERS_TEX
 			banner.region_enabled = true
@@ -694,7 +738,7 @@ func _place_torches(walls: Dictionary) -> void:
 			banner.offset = Vector2(0, -10)
 			content.add_child(banner)
 		else:
-			# Sönük şamdan, kırık duvara montaj veya asılı paslı zincir (3 varyant) — duvar ön yüzünün ÖNÜNDE!
+			# Kırık şamdan veya asılı paslı zincir (3 varyant)
 			var sconce: Sprite2D = Sprite2D.new()
 			sconce.texture = SCONCES_TEX
 			sconce.region_enabled = true
@@ -1051,7 +1095,7 @@ func _populate_library_props(inner: Rect2i, center: Vector2i, used: Dictionary) 
 		var prop: DungeonProp = DungeonProp.new()
 		prop.position = Vector2(t * TILE) + Vector2(TILE * 0.5, TILE)
 		prop.configure(DungeonProp.OBJECTS2_TEX, reg, true, Vector2(minf(reg.size.x - 4.0, 32.0), 12.0), false,
-			"Okunamayan çarpık yazılar... Burada ne yapıldığını anlamak istemiyorsun.")
+			"Unreadable twisted script... You don't want to know what was done here.")
 		content.add_child(prop)
 	# Alt kenarlarda 2 kırılmaz araştırma masası (kapı şeritlerinden tamamen açıkta)
 	for side: int in [-1, 1]:

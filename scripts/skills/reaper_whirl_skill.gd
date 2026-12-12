@@ -91,8 +91,8 @@ func _on_reset() -> void:
 
 func get_hud_label() -> String:
 	if _cooldown_timer > 0.0:
-		return "[F] Girdap (%.1fs)" % _cooldown_timer
-	return "[F] Kargı Girdabı"
+		return "[F] Whirl (%.1fs)" % _cooldown_timer
+	return "[F] Reaper Whirl"
 
 
 class _WhirlOverlay extends Node2D:

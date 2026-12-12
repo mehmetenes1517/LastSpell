@@ -151,7 +151,7 @@ func _build_layout() -> void:
 	pages_h.add_theme_constant_override("separation", 34)
 	root_v.add_child(pages_h)
 
-	_left_box = _make_column(pages_h, "YAŞLI BÜYÜCÜ", Color(0.08, 0.34, 0.38))
+	_left_box = _make_column(pages_h, "OLD WIZARD", Color(0.08, 0.34, 0.38))
 	_right_box = _make_column(pages_h, "OVERN", Color(0.55, 0.14, 0.16))
 
 
@@ -177,8 +177,8 @@ func refresh() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
-	var core_tag: String = " | Çekirdek: %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
-	_gold_label.text = "%dG | Parça:%d | Ruh:%d%s" % [player.gold, player.hollow_shards, player.hollow_souls, core_tag]
+	var core_tag: String = " | Cores: %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
+	_gold_label.text = "%dG | Shards:%d | Souls:%d%s" % [player.gold, player.hollow_shards, player.hollow_souls, core_tag]
 
 	for c: Node in _left_box.get_children():
 		c.queue_free()
@@ -230,13 +230,13 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 			top.add_child(make_pip_row(grim.get_spell_level(pid), GrimoireState.MAX_SPELL_LEVEL))
 		else:
 			var ok: Label = Label.new()
-			ok.text = "AÇIK"
+			ok.text = "ACTIVE"
 			ok.add_theme_font_size_override("font_size", 6)
 			ok.add_theme_color_override("font_color", Color(0.1, 0.42, 0.34))
 			top.add_child(ok)
 	else:
 		var buy_btn: Button = Button.new()
-		buy_btn.text = "%dG+%dP" % [cost, shard_cost] if shard_cost > 0 else "%dG" % cost
+		buy_btn.text = "%dG+%dS" % [cost, shard_cost] if shard_cost > 0 else "%dG" % cost
 		buy_btn.disabled = not can_afford
 		buy_btn.add_theme_font_size_override("font_size", 6)
 		buy_btn.pressed.connect(func() -> void:
@@ -249,9 +249,9 @@ func _build_page_card(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 		desc.text = String(page["desc"])
 	elif req_core != "":
 		var has_c: bool = player.has_boss_core(req_core)
-		desc.text = "%s (%s) + %dG + %dP" % [req_core_name, "Var" if has_c else "Yok", cost, shard_cost]
+		desc.text = "%s (%s) + %dG + %d Shards" % [req_core_name, "Owned" if has_c else "Missing", cost, shard_cost]
 	else:
-		desc.text = "Sv.%d veya Tüccar (%dG + %dP)" % [int(page["unlock_level"]), cost, shard_cost]
+		desc.text = "Floor %d or Merchant (%dG + %d Shards)" % [int(page["unlock_level"]), cost, shard_cost]
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.add_theme_font_size_override("font_size", 6)
 	desc.add_theme_color_override("font_color", Color(0.22, 0.19, 0.16) if unlocked else Color(0.42, 0.38, 0.33))

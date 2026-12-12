@@ -109,14 +109,14 @@ func _build_layout() -> void:
 	root_v.add_child(header)
 
 	var title: Label = Label.new()
-	title.text = "ZİNDAN TÜCCARI"
+	title.text = "DUNGEON MERCHANT"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 11)
 	title.add_theme_color_override("font_color", Color(0.68, 0.96, 0.98))
 	header.add_child(title)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = "Kapat [ESC]"
+	close_btn.text = "Close [ESC]"
 	close_btn.add_theme_font_size_override("font_size", 7)
 	close_btn.pressed.connect(close_shop)
 	header.add_child(close_btn)
@@ -152,25 +152,25 @@ func refresh() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
 	var grim: GrimoireState = player.hollow_skills.grimoire
-	_wallet_label.text = "%dG   |   Parça: %d   |   Ruh: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
+	_wallet_label.text = "%dG   |   Shards: %d   |   Souls: %d" % [player.gold, player.hollow_shards, player.hollow_souls]
 	if player.boss_cores.is_empty():
-		_cores_label.text = "Çekirdek: Yok"
+		_cores_label.text = "Core: None"
 	else:
 		var names: PackedStringArray = PackedStringArray()
 		for k: String in player.boss_cores:
 			names.append(String(player.boss_cores[k]))
-		_cores_label.text = "Çekirdek (kalıcı): " + ", ".join(names)
+		_cores_label.text = "Core (kept): " + ", ".join(names)
 
 	for c: Node in _list_box.get_children():
 		c.queue_free()
 
-	_add_section_header("BÜYÜ YÜKSELTME  (Lv.1–5 · Lv.3 sonrası 2 düşüş tipi)", Color(0.65, 0.95, 0.9))
+	_add_section_header("UPGRADE SPELLS  (Lv.1–5 · Lv.4+ requires Shards + Souls)", Color(0.65, 0.95, 0.9))
 	for p: Dictionary in GrimoireState.PAGES:
 		var pid: String = String(p["id"])
 		if grim.is_unlocked(pid) and bool(p.get("upgradeable", false)):
 			_list_box.add_child(_build_upgrade_row(p, grim))
 
-	_add_section_header("YENİ BÜYÜLER  (Boss Çekirdeği kalıcıdır, harcanmaz)", Color(0.95, 0.78, 0.45))
+	_add_section_header("NEW SPELLS  (Boss Core is never consumed)", Color(0.95, 0.78, 0.45))
 	for p: Dictionary in GrimoireState.PAGES:
 		var pid: String = String(p["id"])
 		if int(p.get("cost", 0)) <= 0 and int(p.get("shard_cost", 0)) <= 0 and String(p.get("required_core", "")) == "":
@@ -214,17 +214,17 @@ func _build_upgrade_row(page: Dictionary, grim: GrimoireState) -> PanelContainer
 
 	if is_max:
 		var mx: Label = Label.new()
-		mx.text = "MAKS"
+		mx.text = "MAX"
 		mx.add_theme_font_size_override("font_size", 7)
 		mx.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35))
 		top.add_child(mx)
 	else:
 		var parts: PackedStringArray = PackedStringArray([
 			"%dG" % int(cost["gold"]),
-			"%d Parça" % int(cost["shards"]),
+			"%d Shards" % int(cost["shards"]),
 		])
 		if int(cost["souls"]) > 0:
-			parts.append("%d Ruh" % int(cost["souls"]))
+			parts.append("%d Souls" % int(cost["souls"]))
 		var btn: Button = Button.new()
 		btn.text = "Lv.%d (%s)" % [int(cost["next_level"]), " + ".join(parts)]
 		btn.disabled = not grim.can_upgrade_spell(pid, player)
@@ -260,7 +260,7 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	var top: HBoxContainer = HBoxContainer.new()
 	v.add_child(top)
 
-	var side_tag: String = "Büyücü" if String(page["side"]) == "wizard" else "Overn"
+	var side_tag: String = "Wizard" if String(page["side"]) == "wizard" else "Overn"
 	var title: Label = Label.new()
 	title.text = "%s  [%s · %s]" % [String(page["title"]), side_tag, String(page["key"])]
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -272,9 +272,9 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	if gold_cost > 0:
 		cost_parts.append("%dG" % gold_cost)
 	if shard_cost > 0:
-		cost_parts.append("%d Parça" % shard_cost)
+		cost_parts.append("%d Shards" % shard_cost)
 	var btn: Button = Button.new()
-	btn.text = "Al (" + " + ".join(cost_parts) + ")"
+	btn.text = "Buy (" + " + ".join(cost_parts) + ")"
 	btn.disabled = not can_buy
 	btn.add_theme_font_size_override("font_size", 7)
 	btn.pressed.connect(func() -> void:
@@ -286,7 +286,7 @@ func _build_unlock_row(page: Dictionary, grim: GrimoireState) -> PanelContainer:
 	var desc_txt: String = String(page["desc"])
 	if req_core != "":
 		var has_it: bool = player.has_boss_core(req_core)
-		var tag: String = "✓ Var (harcanmaz)" if has_it else "✗ Gerekli (harcanmaz)"
+		var tag: String = "✓ Owned (kept)" if has_it else "✗ Required (kept)"
 		desc_txt += "\n[%s: %s]" % [req_core_name, tag]
 	desc.text = desc_txt
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

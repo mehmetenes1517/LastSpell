@@ -145,18 +145,18 @@ func _update_skill_slots() -> void:
 	var tether_txt: String = ("x%d" % chain_n) if chain_n >= 2 else ("1" if chain_n == 1 else "")
 	_style_slot(wiz_slot1, true, is_wiz, tether_txt, hs.soul_tether._cooldown_timer, chain_n >= 2)
 
-	# Slot 2 (Wizard): Ruh Kabuğu [RMB]
+	# Slot 2 (Wizard): Hollow Husk [RMB]
 	var husk_on: bool = grim.is_unlocked("hollow_husk")
 	var husk_active: bool = hs.hollow_husk.active_husk != null and is_instance_valid(hs.hollow_husk.active_husk)
-	_style_slot(wiz_slot2, husk_on, is_wiz, "AKTİF" if husk_active else "", hs.hollow_husk._cooldown_timer, husk_active)
+	_style_slot(wiz_slot2, husk_on, is_wiz, "ON" if husk_active else "", hs.hollow_husk._cooldown_timer, husk_active)
 
-	# Slot 3 (Overn): Kılıç Bağı [RMB]
+	# Slot 3 (Overn): Blade Bound [RMB]
 	var blade_on: bool = grim.is_unlocked("blade_bound")
 	var embedded: bool = hs.blade_bound.phase == BladeBoundSkill.Phase.EMBEDDED
 	var overn_locked: bool = player.darkness_locked
-	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ATIL!" if embedded else "", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
+	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ZIP!" if embedded else "", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
 
-	# Slot 4 (Overn): Kargı Girdabı [F]
+	# Slot 4 (Overn): Reaper Whirl [F]
 	var whirl_on: bool = grim.is_unlocked("reaper_whirl")
 	_style_slot(war_slot2, whirl_on and not overn_locked, not is_wiz, "", hs.reaper_whirl._cooldown_timer, false)
 
@@ -168,7 +168,7 @@ func _style_slot(slot: PanelContainer, unlocked: bool, active_form: bool, label_
 	if not unlocked:
 		slot.modulate = Color(0.42, 0.42, 0.48, 0.55)
 		if lbl != null:
-			lbl.text = "KİLİT"
+			lbl.text = "LOCK"
 		return
 	if highlight:
 		slot.modulate = Color(1.25, 1.25, 1.25, 1.0)

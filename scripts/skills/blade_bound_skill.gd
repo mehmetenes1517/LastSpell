@@ -229,10 +229,10 @@ func _on_reset() -> void:
 
 func get_hud_label() -> String:
 	if phase == Phase.EMBEDDED:
-		return "[RMB/Q] Kılıç Bağı: ATIL!"
+		return "[RMB/Q] Blade Bound: ZIP!"
 	if phase == Phase.FLYING:
-		return "[RMB/Q] Kılıç Bağı..."
-	return "[RMB/Q] Kılıç Bağı (Fırlat)"
+		return "[RMB/Q] Blade Bound..."
+	return "[RMB/Q] Blade Bound (Throw)"
 
 
 class _BladeOverlay extends Node2D:

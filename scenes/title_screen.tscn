@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/title_screen.gd" id="1_title"]
 [ext_resource type="SpriteFrames" uid="uid://dwx3jejp4jv1m" path="res://Assets/Animations/mage_frames.tres" id="2_mage"]
 [ext_resource type="SpriteFrames" uid="uid://canpso6fjwsc8" path="res://Assets/Animations/warrior_frames.tres" id="3_warrior"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/title_logo_240x56.png" id="4_logo"]
 
 [sub_resource type="StyleBoxFlat" id="Style_btn_normal"]
 bg_color = Color(0.14, 0.13, 0.2, 0.95)
@@ -75,20 +76,19 @@ layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="Title" type="Label" parent="Center/VBox"]
+[node name="TitleLogo" type="TextureRect" parent="Center/VBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(240, 56)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.95, 1, 1)
-theme_override_colors/font_outline_color = Color(0.05, 0.04, 0.08, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 28
-text = "LAST SPELL"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+texture = ExtResource("4_logo")
+stretch_mode = 5
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.72, 0.82, 1)
+theme_override_colors/font_color = Color(0.75, 0.86, 0.96, 1)
 theme_override_font_sizes/font_size = 8
-text = "İki ruh, tek beden. Eski büyülerin burada işlemez."
+text = "You can't kill them. Your curse can."
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="Center/VBox"]
@@ -108,7 +108,7 @@ theme_override_font_sizes/font_size = 10
 theme_override_styles/normal = SubResource("Style_btn_normal")
 theme_override_styles/hover = SubResource("Style_btn_hover")
 theme_override_styles/focus = SubResource("Style_btn_hover")
-text = "FULL DUNGEON  (15-20 Oda)"
+text = "PLAY  (Full Dungeon)"
 
 [node name="RushButton" type="Button" parent="Center/VBox/Buttons"]
 custom_minimum_size = Vector2(190, 26)
@@ -118,7 +118,7 @@ theme_override_font_sizes/font_size = 10
 theme_override_styles/normal = SubResource("Style_btn_normal")
 theme_override_styles/hover = SubResource("Style_btn_hover")
 theme_override_styles/focus = SubResource("Style_btn_hover")
-text = "BRAINROT RUSH  (1 Oda / Seviye)"
+text = "RUSH MODE  (1 Room / Floor)"
 
 [node name="BossDebugButton" type="Button" parent="Center/VBox/Buttons"]
 custom_minimum_size = Vector2(190, 22)
@@ -128,7 +128,7 @@ theme_override_font_sizes/font_size = 9
 theme_override_styles/normal = SubResource("Style_btn_normal")
 theme_override_styles/hover = SubResource("Style_btn_hover")
 theme_override_styles/focus = SubResource("Style_btn_hover")
-text = "[DEBUG] BOSS FIGHT  (Unsevered)"
+text = "BOSS ARENA  (The Unsevered)"
 
 [node name="Spacer2" type="Control" parent="Center/VBox"]
 custom_minimum_size = Vector2(0, 10)
@@ -138,6 +138,6 @@ layout_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.58, 0.62, 0.72, 1)
 theme_override_font_sizes/font_size = 7
-text = "WASD: Hareket  |  Shift: Koş/Dash  |  Space: Overn  |  TAB: Grimoire
-LMB: Ruh Bağı / Kargı  |  RMB-Q: Kabuk / Kılıç Bağı  |  F: Kargı Girdabı  |  E: Etkileşim"
+text = "WASD: Move  |  Shift: Sprint/Dash  |  Space: Unleash Overn  |  TAB: Grimoire
+LMB: Soul Chain / Halberd  |  RMB-Q: Husk / Blade Bound  |  F: Whirl  |  E: Interact"
 horizontal_alignment = 1
