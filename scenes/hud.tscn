@@ -21,15 +21,15 @@
 
 [sub_resource type="AtlasTexture" id="Atlas_shard"]
 atlas = ExtResource("16_shard_sheet")
-region = Rect2(0, 0, 16, 16)
+region = Rect2(0, 0, 16, 12)
 
 [sub_resource type="AtlasTexture" id="Atlas_soul"]
 atlas = ExtResource("17_soul_sheet")
-region = Rect2(0, 0, 16, 16)
+region = Rect2(0, 0, 16, 12)
 
 [sub_resource type="AtlasTexture" id="Atlas_core"]
 atlas = ExtResource("18_core_sheet")
-region = Rect2(0, 0, 24, 24)
+region = Rect2(0, 0, 24, 20)
 
 [sub_resource type="StyleBoxFlat" id="Style_slot_wiz"]
 bg_color = Color(0.08, 0.1, 0.14, 0.9)
