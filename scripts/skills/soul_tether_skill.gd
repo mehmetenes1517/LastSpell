@@ -25,8 +25,12 @@ var anchors: Array[Node2D] = []
 var anchor_a: Node2D = null
 var anchor_b: Node2D = null
 var shatter_enabled: bool = false
+var razor_chain_enabled: bool = false
+var razor_damage: int = 1
 var _tether_timer: float = 0.0
 var _cascading: bool = false
+var _hint_cooldown: float = 0.0
+var _razor_cd: Dictionary = {}   ## enemy instance_id -> remaining seconds
 
 var _overlay: _TetherOverlay = null
 var _pulse_flash: float = 0.0
@@ -65,6 +69,7 @@ func _ensure_overlay() -> void:
 func _on_tick(delta: float) -> void:
 	_pulse_flash = maxf(_pulse_flash - delta * 2.8, 0.0)
 	_lash_age += delta
+	_hint_cooldown = maxf(_hint_cooldown - delta, 0.0)
 	_shatter_alpha = maxf(_shatter_alpha - delta * 3.4, 0.0)
 	_decay_segment_fx(_break_segments, delta * 2.6)
 	_decay_segment_fx(_cascade_flashes, delta * 4.5)
@@ -73,8 +78,49 @@ func _on_tick(delta: float) -> void:
 		if _tether_timer <= 0.0:
 			_trigger_break_and_clear()
 	_validate_anchors()
+	if razor_chain_enabled and anchors.size() >= 2:
+		_process_razor_chain(delta)
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.queue_redraw()
+
+
+## Keskin Zincir yükseltmesi: aktif Ruh Bağı çizgisinden geçen düşmanları biçip hasar verir!
+func _process_razor_chain(delta: float) -> void:
+	for k: int in _razor_cd.keys():
+		var left: float = float(_razor_cd[k]) - delta
+		if left <= 0.0:
+			_razor_cd.erase(k)
+		else:
+			_razor_cd[k] = left
+	if owner_player == null:
+		return
+	var world: Node = owner_player.get_world_container()
+	for n: Node in get_tree().get_nodes_in_group("enemy"):
+		var enemy: Node2D = n as Node2D
+		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
+			continue
+		if anchors.has(enemy):
+			continue
+		var eid: int = enemy.get_instance_id()
+		if _razor_cd.has(eid):
+			continue
+		var ep: Vector2 = _anchor_pos(enemy)
+		for i: int in anchors.size() - 1:
+			var a: Node2D = anchors[i]
+			var b: Node2D = anchors[i + 1]
+			if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b):
+				continue
+			var pa: Vector2 = _anchor_pos(a)
+			var pb: Vector2 = _anchor_pos(b)
+			var closest: Vector2 = Geometry2D.get_closest_point_to_segment(ep, pa, pb)
+			if ep.distance_to(closest) <= 11.5:
+				_razor_cd[eid] = 0.42
+				if enemy.has_method("take_mirrored_damage"):
+					enemy.take_mirrored_damage(razor_damage, closest)
+				HitSparks.spawn(world, ep, Color(1.0, 0.96, 0.65), 5)
+				Sfx.play_at(owner_player, ep, SFX_POP, -9.0, 0.05, 1.85)
+				_pulse_flash = maxf(_pulse_flash, 0.45)
+				break
 
 
 func _decay_segment_fx(list: Array[Dictionary], amount: float) -> void:
@@ -114,9 +160,21 @@ func _execute() -> bool:
 		_bind_target(enemy_target)
 		if anchors.size() >= 2:
 			_cascade_flashes.append({ "from": lash_start, "to": _anchor_pos(enemy_target), "alpha": 0.9 })
+		var tag_txt: String = "CHAIN x%d" % anchors.size() if anchors.size() >= 2 else "LINKED"
+		DamageNumber.spawn(owner_player.get_world_container(), _anchor_pos(enemy_target) + Vector2(0, -10), tag_txt, Color(0.58, 0.98, 1.0), 8)
 		Sfx.play_at(owner_player, _anchor_pos(enemy_target), SFX_CHAIN, -9.0, 0.03, clampf(1.25 + float(anchors.size()) * 0.05, 1.2, 2.2))
 		if cam != null:
 			cam.kick(-aim, 55.0)
+		return true
+
+	# 1b) Oyuncu zaten zincirli bir düşmana tekrar tıklıyorsa -> Büyücü değil Overn vurur ipucu!
+	var already_linked: Node2D = _find_already_linked_under_cursor(origin, mouse_pos)
+	if already_linked != null:
+		_trigger_lash_visual(origin, _anchor_pos(already_linked))
+		_pulse_flash = 0.85
+		if _hint_cooldown <= 0.0:
+			_hint_cooldown = 1.2
+			DamageNumber.spawn(owner_player.get_world_container(), _anchor_pos(already_linked) + Vector2(0, -12), "[SPACE] OVERN!", Color(1.0, 0.55, 0.52), 8)
 		return true
 
 	# 2) İmleç altındaki kırılabilir sandık/vazo (CRATE) varsa anında kır
@@ -197,11 +255,19 @@ func _trigger_lash_visual(from_p: Vector2, to_p: Vector2) -> void:
 	_lash_age = 0.0
 
 
+func _get_tetherable_nodes() -> Array[Node]:
+	var out: Array[Node] = []
+	out.append_array(get_tree().get_nodes_in_group("enemy"))
+	out.append_array(get_tree().get_nodes_in_group("bond_obelisks"))
+	return out
+
+
 func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) -> Node2D:
-	# Öncelik 1: İmlecin üstündeki / yakınındaki aynı odadaki HENÜZ ZİNCİRLENMEMİŞ düşman
+	# Öncelik 1: İmlecin üstündeki / yakınındaki aynı odadaki HENÜZ ZİNCİRLENMEMİŞ düşman veya bulmaca dikilitaşı
+	var pool: Array[Node] = _get_tetherable_nodes()
 	var cursor_best: Node2D = null
 	var cursor_dist: float = cursor_snap_radius
-	for n: Node in get_tree().get_nodes_in_group("enemy"):
+	for n: Node in pool:
 		var enemy: Node2D = n as Node2D
 		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
 			continue
@@ -221,10 +287,10 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 	if cursor_best != null:
 		return cursor_best
 
-	# Öncelik 2: 360° fare yönündeki konideki aynı odadaki HENÜZ ZİNCİRLENMEMİŞ en iyi düşman
+	# Öncelik 2: 360° fare yönündeki konideki aynı odadaki HENÜZ ZİNCİRLENMEMİŞ en iyi hedef
 	var best: Node2D = null
 	var best_score: float = INF
-	for n: Node in get_tree().get_nodes_in_group("enemy"):
+	for n: Node in pool:
 		var enemy: Node2D = n as Node2D
 		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
 			continue
@@ -247,6 +313,22 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 		if score < best_score:
 			best_score = score
 			best = enemy
+	return best
+
+
+func _find_already_linked_under_cursor(origin: Vector2, mouse_pos: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d: float = 34.0
+	for a: Node2D in anchors:
+		if a == null or not is_instance_valid(a) or not _is_target_alive(a):
+			continue
+		var p: Vector2 = _anchor_pos(a)
+		if origin.distance_to(p) > cast_range:
+			continue
+		var md: float = mouse_pos.distance_to(p)
+		if md < best_d:
+			best_d = md
+			best = a
 	return best
 
 
@@ -330,10 +412,13 @@ func _on_linked_enemy_damaged(enemy: Node2D, amount: int, source: String) -> voi
 		return
 
 	# 2+ ZİNCİRLİ DÜŞMAN -> DOMINO ZİNCİR PATLAMASI (pop-pop-pop-POP!)
+	# Önce domino dalgasını oluştur (ek hasar hedefi öldürüp anchors dizisini kısaltmadan!)
 	var wave: Array[Dictionary] = _build_domino_wave(idx)
+	if is_overn_hit and enemy.has_method("take_mirrored_damage") and _is_target_alive(enemy):
+		enemy.take_mirrored_damage(mark_bonus_damage, owner_player.global_position)
 	if wave.is_empty():
 		return
-	var mirror_dmg: int = amount + (mark_bonus_damage if is_overn_hit else 0)
+	var mirror_dmg: int = amount + (mark_bonus_damage + 1 if is_overn_hit else 1)
 	_run_domino_cascade(enemy, wave, mirror_dmg)
 
 
@@ -598,6 +683,12 @@ class _TetherOverlay extends Node2D:
 					var pb: Vector2 = skill._anchor_pos(b)
 					var chain_col: Color = Color(1.0 + flash * 0.35, 1.0 + flash * 0.25, 1.0 + flash * 0.25, (0.92 + flash * 0.08) * expire_flicker)
 					ChainDrawer.draw_chain(self, ChainDrawer.SOUL_TETHER_STRAND, pa, pb, chain_col, 22.0, 7.5 + flash * 2.5, 2.8 + flash * 1.8, t * 2.8 + float(i) * 1.1)
+					if skill.razor_chain_enabled:
+						# Keskin Zincir aktifken çizgi boyunca parlak kesici akım parıltıları akar
+						var spark_u: float = fmod(t * 1.6 + float(i) * 0.37, 1.0)
+						var sp: Vector2 = pa.lerp(pb, spark_u)
+						draw_circle(sp, 2.2, Color(1.0, 0.98, 0.72, 0.85 * expire_flicker))
+						draw_line(pa, pb, Color(1.0, 0.96, 0.75, 0.24 * expire_flicker), 1.0)
 
 		# Domino patlaması sırasında parlayan ekstra beyaz-camgöbeği akım darbesi
 		for fl: Dictionary in skill._cascade_flashes:

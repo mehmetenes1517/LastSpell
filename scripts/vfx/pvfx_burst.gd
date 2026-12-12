@@ -5,6 +5,7 @@ extends Node2D
 const TEX_BERSERK: Texture2D = preload("res://Assets/VFX/pvfx/berserk.png")
 const TEX_BLOOD_NOVA: Texture2D = preload("res://Assets/VFX/pvfx/blood-nova.png")
 const TEX_BLOOD_SLASH: Texture2D = preload("res://Assets/VFX/pvfx/blood-slash.png")
+const TEX_BOSS_ROAR: Texture2D = preload("res://Assets/VFX/pvfx/boss-roar-wave.png")
 const TEX_COMBO_FLASH: Texture2D = preload("res://Assets/VFX/pvfx/combo-flash.png")
 const TEX_DANGER_EXCLAIM: Texture2D = preload("res://Assets/VFX/pvfx/danger-exclamation.png")
 const TEX_FROST_EXPLOSION: Texture2D = preload("res://Assets/VFX/pvfx/frost-explosion.png")
@@ -51,6 +52,7 @@ static func spawn(
 	fx.z_index = p_z
 	fx.global_position = world_pos
 	parent.add_child(fx)
+	fx.reset_physics_interpolation()
 	return fx
 
 
@@ -64,6 +66,10 @@ static func spawn_blood_nova(parent: Node, world_pos: Vector2, p_scale: float = 
 
 static func spawn_spin_slash(parent: Node, world_pos: Vector2, p_scale: float = 0.85) -> PvfxBurst:
 	return spawn(parent, world_pos, TEX_SPIN_SLASH, Vector2(120, 72), Vector2(60, 34), 14, 30.0, p_scale, Color(1.0, 0.85, 0.85, 0.92), 0.0, 26)
+
+
+static func spawn_boss_roar(parent: Node, world_pos: Vector2, p_scale: float = 1.15, p_tint: Color = Color(0.92, 0.98, 1.0, 0.95)) -> PvfxBurst:
+	return spawn(parent, world_pos, TEX_BOSS_ROAR, Vector2(128, 104), Vector2(64, 58), 15, 22.0, p_scale, p_tint, 0.0, 28)
 
 
 func _ready() -> void:

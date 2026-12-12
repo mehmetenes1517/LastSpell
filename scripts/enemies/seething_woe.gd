@@ -108,9 +108,12 @@ func _update_visuals() -> void:
 
 
 func _on_hurt() -> void:
-	# Vurulunca şişmesi bozulur, geri savrulur
-	if state == State.SWELL:
-		_set_state(State.CHASE)
+	# Doğrudan yakın vuruş yerse hemen hızlı şişmeye başlar — zincirle uzaktan patlatmak daha güvenli!
+	if state != State.SWELL:
+		_set_state(State.SWELL, swell_time * 0.58)
+		Sfx.play_at(self, global_position, SFX_SWELL, -5.0, 0.06, 1.55)
+		sprite.play("explode")
+		sprite.pause()
 
 
 func _on_reset() -> void:

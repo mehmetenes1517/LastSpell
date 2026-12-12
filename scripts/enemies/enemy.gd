@@ -10,7 +10,7 @@ signal died(enemy: Enemy)
 
 @export_group("Can")
 @export var max_health: int = 4
-@export var melee_damage_taken: int = 2      ## Overn'in (savaşçı) kargı vuruşu
+@export var melee_damage_taken: int = 1      ## Overn'in zincirsiz temel vuruşu (1 -> Overdrive 2 -> Zincir 3..5!)
 @export var spell_damage_taken: int = 1      ## büyücünün büyüsü
 @export var knockback_from_melee: float = 170.0
 @export var knockback_from_spell: float = 100.0
@@ -342,19 +342,33 @@ func _spawn_hit_feedback(amount: int, source: String, is_mirrored: bool) -> void
 	var parent: Node = get_parent()
 	if parent == null:
 		return
-	# Düşmana vurduğumuz tüm hasar sayıları MAVİ tonlarında
-	var col: Color = Color(0.32, 0.72, 1.0)
+	# Hasar çeşitliliği okunabilirliği: 1 (küçük çip) -> 2 (normal mavi) -> 3 (parlak camgöbeği) -> 4+ (büyük altın-camgöbeği!)
+	var col: Color = Color(0.45, 0.68, 0.92) if amount <= 1 else Color(0.28, 0.78, 1.0)
 	var spark_col: Color = Color(0.42, 0.8, 1.0)
 	var txt: String = str(amount)
-	if is_mirrored or source == "tether_mirror":
-		col = Color(0.55, 0.96, 1.0)
-		spark_col = Color(0.5, 0.95, 0.98)
+	var fsize: int = 9 if amount <= 1 else 11
+	if amount >= 4:
+		col = Color(1.0, 0.94, 0.52)
+		spark_col = Color(1.0, 0.95, 0.65)
+		txt = "%d!!" % amount
+		fsize = 14
+	elif is_mirrored or source == "tether_mirror" or source == "razor_chain":
+		col = Color(0.55, 0.98, 1.0)
+		spark_col = Color(0.5, 0.98, 1.0)
+		if amount >= 3:
+			txt = "%d!" % amount
+			fsize = 13
 	elif source == "blade_bound" or source == "reaper_whirl":
-		col = Color(0.2, 0.88, 1.0)
-		spark_col = Color(0.3, 0.85, 1.0)
+		col = Color(0.25, 0.92, 1.0)
+		spark_col = Color(0.35, 0.9, 1.0)
 		txt = "%d!" % amount
-	DamageNumber.spawn(parent, get_tether_anchor_pos(), txt, col, 12 if amount >= 3 else 11)
-	HitSparks.spawn(parent, get_tether_anchor_pos(), spark_col, 7 if amount >= 2 else 4)
+		fsize = 13
+	elif amount >= 3:
+		col = Color(0.45, 0.95, 1.0)
+		txt = "%d!" % amount
+		fsize = 12
+	DamageNumber.spawn(parent, get_tether_anchor_pos(), txt, col, fsize)
+	HitSparks.spawn(parent, get_tether_anchor_pos(), spark_col, 9 if amount >= 3 else (6 if amount == 2 else 3))
 
 
 func _die() -> void:
@@ -405,12 +419,53 @@ func _reset() -> void:
 	_on_reset()
 
 
+const ENEMY_HEART_PATH: String = "res://Assets/HUD/enemy_heart_16x8.png"
+static var _heart_tex_checked: bool = false
+static var _heart_tex: Texture2D = null
+
+
+static func _get_enemy_heart_tex() -> Texture2D:
+	if not _heart_tex_checked:
+		_heart_tex_checked = true
+		if ResourceLoader.exists(ENEMY_HEART_PATH):
+			_heart_tex = load(ENEMY_HEART_PATH) as Texture2D
+	return _heart_tex
+
+
 func _draw() -> void:
 	if dead:
 		return
 	var s: float = (1.0 - sin(_bob_t) * 0.08) if hovers else 1.0
 	draw_rect(Rect2(-shadow_width * 0.5 * s, -2, shadow_width * s, 4), Color(0, 0, 0, 0.22))
-	if health < max_health and health > 0:
-		var ratio: float = float(health) / float(max_health)
-		draw_rect(Rect2(-8, health_bar_y, 16, 2), Color(0.1, 0.1, 0.1, 0.8))
-		draw_rect(Rect2(-8, health_bar_y, 16 * ratio, 2), Color(0.85, 0.85, 0.95))
+	if max_health > 0 and health > 0 and max_health <= 12:
+		_draw_heart_pips()
+
+
+func _draw_heart_pips() -> void:
+	var htex: Texture2D = _get_enemy_heart_tex()
+	var step: float = 6.0 if max_health <= 6 else 5.0
+	var total_w: float = float(max_health) * step - 1.0
+	var x0: float = -total_w * 0.5
+	var y0: float = health_bar_y - 4.0
+	for i: int in max_health:
+		var filled: bool = i < health
+		var px: float = x0 + float(i) * step
+		if htex != null:
+			var col: Color = Color.WHITE if filled else Color(0.25, 0.25, 0.3, 0.55)
+			if htex.get_width() >= 16:
+				var src: Rect2 = Rect2(0.0 if filled else 8.0, 0.0, 8.0, 8.0)
+				draw_texture_rect_region(htex, Rect2(px - 1.0, y0 - 1.0, 6.0, 6.0), src, Color.WHITE)
+			else:
+				draw_texture_rect(htex, Rect2(px - 1.0, y0 - 1.0, 6.0, 6.0), false, col)
+		else:
+			# Piksel-art minik kalp şekli (5x5): doluysa parlak kızıl, kayıpsa koyu boşluk
+			var bg: Color = Color(0.06, 0.06, 0.09, 0.85)
+			var c: Color = Color(0.96, 0.22, 0.28, 0.96) if filled else Color(0.22, 0.2, 0.26, 0.65)
+			draw_rect(Rect2(px - 0.5, y0 - 0.5, 6.0, 5.5), bg)
+			draw_rect(Rect2(px, y0, 2.0, 2.0), c)
+			draw_rect(Rect2(px + 3.0, y0, 2.0, 2.0), c)
+			draw_rect(Rect2(px, y0 + 1.0, 5.0, 2.0), c)
+			draw_rect(Rect2(px + 1.0, y0 + 3.0, 3.0, 1.0), c)
+			draw_rect(Rect2(px + 2.0, y0 + 4.0, 1.0, 1.0), c)
+			if filled:
+				draw_rect(Rect2(px + 1.0, y0 + 1.0, 1.0, 1.0), Color(1.0, 0.72, 0.76, 0.95))

@@ -87,6 +87,22 @@ signal warrior_summon_blocked()
 const SFX_RIPOUT: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
 const SFX_YANK: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
 
+## Karakterlerin karanlık zindan zemininde net okunması için temiz parlaklık yükseltici (atlas taşması yok)
+const RIM_SHADER_CODE: String = """
+shader_type canvas_item;
+uniform float lift = 1.22;
+varying vec4 v_modulate;
+
+void vertex() {
+	v_modulate = COLOR;
+}
+
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	COLOR = vec4(c.rgb * lift, c.a) * v_modulate;
+}
+"""
+
 var form: Form = Form.WIZARD
 var facing: Vector2 = Vector2.DOWN
 var darkness: float = 0.0
@@ -177,6 +193,22 @@ func _ready() -> void:
 	_emit_stamina(true)
 	gold_changed.emit(gold)
 	_setup_overdrive_aura()
+	_setup_contrast_rims()
+
+
+func _setup_contrast_rims() -> void:
+	var sh: Shader = Shader.new()
+	sh.code = RIM_SHADER_CODE
+	if mage_sprite != null:
+		var mat_m: ShaderMaterial = ShaderMaterial.new()
+		mat_m.shader = sh
+		mat_m.set_shader_parameter("lift", 1.22)
+		mage_sprite.material = mat_m
+	if warrior_sprite != null:
+		var mat_w: ShaderMaterial = ShaderMaterial.new()
+		mat_w.shader = sh
+		mat_w.set_shader_parameter("lift", 1.20)
+		warrior_sprite.material = mat_w
 
 
 func _setup_overdrive_aura() -> void:
@@ -769,12 +801,13 @@ func _spawn_afterimage() -> void:
 	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	ghost.offset = sprite.offset
 	ghost.rotation = sprite.rotation
-	ghost.z_index = -1
-	ghost.modulate = Color(0.65, 0.8, 1.0, 0.55) if form == Form.WIZARD else Color(1.0, 0.5, 0.5, 0.55)
-	get_parent().add_child(ghost)
+	ghost.scale = sprite.scale
+	ghost.modulate = Color(0.65, 0.85, 1.0, 0.45) if form == Form.WIZARD else Color(1.0, 0.42, 0.44, 0.45)
 	ghost.global_position = sprite.global_position
+	get_parent().add_child(ghost)
+	ghost.reset_physics_interpolation()
 	var tw: Tween = ghost.create_tween()
-	tw.tween_property(ghost, "modulate:a", 0.0, 0.22)
+	tw.tween_property(ghost, "modulate:a", 0.0, 0.18)
 	tw.tween_callback(ghost.queue_free)
 
 
@@ -821,6 +854,7 @@ func _release_warrior() -> void:
 			cam_reject.add_trauma(0.14)
 		return
 	_is_casting = false
+	_clear_frozen_mage()
 	var burst_dir: Vector2 = get_aim_dir()
 	face_aim_dir(burst_dir)
 	var body_pos: Vector2 = global_position
@@ -830,6 +864,7 @@ func _release_warrior() -> void:
 	_frozen_mage.link_target = self
 	_frozen_mage.max_range = tether_range
 	get_parent().add_child(_frozen_mage)
+	_frozen_mage.reset_physics_interpolation()
 	_refresh_held_visual()
 
 	form = Form.WARRIOR
@@ -883,7 +918,10 @@ func _process_yank_back(delta: float) -> void:
 	var ease_k: float = k * k * (2.2 - 1.2 * k)
 	var target_pos: Vector2 = _frozen_mage.global_position if (_frozen_mage != null and is_instance_valid(_frozen_mage)) else _yank_end
 	global_position = _yank_start.lerp(target_pos, ease_k)
-	_spawn_afterimage()
+	_fx_timer -= delta
+	if _fx_timer <= 0.0:
+		_fx_timer = 0.035
+		_spawn_afterimage()
 	_update_sprites()
 	queue_redraw()
 	if _yank_t >= 1.0:

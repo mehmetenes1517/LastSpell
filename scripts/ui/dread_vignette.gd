@@ -87,10 +87,10 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("danger", _danger)
 		_mat.set_shader_parameter("pulse", pulse)
 	if _veins_rect != null:
-		# Yozlaşma %35'i geçince siyah-mor damarlar kenarlardan içeri sürünür
-		var vk: float = clampf((_darkness - 0.32) / 0.68, 0.0, 1.0)
-		_veins_rect.modulate.a = vk * (0.78 + 0.22 * pulse)
+		# Yozlaşma %45'i geçince siyah-mor damarlar kenarlardan hafifçe içeri sürünür
+		var vk: float = clampf((_darkness - 0.45) / 0.55, 0.0, 1.0)
+		_veins_rect.modulate.a = vk * (0.48 + 0.16 * pulse)
 	if _cracks_rect != null:
 		# Donmuş büyücü bedeni tehlikedeyken veya ağır darbede kızıl çatlaklar kalp atışıyla yanıp söner
-		var ck: float = maxf(_danger * (0.55 + 0.45 * pulse), _hurt * 0.65)
-		_cracks_rect.modulate.a = clampf(ck, 0.0, 0.95)
+		var ck: float = maxf(_danger * (0.38 + 0.30 * pulse), _hurt * 0.48)
+		_cracks_rect.modulate.a = clampf(ck, 0.0, 0.72)

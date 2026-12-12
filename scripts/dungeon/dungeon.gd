@@ -36,6 +36,9 @@ const RIM_SOLID_ALT: int = 1
 ## Arka plan = walls_floor.png (2,2) boşluk karosuyla birebir aynı RGB (19,19,26)
 const VOID_COLOR: Color = Color(0.0745, 0.0745, 0.102)
 const TORCH_SCENE_TEX: Texture2D = preload("res://Assets/Tiles/fire_animation.png")
+const BANNERS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_banners_sheet_96x32.png")
+const SCONCES_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_broken_sconces_48x16.png")
+const DECALS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_decals_sheet_96x32.png")
 
 const MAX_LEVELS: int = 5
 
@@ -125,6 +128,7 @@ var _locked_cell: Vector2i = Vector2i(9999, 9999)
 var _is_room_locked: bool = false
 var _lock_gates: Array[RoomLockGate] = []
 var _boss_merchant_gate: RoomLockGate = null
+var _puzzle_placed_this_level: bool = false
 
 
 func _ready() -> void:
@@ -218,6 +222,7 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		gen.attach_merchant_room(layout)
 
 	_clear()
+	_puzzle_placed_this_level = false
 	_assign_room_types()
 	_assign_room_rects()
 	_carve_floor()
@@ -642,7 +647,7 @@ func _is_side_wall(c: Vector2i, side: Vector2i) -> bool:
 	return not _floor.has(c + Vector2i.DOWN) and not _floor.has(c + Vector2i.UP)
 
 
-## Ön yüz duvarlarına aralıklı meşaleler (fire_animation.png, 6 kare)
+## Ön yüz duvarlarına çeşitli dekorlar: hayalet meşaleler, yırtık sancaklar, kırık şamdanlar ve zincirler!
 func _place_torches(walls: Dictionary) -> void:
 	var frames: SpriteFrames = SpriteFrames.new()
 	frames.set_animation_speed("default", 9.0)
@@ -651,24 +656,53 @@ func _place_torches(walls: Dictionary) -> void:
 		at.atlas = TORCH_SCENE_TEX
 		at.region = Rect2(0, i * 48, 32, 48)
 		frames.add_frame("default", at)
+	var placed_x: Dictionary = {}
 	for w: Vector2i in walls:
-		if not _floor.has(w + Vector2i.DOWN) or posmod(w.x, 5) != 0:
+		if not _floor.has(w + Vector2i.DOWN):
 			continue
 		# Komşu yüzler de duvar olsun (köşelere/koridor ağızlarına koyma)
 		if not (_floor.has(w + Vector2i(-1, 1)) and _floor.has(w + Vector2i(1, 1))):
 			continue
-		if rng.randf() > 0.55:
+		# En az 3 karo aralıkla düzensiz doğal dağılım (her 5 karoda bir tekdüze dizilim yok!)
+		var row_key: int = w.y
+		var last_x: int = int(placed_x.get(row_key, -9999))
+		if absi(w.x - last_x) < 4:
 			continue
-		var torch: AnimatedSprite2D = AnimatedSprite2D.new()
-		torch.sprite_frames = frames
-		torch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		# Duvar yüzünün ortasına; y-sort için kök noktası yüzün alt kenarı
-		torch.position = Vector2(w * TILE) + Vector2(TILE * 0.5, TILE)
-		# Meşale ön yüz karosunun içinde dursun (üstteki taş kenara taşmasın)
-		torch.offset = Vector2(0, -12)
-		torch.frame = rng.randi_range(0, 5)
-		torch.play()
-		content.add_child(torch)
+		var roll: float = rng.randf()
+		if roll > 0.48:
+			continue
+		placed_x[row_key] = w.x
+		var base_pos: Vector2 = Vector2(w * TILE) + Vector2(TILE * 0.5, TILE)
+		if roll < 0.17:
+			# Hayalet meşale
+			var torch: AnimatedSprite2D = AnimatedSprite2D.new()
+			torch.sprite_frames = frames
+			torch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			torch.position = base_pos
+			torch.offset = Vector2(0, -12)
+			torch.frame = rng.randi_range(0, 5)
+			torch.play()
+			content.add_child(torch)
+		elif roll < 0.34:
+			# Yırtık krallık / hollow duvar sancağı (4 varyant) — duvar ön yüzünün ÖNÜNDE!
+			var banner: Sprite2D = Sprite2D.new()
+			banner.texture = BANNERS_TEX
+			banner.region_enabled = true
+			banner.region_rect = Rect2(float((rng.randi() % 4) * 24), 0.0, 24.0, 32.0)
+			banner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			banner.position = base_pos + Vector2(0, 1)
+			banner.offset = Vector2(0, -10)
+			content.add_child(banner)
+		else:
+			# Sönük şamdan, kırık duvara montaj veya asılı paslı zincir (3 varyant) — duvar ön yüzünün ÖNÜNDE!
+			var sconce: Sprite2D = Sprite2D.new()
+			sconce.texture = SCONCES_TEX
+			sconce.region_enabled = true
+			sconce.region_rect = Rect2(float((rng.randi() % 3) * 16), 0.0, 16.0, 16.0)
+			sconce.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sconce.position = base_pos + Vector2(0, 1)
+			sconce.offset = Vector2(0, -12)
+			content.add_child(sconce)
 
 
 # ---------- İçerik ----------
@@ -795,6 +829,20 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 	var count: int = 0
 	var forced: Array = []
 	_place_room_cobwebs(r)
+	_place_room_floor_decals(r)
+	# Her katta en az 1 "THE BOND" mini-bulmacası garantile (Dikilitaş Bağı veya Donmuş Beden Baskı Plakası!)
+	var can_puzzle: bool = not _puzzle_placed_this_level and inner.size.x >= 12 and inner.size.y >= 8 and r.type != DungeonLayout.RoomType.LIBRARY
+	if can_puzzle and (r.distance == 1 or r.type == DungeonLayout.RoomType.PASSAGE or r.type == DungeonLayout.RoomType.STOREROOM or r.type == DungeonLayout.RoomType.HALL):
+		_puzzle_placed_this_level = true
+		var p_world: Vector2 = _tile_center(center)
+		if (level + int(r.grid_pos.x + r.grid_pos.y)) % 2 == 0:
+			BondPuzzle.spawn_body_plate(content, p_world)
+		else:
+			BondPuzzle.spawn_obelisk_seal(content, p_world)
+		# Bulmaca alanını boş bırak (üstüne sandık/sütun düşmesin)
+		for dx: int in range(-5, 6):
+			for dy: int in range(-2, 3):
+				used[center + Vector2i(dx, dy)] = true
 	match r.type:
 		DungeonLayout.RoomType.ARENA:
 			# Geniş dövüş alanı: köşelerde kırılmaz sütunlar, ortası açık; güvenli mesafede tuzaklar
@@ -1020,6 +1068,49 @@ func _populate_library_props(inner: Rect2i, center: Vector2i, used: Dictionary) 
 		prop.position = Vector2(t * TILE) + Vector2(TILE * 0.5, TILE)
 		prop.configure(DungeonProp.OBJECTS2_TEX, reg, true, Vector2(minf(reg.size.x - 4.0, 38.0), 14.0))
 		content.add_child(prop)
+
+
+func _tile_center(t: Vector2i) -> Vector2:
+	return Vector2(t * TILE) + Vector2(TILE * 0.5, TILE * 0.5)
+
+
+## Oda tipine göre zemine benzersiz detaylar (çağırma rünü, kuru kan/ichor, kırık taş yığını) yerleştirir
+func _place_room_floor_decals(r: DungeonLayout.Room) -> void:
+	var center: Vector2i = _room_center(r)
+	var inner: Rect2i = r.rect.grow(-2)
+	if inner.size.x < 4 or inner.size.y < 4:
+		return
+	var decal_idx: int = 0
+	var count: int = 1
+	match r.type:
+		DungeonLayout.RoomType.ARENA, DungeonLayout.RoomType.ELITE:
+			decal_idx = 0 if rng.randf() < 0.65 else 1   # Çağırma çemberi / kan gölü
+			count = 2
+		DungeonLayout.RoomType.HALL:
+			decal_idx = 2   # Kırık taş molozu
+			count = 2
+		DungeonLayout.RoomType.STOREROOM:
+			decal_idx = 2
+			count = 1
+		_:
+			decal_idx = rng.randi() % 3
+			count = 1
+	for i: int in count:
+		var d: Sprite2D = Sprite2D.new()
+		d.texture = DECALS_TEX
+		d.region_enabled = true
+		var pick: int = decal_idx if i == 0 else (rng.randi() % 3)
+		d.region_rect = Rect2(float(pick * 32), 0.0, 32.0, 32.0)
+		d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		d.z_index = -2
+		d.modulate = Color(1.0, 1.0, 1.0, 0.78 if pick == 0 else 0.88)
+		if i == 0 and pick == 0:
+			d.position = _tile_center(center)
+		else:
+			var tx: int = rng.randi_range(inner.position.x, inner.end.x - 1)
+			var ty: int = rng.randi_range(inner.position.y, inner.end.y - 1)
+			d.position = _tile_center(Vector2i(tx, ty))
+		content.add_child(d)
 
 
 ## Oda üst köşelerine çarpışmasız örümcek ağları (web.png)

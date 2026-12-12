@@ -24,8 +24,21 @@ const PAGES: Array[Dictionary] = [
 		"required_core": "",
 		"required_core_name": "",
 		"upgradeable": true,
-		"upgrade_desc": "+1.5 sn bağ süresi, +12 menzil, daha hızlı karanlık düşüşü",
-		"desc": "İki Hollow'u ruh bağıyla zincirler. Overn birine vurunca diğeri de hasar alır (kalkanı deler!)."
+		"upgrade_desc": "+1.5 sn süre, +14 menzil (Lv2+: Keskin Zincir aktif!)",
+		"desc": "Hollow'ları ruh zinciriyle birbirine bağlar. Overn birine vurunca tüm zincir domino gibi patlar!"
+	},
+	{
+		"id": "razor_chain",
+		"title": "Keskin Zincir",
+		"side": "wizard",
+		"key": "PASİF",
+		"unlock_level": 2,
+		"cost": 18,
+		"shard_cost": 2,
+		"required_core": "",
+		"required_core_name": "",
+		"upgradeable": false,
+		"desc": "Ruh Bağı çizgisinden geçen düşmanlar parlak zincir tarafından biçilerek sürekli hasar alır!"
 	},
 	{
 		"id": "hollow_husk",
