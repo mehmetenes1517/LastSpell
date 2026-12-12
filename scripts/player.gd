@@ -213,7 +213,8 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void
 	health_changed.emit(health, max_health)
 	damaged.emit(amount)
 	if get_parent() != null:
-		DamageNumber.spawn(get_parent(), global_position, "-%d" % amount, Color(0.32, 0.72, 1.0), 12)
+		# Biz hasar alınca kırmızıdan beyaza yavaşça dönen -N sayısı
+		DamageNumber.spawn(get_parent(), global_position, "-%d" % amount, Color(1.0, 0.18, 0.22), 12, Color(1.0, 1.0, 1.0))
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(0.55)

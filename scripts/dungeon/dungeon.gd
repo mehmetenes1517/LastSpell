@@ -226,11 +226,6 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		if hud.minimap != null:
 			hud.minimap.setup(layout)
 		hud.set_level(level, MAX_LEVELS)
-		if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG:
-			hud.show_message("DEBUG: BOSS ARENASI  (Yukarı yürü)", 2.2)
-		else:
-			var mode_tag: String = " [RUSH]" if GameConfig.dungeon_mode == GameConfig.DungeonMode.RUSH else ""
-			hud.show_message("SEVİYE %d / %d%s" % [level, MAX_LEVELS, mode_tag], 2.0)
 	if player.hollow_skills != null and player.hollow_skills.grimoire != null:
 		player.hollow_skills.grimoire.unlock_for_level(level)
 	generated.emit(layout)
@@ -645,8 +640,6 @@ func _on_guard_died(_enemy: Enemy) -> void:
 	_guards_left -= 1
 	if _guards_left <= 0 and portal != null and not portal.is_open:
 		portal.open()
-		if hud != null:
-			hud.show_message("PORTAL AÇILDI", 2.0)
 
 
 func _on_portal_entered(body: Node2D) -> void:
@@ -657,10 +650,6 @@ func _on_portal_entered(body: Node2D) -> void:
 		return
 	if p.form != Player.Form.WIZARD:
 		# Overn dışarıdayken geçilmez: beden donmuş yerde kalır
-		var now: int = Time.get_ticks_msec()
-		if now - _last_portal_hint_ms > 2000 and hud != null:
-			_last_portal_hint_ms = now
-			hud.show_message("Önce Büyücü bedenine dön", 1.6)
 		return
 	_start_level_transition()
 

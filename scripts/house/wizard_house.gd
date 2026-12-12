@@ -407,8 +407,6 @@ func _on_portal_entered(_p: Player) -> void:
 	if _transitioning:
 		return
 	_transitioning = true
-	if hud != null:
-		hud.show_message("BOŞLUK ZİNDANI'NA GEÇİLİYOR...", 0.8)
 	var cam: GameCamera = GameCamera.get_current(player)
 	if cam != null:
 		cam.add_trauma(0.35)

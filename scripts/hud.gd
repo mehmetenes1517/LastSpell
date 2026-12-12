@@ -7,7 +7,6 @@ extends CanvasLayer
 @onready var gold_counter: GoldCounter = get_node_or_null("Margin/VBox/GoldRow/GoldCounter") as GoldCounter
 @onready var stamina_bar: Range = get_node_or_null("Margin/VBox/StaminaRow/StaminaBar") as Range
 @onready var health_bar: Range = get_node_or_null("Margin/VBox/HealthRow/HealthBar") as Range
-@onready var status_label: Label = $Margin/VBox/StatusLabel
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
 
@@ -57,8 +56,6 @@ func bind_player(p: Player) -> void:
 	player = p
 	player.form_changed.connect(_on_form_changed)
 	player.darkness_changed.connect(_on_darkness_changed)
-	player.checkpoint_set.connect(func(_pos: Vector2) -> void: show_message("KONTROL NOKTASI YAKILDI"))
-	player.respawned.connect(func() -> void: show_message("Son kontrol noktasında uyandın"))
 	player.health_changed.connect(_on_health_changed)
 	player.stamina_changed.connect(_on_stamina_changed)
 	player.gold_changed.connect(_on_gold_changed)
@@ -67,13 +64,9 @@ func bind_player(p: Player) -> void:
 	player.damaged.connect(func(_amt: int) -> void:
 		if dread_vignette != null:
 			dread_vignette.trigger_hurt())
-	player.died.connect(func() -> void: show_message("ÖLDÜN", 1.0))
-	player.warrior_time_up.connect(func() -> void: show_message("YOZLAŞMA TAŞTI! (-1 CAN)", 1.3))
 	player.darkness_lock_changed.connect(_on_darkness_lock_changed)
 	player.warrior_summon_blocked.connect(_on_warrior_summon_blocked)
 	player.interacted.connect(_on_player_interacted)
-	if player.hollow_skills != null:
-		player.hollow_skills.page_unlocked.connect(_on_grimoire_page_unlocked)
 	if grimoire_ui != null:
 		grimoire_ui.bind_player(player)
 	if aim_reticle != null:
@@ -81,7 +74,6 @@ func bind_player(p: Player) -> void:
 	_on_health_changed(player.health, player.max_health)
 	_on_form_changed(player.form)
 	_on_darkness_changed(player.darkness, player.darkness_max)
-	status_label.text = ""
 	_update_skill_slots()
 
 
@@ -154,23 +146,16 @@ func show_message(text: String, duration: float = 1.6) -> void:
 	_message_tween.tween_property(message_label, "modulate:a", 0.0, 0.6)
 
 
-func _on_form_changed(form: Player.Form) -> void:
-	if player != null and player.darkness_locked:
-		status_label.text = "Yozlaşma cezası — bar 0'a inene kadar Overn kilitli"
-	else:
-		status_label.text = "" if form == Player.Form.WIZARD else "Beden donmuş ve savunmasız  [Space: geri dön]"
+func _on_form_changed(_form: Player.Form) -> void:
+	_update_skill_slots()
 
 
-func _on_darkness_lock_changed(locked: bool) -> void:
-	if locked:
-		status_label.text = "Yozlaşma cezası — bar 0'a inene kadar Overn kilitli"
-	else:
-		status_label.text = "" if (player == null or player.form == Player.Form.WIZARD) else "Beden donmuş ve savunmasız  [Space: geri dön]"
+func _on_darkness_lock_changed(_locked: bool) -> void:
+	_update_skill_slots()
 
 
 func _on_warrior_summon_blocked() -> void:
 	_bar_reject_flash = 1.0
-	show_message("Yozlaşma 0'a inmeden Overn çağrılamaz!", 0.9)
 
 
 func _on_gold_changed(total: int) -> void:
@@ -197,12 +182,6 @@ func _on_darkness_changed(value: float, max_value: float) -> void:
 	darkness_bar.value = value
 	if dread_vignette != null and max_value > 0.0:
 		dread_vignette.set_darkness_ratio(value / max_value)
-
-
-func _on_grimoire_page_unlocked(_page_id: String, page_data: Dictionary) -> void:
-	var title: String = String(page_data.get("title", ""))
-	var key_txt: String = String(page_data.get("key", ""))
-	show_message("GRİMOİRE AÇILDI: %s [%s]" % [title, key_txt], 2.6)
 
 
 func _on_player_interacted(target: Node) -> void:
