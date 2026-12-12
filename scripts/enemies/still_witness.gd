@@ -130,14 +130,24 @@ func _draw() -> void:
 	super._draw()
 	if dead:
 		return
-	# Karanlık yüz genişlerken (uğultu öncesi) yüz bölgesinde büyüyen karanlık
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var t_f: float = float(Time.get_ticks_msec()) * 0.005
+	# Karanlık yüz genişlerken (uğultu öncesi) koyu sis halkası
 	if _charge_k > 0.0:
-		var r: float = 2.0 + _charge_k * 5.0
-		draw_circle(Vector2(0, -24) + Vector2.from_angle(shield_angle) * 3.0, r, Color(0.02, 0.02, 0.04, 0.35 + 0.4 * _charge_k))
-	# Kalkan gibi süzülen şeffaf, kavisli sis perdesi
+		var csz: float = 8.0 + _charge_k * 12.0
+		var cp: Vector2 = Vector2(0, -24) + Vector2.from_angle(shield_angle) * 3.0
+		var cf: int = int(floor(t_f * 1.5)) % 4
+		draw_texture_rect_region(MistCloud.MIST_TEX, Rect2(cp - Vector2.ONE * (csz * 0.5), Vector2.ONE * csz), Rect2(float(cf * 32), 0.0, 32.0, 32.0), Color(0.06, 0.07, 0.12, 0.45 + 0.45 * _charge_k))
+	# Kalkan gibi süzülen şeffaf, kavisli piksel-art sis perdesi (ham daire/yay çizimi yok)
 	var half: float = deg_to_rad(shield_half_arc_deg)
 	var flash: float = _shield_flash / 0.25
-	var col: Color = Color(0.9, 0.95, 1.0, 0.35 + 0.5 * flash)
-	var c: Vector2 = Vector2(0, -12)
-	draw_arc(c, shield_radius, shield_angle - half, shield_angle + half, 20, col, 3.0)
-	draw_arc(c, shield_radius + 2.5, shield_angle - half * 0.8, shield_angle + half * 0.8, 16, Color(1, 1, 1, 0.18 + 0.4 * flash), 1.0)
+	var center: Vector2 = Vector2(0, -12)
+	var puffs: int = 5
+	for i: int in puffs:
+		var u: float = float(i) / float(puffs - 1)
+		var ang: float = lerpf(shield_angle - half * 0.85, shield_angle + half * 0.85, u)
+		var pos: Vector2 = center + Vector2.from_angle(ang) * shield_radius
+		var f: int = (int(floor(t_f)) + i) % 4
+		var sz: float = 13.0 + (2.0 if i == 2 else 0.0) + flash * 3.0
+		var col: Color = Color(0.92, 0.97, 1.0, 0.42 + 0.45 * flash)
+		draw_texture_rect_region(MistCloud.MIST_TEX, Rect2(pos - Vector2.ONE * (sz * 0.5), Vector2.ONE * sz), Rect2(float(f * 32), 0.0, 32.0, 32.0), col)

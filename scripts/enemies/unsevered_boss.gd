@@ -321,15 +321,8 @@ func _on_reset() -> void:
 func _draw() -> void:
 	if dead:
 		return
-	# Geniş taş kaide gölgesi
+	# Geniş taş kaide gölgesi (telegraph sırasında heykelin kendisi parlayıp titrer, ekstra daire çizilmez)
 	draw_rect(Rect2(-24, -4, 48, 8), Color(0, 0, 0, 0.32))
-	# Telegraph sırasında büyüyen parlak çatlak halkası
-	if _telegraph_k > 0.0:
-		var r: float = 18.0 + _telegraph_k * 16.0
-		var col: Color = Color(0.45, 0.95, 1.0, 0.25 + 0.5 * _telegraph_k)
-		if _next_attack == AttackKind.SUMMON_SOULS:
-			col = Color(0.8, 0.45, 1.0, 0.25 + 0.5 * _telegraph_k)
-		draw_arc(Vector2(0, -10), r, 0.0, TAU, 32, col, 2.0)
 
 
 class _MistLob extends Node2D:
@@ -369,9 +362,11 @@ class _MistLob extends Node2D:
 			owner_boss._spawned_fx.append(cloud)
 
 	func _draw() -> void:
-		# İniş noktası gölgesi (telegraph!)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		# İniş noktasında hafif koyu gölge + uçan piksel-art sis bulutu sprite'ı
 		var landing_local: Vector2 = to_local(end_pos)
-		draw_arc(landing_local, 10.0 + _t * 14.0, 0.0, TAU, 20, Color(0.9, 0.95, 1.0, 0.25 + 0.25 * _t), 1.0)
-		# Uçan sis kümesi
-		draw_circle(Vector2.ZERO, 6.0, Color(0.82, 0.92, 0.98, 0.6))
-		draw_circle(Vector2.ZERO, 3.2, Color(0.98, 1.0, 1.0, 0.9))
+		var sh_w: float = 10.0 + _t * 14.0
+		draw_rect(Rect2(landing_local - Vector2(sh_w * 0.5, 2.0), Vector2(sh_w, 4.0)), Color(0.05, 0.06, 0.1, 0.35 + 0.2 * _t))
+		var f: int = int(floor(_t * 8.0)) % 4
+		var src: Rect2 = Rect2(float(f * 32), 0.0, 32.0, 32.0)
+		draw_texture_rect_region(MistCloud.MIST_TEX, Rect2(-12.0, -12.0, 24.0, 24.0), src, Color(0.95, 0.98, 1.0, 0.9))

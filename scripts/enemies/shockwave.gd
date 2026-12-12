@@ -22,6 +22,10 @@ var inner_alpha_scale: float = 0.55
 var arc_segments: int = 48
 var sprite_sheet: Texture2D = null   ## isteğe bağlı 4 karelik 64x64 patlama şeridi
 
+const SHEET_FRAME_RX: PackedFloat32Array = [13.0, 20.0, 27.5, 32.0]
+const SHEET_Y_SQUASH: float = 0.68     ## 3/4 izometrik halka oranı (unsevered_shockwave_sheet)
+const SHEET_CENTER_Y_OFF: float = 2.5  ## 64x64 kare içi halka dikey merkez sapması
+
 var _radius: float = 10.0
 var _hit: bool = false
 var _ray_limits: PackedFloat32Array = PackedFloat32Array()
@@ -30,6 +34,8 @@ var _ray_angles: PackedFloat32Array = PackedFloat32Array()
 
 func _ready() -> void:
 	_radius = start_radius
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	z_index = 6
 	_bake_cover_rays()
 
 
@@ -63,7 +69,8 @@ func _physics_process(delta: float) -> void:
 		var target_center: Vector2 = target.global_position + Vector2(0, -6)
 		var off: Vector2 = target_center - global_position
 		var in_arc: bool = is_full_ring or absf(angle_difference(direction, off.angle())) < half_arc
-		if in_arc and absf(off.length() - _radius) < band:
+		var eff_dist: float = Vector2(off.x, off.y / SHEET_Y_SQUASH).length() if (sprite_sheet != null and is_full_ring) else off.length()
+		if in_arc and absf(eff_dist - _radius) < band:
 			# Canlı siper kontrolü: dalga merkezi ile oyuncu arasında duvar/sütun varsa hasar vermez!
 			if not _is_blocked_by_cover(target_center):
 				_hit = true
@@ -81,15 +88,17 @@ func _draw() -> void:
 		return
 	var life: float = clampf(1.0 - _radius / max_radius, 0.0, 1.0)
 
-	# İsteğe bağlı piksel-art şok dalgası patlama şeridi (4 kare 64x64)
+	# Piksel-art şok dalgası şeridi varsa ham daire çizme — doğrudan sprite şeridini 1:1 yarıçapla kullan!
 	if sprite_sheet != null and is_full_ring:
-		var prog: float = clampf((_radius - start_radius) / maxf(max_radius * 0.65, 1.0), 0.0, 1.0)
-		if prog < 1.0:
-			var f: int = mini(int(floor(prog * 4.0)), 3)
-			var src: Rect2 = Rect2(float(f * 64), 0.0, 64.0, 64.0)
-			var sz: float = maxf(_radius * 2.2, 32.0)
-			var sa: float = (1.0 - prog) * 0.72
-			draw_texture_rect_region(sprite_sheet, Rect2(-sz * 0.5, -sz * 0.5, sz, sz), src, Color(1, 1, 1, sa))
+		var prog: float = clampf((_radius - start_radius) / maxf(max_radius - start_radius, 1.0), 0.0, 1.0)
+		var f: int = mini(int(floor(prog * 4.0)), 3)
+		var src: Rect2 = Rect2(float(f * 64), 0.0, 64.0, 64.0)
+		var scale_k: float = _radius / SHEET_FRAME_RX[f]
+		var sz: float = 64.0 * scale_k
+		var y_shift: float = -SHEET_CENTER_Y_OFF * scale_k
+		var sa: float = clampf((1.0 - prog * 0.55) * 0.96, 0.0, 1.0)
+		draw_texture_rect_region(sprite_sheet, Rect2(-sz * 0.5, -sz * 0.5 + y_shift, sz, sz), src, Color(1, 1, 1, sa))
+		return
 
 	var a_out: float = outer_alpha_scale * life + 0.12
 	var a_in: float = inner_alpha_scale * life + 0.08
