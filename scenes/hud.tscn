@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/dungeon/minimap.gd" id="2_map"]
@@ -15,6 +15,21 @@
 [ext_resource type="Texture2D" path="res://Assets/HUD/bar_fill_corruption_112x20.png" id="13_bfill_corr"]
 [ext_resource type="Texture2D" path="res://Assets/HUD/icon_gold_16x16.png" id="14_igold"]
 [ext_resource type="Script" path="res://scripts/ui/gold_counter.gd" id="15_goldc"]
+[ext_resource type="Texture2D" path="res://Assets/Pickups/hollow_shard_sheet_64x16.png" id="16_shard_sheet"]
+[ext_resource type="Texture2D" path="res://Assets/Pickups/hollow_soul_sheet_64x16.png" id="17_soul_sheet"]
+[ext_resource type="Texture2D" path="res://Assets/Pickups/unsevered_core_sheet_96x24.png" id="18_core_sheet"]
+
+[sub_resource type="AtlasTexture" id="Atlas_shard"]
+atlas = ExtResource("16_shard_sheet")
+region = Rect2(0, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="Atlas_soul"]
+atlas = ExtResource("17_soul_sheet")
+region = Rect2(0, 0, 16, 16)
+
+[sub_resource type="AtlasTexture" id="Atlas_core"]
+atlas = ExtResource("18_core_sheet")
+region = Rect2(0, 0, 24, 24)
 
 [sub_resource type="StyleBoxFlat" id="Style_slot_wiz"]
 bg_color = Color(0.08, 0.1, 0.14, 0.9)
@@ -139,13 +154,64 @@ custom_minimum_size = Vector2(72, 14)
 layout_mode = 2
 script = ExtResource("15_goldc")
 
-[node name="DropLabel" type="Label" parent="Margin/VBox"]
+[node name="DropsRow" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.94, 0.96, 0.92)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.95)
+theme_override_constants/separation = 3
+
+[node name="ShardIcon" type="TextureRect" parent="Margin/VBox/DropsRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = SubResource("Atlas_shard")
+stretch_mode = 5
+
+[node name="ShardCount" type="Label" parent="Margin/VBox/DropsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
-theme_override_font_sizes/font_size = 7
-text = "◇ 0   ● 0"
+theme_override_font_sizes/font_size = 8
+text = "0"
+
+[node name="Spacer1" type="Control" parent="Margin/VBox/DropsRow"]
+custom_minimum_size = Vector2(4, 0)
+layout_mode = 2
+
+[node name="SoulIcon" type="TextureRect" parent="Margin/VBox/DropsRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = SubResource("Atlas_soul")
+stretch_mode = 5
+
+[node name="SoulCount" type="Label" parent="Margin/VBox/DropsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 8
+text = "0"
+
+[node name="Spacer2" type="Control" parent="Margin/VBox/DropsRow"]
+custom_minimum_size = Vector2(4, 0)
+layout_mode = 2
+
+[node name="CoreIcon" type="TextureRect" parent="Margin/VBox/DropsRow"]
+visible = false
+texture_filter = 1
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+texture = SubResource("Atlas_core")
+stretch_mode = 5
+
+[node name="CoreCount" type="Label" parent="Margin/VBox/DropsRow"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.85, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 8
+text = "0"
 
 [node name="SkillBar" type="HBoxContainer" parent="."]
 anchors_preset = 2

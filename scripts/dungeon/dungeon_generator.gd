@@ -84,6 +84,34 @@ func generate_boss_debug() -> DungeonLayout:
 	return layout
 
 
+## Boss odasının hemen ardına yalnızca boss yenilince açılan Tüccar odasını ekler.
+func attach_merchant_room(layout: DungeonLayout) -> bool:
+	var boss_room: DungeonLayout.Room = layout.get_room(layout.boss_pos)
+	if boss_room == null:
+		return false
+	# Tercihen boss'a giriş yönünün karşı tarafına (düz devam eden oda) ekle
+	var preferred_dirs: Array[Vector2i] = []
+	if not boss_room.connections.is_empty():
+		var forward: Vector2i = layout.boss_pos - boss_room.connections[0]
+		preferred_dirs.append(forward)
+	for d: Vector2i in DIRS:
+		if not preferred_dirs.has(d):
+			preferred_dirs.append(d)
+	for d: Vector2i in preferred_dirs:
+		var cand: Vector2i = layout.boss_pos + d
+		if layout.rooms.has(cand):
+			continue
+		var r_m: DungeonLayout.Room = DungeonLayout.Room.new(cand)
+		r_m.type = DungeonLayout.RoomType.MERCHANT
+		layout.rooms[cand] = r_m
+		layout.connect_rooms(layout.boss_pos, cand)
+		layout.has_merchant = true
+		layout.merchant_pos = cand
+		_compute_distances(layout)
+		return true
+	return false
+
+
 func _try_generate() -> DungeonLayout:
 	var layout: DungeonLayout = DungeonLayout.new()
 	var target: int = rng.randi_range(min_rooms, max_rooms)

@@ -7,7 +7,10 @@ extends CanvasLayer
 @onready var gold_counter: GoldCounter = get_node_or_null("Margin/VBox/GoldRow/GoldCounter") as GoldCounter
 @onready var stamina_bar: Range = get_node_or_null("Margin/VBox/StaminaRow/StaminaBar") as Range
 @onready var health_bar: Range = get_node_or_null("Margin/VBox/HealthRow/HealthBar") as Range
-@onready var drop_label: Label = get_node_or_null("Margin/VBox/DropLabel") as Label
+@onready var shard_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/ShardCount") as Label
+@onready var soul_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/SoulCount") as Label
+@onready var core_icon: TextureRect = get_node_or_null("Margin/VBox/DropsRow/CoreIcon") as TextureRect
+@onready var core_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/CoreCount") as Label
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
 
@@ -173,10 +176,18 @@ func _on_gold_changed(total: int) -> void:
 
 
 func _on_inventory_changed() -> void:
-	if drop_label == null or player == null:
+	if player == null:
 		return
-	var core_txt: String = "   ★ %d" % player.boss_cores.size() if not player.boss_cores.is_empty() else ""
-	drop_label.text = "◇ %d   ● %d%s" % [player.hollow_shards, player.hollow_souls, core_txt]
+	if shard_count_label != null:
+		shard_count_label.text = str(player.hollow_shards)
+	if soul_count_label != null:
+		soul_count_label.text = str(player.hollow_souls)
+	var cores: int = player.boss_cores.size()
+	if core_icon != null:
+		core_icon.visible = cores > 0
+	if core_count_label != null:
+		core_count_label.visible = cores > 0
+		core_count_label.text = str(cores)
 
 
 func _on_stamina_changed(value: float, max_value: float) -> void:

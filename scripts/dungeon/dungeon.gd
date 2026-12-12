@@ -75,6 +75,7 @@ const ROOM_TINTS: Dictionary = {
 	DungeonLayout.RoomType.CHECKPOINT: Color(1.0, 0.6, 0.2, 0.09),
 	DungeonLayout.RoomType.BOSS: Color(0.9, 0.1, 0.15, 0.16),
 	DungeonLayout.RoomType.PORTAL: Color(0.65, 0.3, 1.0, 0.13),
+	DungeonLayout.RoomType.MERCHANT: Color(0.28, 0.88, 0.92, 0.1),
 	DungeonLayout.RoomType.ARENA: Color(0.95, 0.25, 0.25, 0.08),
 	DungeonLayout.RoomType.HALL: Color(0.35, 0.55, 1.0, 0.09),
 	DungeonLayout.RoomType.STOREROOM: Color(0.85, 0.55, 0.2, 0.1),
@@ -123,6 +124,7 @@ var _active_room_enemies: Array[Enemy] = [] ## Şu an kilitli odada aktif olan d
 var _locked_cell: Vector2i = Vector2i(9999, 9999)
 var _is_room_locked: bool = false
 var _lock_gates: Array[RoomLockGate] = []
+var _boss_merchant_gate: RoomLockGate = null
 
 
 func _ready() -> void:
@@ -211,6 +213,9 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		gen.min_rooms = min_rooms
 		gen.max_rooms = max_rooms
 		layout = gen.generate()
+	# Boss katında, boss'un hemen ardına yalnızca boss yenilince açılan Tüccar odası ekle
+	if level >= MAX_LEVELS:
+		gen.attach_merchant_room(layout)
 
 	_clear()
 	_assign_room_types()
@@ -275,6 +280,7 @@ func _clear() -> void:
 	_locked_cell = Vector2i(9999, 9999)
 	_is_room_locked = false
 	_lock_gates.clear()
+	_boss_merchant_gate = null
 	for c: Node in content.get_children():
 		c.queue_free()
 
@@ -326,7 +332,7 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 	var r: DungeonLayout.Room = layout.get_room(cell)
 	if r == null:
 		return
-	if r.type == DungeonLayout.RoomType.START or r.type == DungeonLayout.RoomType.CHECKPOINT:
+	if r.type == DungeonLayout.RoomType.START or r.type == DungeonLayout.RoomType.CHECKPOINT or r.type == DungeonLayout.RoomType.MERCHANT:
 		_cleared_rooms[cell] = true
 		return
 	# Oyuncu kapı eşiğini güvenle geçip odanın içine girince kapıları kilitle ve düşmanları doğur
@@ -393,28 +399,38 @@ func _lock_room(r: DungeonLayout.Room) -> void:
 	var center: Vector2i = _room_center(r)
 	var boss_room: bool = r.type == DungeonLayout.RoomType.BOSS
 	for nb: Vector2i in r.connections:
-		var dir: Vector2i = nb - r.grid_pos
-		var gate: RoomLockGate = RoomLockGate.new()
-		if dir == Vector2i.UP:
-			gate.configure(Vector2(3 * TILE, TILE), boss_room)
-			gate.position = Vector2(center.x * TILE + TILE * 0.5, (r.rect.position.y - 1) * TILE + TILE * 0.5)
-		elif dir == Vector2i.DOWN:
-			gate.configure(Vector2(3 * TILE, TILE), boss_room)
-			gate.position = Vector2(center.x * TILE + TILE * 0.5, r.rect.end.y * TILE + TILE * 0.5)
-		elif dir == Vector2i.LEFT:
-			gate.configure(Vector2(TILE, 3 * TILE), boss_room)
-			gate.position = Vector2((r.rect.position.x - 1) * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
-		elif dir == Vector2i.RIGHT:
-			gate.configure(Vector2(TILE, 3 * TILE), boss_room)
-			gate.position = Vector2(r.rect.end.x * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
-		else:
-			gate.queue_free()
+		# Boss -> Tüccar kapısı zaten boss yenilene kadar mühürlü (_boss_merchant_gate)
+		if boss_room and layout.has_merchant and nb == layout.merchant_pos and _boss_merchant_gate != null and is_instance_valid(_boss_merchant_gate):
 			continue
-		content.add_child(gate)
-		_lock_gates.append(gate)
+		var gate: RoomLockGate = _create_door_gate(r, nb, boss_room)
+		if gate != null:
+			_lock_gates.append(gate)
 	var cam: GameCamera = GameCamera.get_current(player)
 	if cam != null:
 		cam.add_trauma(0.22)
+
+
+func _create_door_gate(r: DungeonLayout.Room, nb: Vector2i, boss_room: bool) -> RoomLockGate:
+	var center: Vector2i = _room_center(r)
+	var dir: Vector2i = nb - r.grid_pos
+	var gate: RoomLockGate = RoomLockGate.new()
+	if dir == Vector2i.UP:
+		gate.configure(Vector2(3 * TILE, TILE), boss_room)
+		gate.position = Vector2(center.x * TILE + TILE * 0.5, (r.rect.position.y - 1) * TILE + TILE * 0.5)
+	elif dir == Vector2i.DOWN:
+		gate.configure(Vector2(3 * TILE, TILE), boss_room)
+		gate.position = Vector2(center.x * TILE + TILE * 0.5, r.rect.end.y * TILE + TILE * 0.5)
+	elif dir == Vector2i.LEFT:
+		gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+		gate.position = Vector2((r.rect.position.x - 1) * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
+	elif dir == Vector2i.RIGHT:
+		gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+		gate.position = Vector2(r.rect.end.x * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
+	else:
+		gate.queue_free()
+		return null
+	content.add_child(gate)
+	return gate
 
 
 func _unlock_current_room(play_fx: bool) -> void:
@@ -447,6 +463,8 @@ func _assign_room_types() -> void:
 					r.type = DungeonLayout.RoomType.PORTAL
 				continue
 			DungeonLayout.RoomType.CHECKPOINT:
+				continue
+			DungeonLayout.RoomType.MERCHANT:
 				continue
 		r.type = _pick_room_type(r, counts)
 
@@ -483,6 +501,7 @@ func _assign_room_rects() -> void:
 			DungeonLayout.RoomType.CHECKPOINT: size = Vector2i(12, 10)
 			DungeonLayout.RoomType.BOSS: size = Vector2i(24, 16)
 			DungeonLayout.RoomType.PORTAL: size = Vector2i(22, 14)
+			DungeonLayout.RoomType.MERCHANT: size = Vector2i(14, 10)
 			DungeonLayout.RoomType.ARENA: size = Vector2i(rng.randi_range(20, 24), rng.randi_range(13, 16))
 			DungeonLayout.RoomType.HALL: size = Vector2i(22, 14)
 			DungeonLayout.RoomType.STOREROOM: size = Vector2i(rng.randi_range(16, 18), rng.randi_range(11, 12))
@@ -639,20 +658,20 @@ func _populate_rooms() -> void:
 		var c: Vector2 = tile_to_world(_room_center(r))
 		match r.type:
 			DungeonLayout.RoomType.START:
-				# Oyuncu giriş portalından çıkar; sağda yanan kontrol noktası, solda Zindan Tüccarı
+				# Oyuncu giriş portalından çıkar; ilk kontrol noktası otomatik yanar
 				entry_portal = Portal.new()
 				entry_portal.entry = true
 				entry_portal.position = c + Vector2(0, -6)
 				content.add_child(entry_portal)
 				_spawn_checkpoint(c + Vector2(40, 2), true)
-				_spawn_merchant(c + Vector2(-46, 2))
 			DungeonLayout.RoomType.CHECKPOINT:
-				_spawn_checkpoint(c + Vector2(18, 4))
-				_spawn_merchant(c + Vector2(-30, 4))
+				_spawn_checkpoint(c + Vector2(0, 4))
 			DungeonLayout.RoomType.BOSS:
-				_build_boss_room(c)
+				_build_boss_room(r, c)
 			DungeonLayout.RoomType.PORTAL:
 				_build_portal_room(r, c)
+			DungeonLayout.RoomType.MERCHANT:
+				_spawn_merchant(c + Vector2(0, 6))
 			_:
 				_populate_typed_room(r)
 
@@ -670,19 +689,20 @@ func _spawn_merchant(pos: Vector2) -> void:
 	content.add_child(m)
 
 
-func _build_boss_room(c: Vector2) -> void:
+func _build_boss_room(r: DungeonLayout.Room, c: Vector2) -> void:
 	# Boss odasında sığınak/kapak için 4 köşe sütunu
 	for s: Vector2 in [Vector2(-96, -56), Vector2(96, -56), Vector2(-96, 56), Vector2(96, 56)]:
 		_spawn_block(TestBlock.Kind.WALL, c + s, Vector2(16, 24))
+	# Boss'un ardındaki Tüccar odası kapısını boss yenilene kadar mühürle
+	if layout.has_merchant and r.is_connected_to(layout.merchant_pos):
+		_boss_merchant_gate = _create_door_gate(r, layout.merchant_pos, true)
 	var boss: UnseveredBoss = SCN_BOSS_UNSEVERED.instantiate() as UnseveredBoss
 	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
 	boss.defeated.connect(func() -> void:
-		# Boss yenilince beyaz sisin içinden Zindan Tüccarı belirir
-		_spawn_merchant(c + Vector2(0, -34))
-		HitSparks.spawn(content, c + Vector2(0, -44), Color(0.92, 0.96, 1.0), 12)
-		if hud != null:
-			hud.show_message("AYRILMAMIŞLAR PARÇALANDI  -  BÖLÜM 1 TAMAMLANDI", 5.0)
+		if _boss_merchant_gate != null and is_instance_valid(_boss_merchant_gate):
+			_boss_merchant_gate.unlock_and_free(true)
+			_boss_merchant_gate = null
 		game_completed.emit())
 
 
@@ -923,6 +943,8 @@ func _place_gates() -> void:
 		if ta == DungeonLayout.RoomType.BOSS or tb == DungeonLayout.RoomType.BOSS:
 			continue
 		if ta == DungeonLayout.RoomType.PORTAL or tb == DungeonLayout.RoomType.PORTAL:
+			continue
+		if ta == DungeonLayout.RoomType.MERCHANT or tb == DungeonLayout.RoomType.MERCHANT:
 			continue
 		var roll: float = rng.randf()
 		var kind: int = -1

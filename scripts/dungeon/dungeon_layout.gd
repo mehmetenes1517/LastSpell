@@ -4,7 +4,7 @@ extends RefCounted
 
 ## NORMAL: üretici çıktısı (henüz tipsiz). Dungeon bunları ARENA/HALL/... olarak türlere ayırır.
 ## BOSS: en uzak çıkmaz oda. Son seviyede boss, diğerlerinde PORTAL odasına dönüşür.
-enum RoomType { NORMAL, START, CHECKPOINT, BOSS, ARENA, HALL, STOREROOM, PASSAGE, ELITE, PORTAL }
+enum RoomType { NORMAL, START, CHECKPOINT, BOSS, ARENA, HALL, STOREROOM, PASSAGE, ELITE, PORTAL, MERCHANT }
 
 
 class Room:
@@ -26,6 +26,8 @@ var rooms: Dictionary = {}   ## Vector2i -> Room
 var start_pos: Vector2i = Vector2i.ZERO
 var boss_pos: Vector2i = Vector2i.ZERO
 var checkpoint_pos: Vector2i = Vector2i.ZERO
+var has_merchant: bool = false
+var merchant_pos: Vector2i = Vector2i.ZERO
 
 
 func get_room(p: Vector2i) -> Room:

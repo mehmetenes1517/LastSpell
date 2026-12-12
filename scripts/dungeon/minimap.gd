@@ -67,6 +67,7 @@ func _draw() -> void:
 			DungeonLayout.RoomType.CHECKPOINT: icon = Color(1.0, 0.6, 0.2)
 			DungeonLayout.RoomType.BOSS: icon = Color(0.85, 0.15, 0.2)
 			DungeonLayout.RoomType.PORTAL: icon = Color(0.7, 0.35, 1.0)
+			DungeonLayout.RoomType.MERCHANT: icon = Color(0.35, 0.96, 0.92)
 			DungeonLayout.RoomType.ARENA: icon = Color(0.9, 0.3, 0.3); always = false
 			DungeonLayout.RoomType.HALL: icon = Color(0.4, 0.6, 1.0); always = false
 			DungeonLayout.RoomType.STOREROOM: icon = Color(0.8, 0.55, 0.25); always = false
