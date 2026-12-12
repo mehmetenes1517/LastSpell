@@ -290,7 +290,8 @@ func _update_visuals() -> void:
 func hit_by_melee(attacker: Node) -> void:
 	var from: Vector2 = (attacker as Node2D).global_position if attacker is Node2D else global_position
 	var dir: Vector2 = (global_position - from).normalized()
-	var dmg: int = _filter_damage(melee_damage_taken, "melee", dir, attacker)
+	var bonus: int = attacker.get_overdrive_bonus_damage() if (attacker != null and attacker.has_method("get_overdrive_bonus_damage")) else 0
+	var dmg: int = _filter_damage(melee_damage_taken + bonus, "melee", dir, attacker)
 	if dmg < 0:
 		return
 	_take_damage(dmg, dir * knockback_from_melee, "melee", false)

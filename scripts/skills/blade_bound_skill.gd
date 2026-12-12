@@ -252,9 +252,8 @@ class _BladeOverlay extends Node2D:
 		var p_center: Vector2 = skill.owner_player.global_position + Vector2(0, -8)
 		var b_pos: Vector2 = skill.blade_pos
 		var t: float = Time.get_ticks_msec() * 0.012
-		var pulse: float = 0.7 + 0.3 * sin(t)
-		draw_line(p_center, b_pos, Color(0.95, 0.15, 0.18, 0.45 * pulse), 3.0)
-		draw_line(p_center, b_pos, Color(1.0, 0.65, 0.55, 0.85 * pulse), 1.0)
+		var pulse: float = 0.78 + 0.22 * sin(t)
+		ChainDrawer.draw_chain(self, ChainDrawer.RECIPROCANT_CHAIN, p_center, b_pos, Color(1.0, 0.92, 0.92, 0.9 * pulse), 11.0, 6.0)
 
 		var d: Vector2 = skill.blade_dir.normalized()
 		var ortho: Vector2 = d.orthogonal()

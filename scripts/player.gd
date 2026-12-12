@@ -81,8 +81,11 @@ signal warrior_summon_blocked()
 ## Savaşçı donmuş bedenden en fazla bu kadar uzaklaşabilir (piksel)
 @export var tether_range: float = 140.0
 ## Savaşçı bedenden çıkarken baktığı yöne bu hızla fırlar
-@export var emerge_push: float = 160.0
-@export var emerge_fade_time: float = 0.22
+@export var emerge_push: float = 230.0
+@export var emerge_fade_time: float = 0.20
+
+const SFX_RIPOUT: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
+const SFX_YANK: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
 
 var form: Form = Form.WIZARD
 var facing: Vector2 = Vector2.DOWN
@@ -114,6 +117,18 @@ var held_by: Node = null
 var _pull_target: Vector2 = Vector2.ZERO
 var _pull_time: float = 0.0
 var _emerge_tween: Tween
+var _emerge_trail_timer: float = 0.0
+var _yanking_back: bool = false
+var _yank_t: float = 0.0
+var _yank_duration: float = 0.11
+var _yank_start: Vector2 = Vector2.ZERO
+var _yank_end: Vector2 = Vector2.ZERO
+var _betrayal_active: bool = false
+var _betrayal_t: float = 0.0
+var _betrayal_duration: float = 0.22
+var _betrayal_start: Vector2 = Vector2.ZERO
+var _betrayal_target: Vector2 = Vector2.ZERO
+var _overdrive_aura: PvfxBurst = null
 var _attack_flash: float = 0.0
 
 ## Ölünce / R'ye basınca dönülecek nokta (seviyenin başlangıcı veya son yakılan kontrol noktası)
@@ -161,6 +176,42 @@ func _ready() -> void:
 	health_changed.emit(health, max_health)
 	_emit_stamina(true)
 	gold_changed.emit(gold)
+	_setup_overdrive_aura()
+
+
+func _setup_overdrive_aura() -> void:
+	_overdrive_aura = PvfxBurst.new()
+	_overdrive_aura.sheet = PvfxBurst.TEX_BERSERK
+	_overdrive_aura.frame_size = Vector2(56, 64)
+	_overdrive_aura.pivot = Vector2(28, 61)
+	_overdrive_aura.frame_count = 16
+	_overdrive_aura.fps = 18.0
+	_overdrive_aura.looping = true
+	_overdrive_aura.scale_mult = 0.82
+	_overdrive_aura.tint = Color(1.0, 0.72, 0.78, 0.72)
+	_overdrive_aura.z_index = -1
+	_overdrive_aura.visible = false
+	add_child(_overdrive_aura)
+
+
+func is_overdrive() -> bool:
+	return form == Form.WARRIOR and darkness >= darkness_max * 0.55
+
+
+func overdrive_ratio() -> float:
+	if form != Form.WARRIOR:
+		return 0.0
+	return clampf((darkness / maxf(darkness_max, 1.0) - 0.50) / 0.50, 0.0, 1.0)
+
+
+func get_overdrive_bonus_damage() -> int:
+	return 1 if is_overdrive() else 0
+
+
+func get_frozen_body_danger() -> float:
+	if _frozen_mage != null and is_instance_valid(_frozen_mage):
+		return _frozen_mage.danger_intensity
+	return 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -177,12 +228,23 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	# %100 Yozlaşma İhaneti: Overn dönüp kendi Büyücüsüne saldırır!
+	if _betrayal_active:
+		_process_betrayal(delta)
+		return
+
+	# Şiddetli geri çekilme (Yank-Back): bağ aniden gerilip Overn'i ekran boyunca bedene çeker!
+	if _yanking_back:
+		_process_yank_back(delta)
+		return
+
 	if controls_locked:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_update_sprites()
 		return
 
+	_emerge_trail_timer = maxf(_emerge_trail_timer - delta, 0.0)
 	_process_input(delta)
 	_apply_hold_and_pull(delta)
 
@@ -205,8 +267,8 @@ func _physics_process(delta: float) -> void:
 ## Düşmanlar çağırır. from_pos: vuranın konumu (geri savrulma yönü için).
 ## knockback=false: savrulma yok (ör. sis bulutu, donmuş bedene sarılma)
 func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void:
-	# Dash sırasında dokunulmazsın
-	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0:
+	# Dash, şiddetli Yank-Back veya İhanet atılışı sırasında dokunulmazsın
+	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0 or _yanking_back or _betrayal_active:
 		return
 	health = maxi(health - amount, 0)
 	_invuln_timer = invulnerable_time
@@ -330,11 +392,21 @@ func _update_sprites() -> void:
 			mage_sprite.modulate = Color(0.72 + 0.22 * pulse, 0.52, 0.92)
 		elif _emerge_tween == null or not _emerge_tween.is_running():
 			mage_sprite.modulate = Color.WHITE
+		if _overdrive_aura != null:
+			_overdrive_aura.visible = false
 	else:
 		_is_casting = false
 		warrior_sprite.offset.x = WARRIOR_X_OFFSET[dir_name]
 		if not _is_attacking:
 			_play_if_changed(warrior_sprite, _move_anim(warrior_sprite, moving, fast, dir_name))
+		var od: float = overdrive_ratio()
+		if _overdrive_aura != null:
+			_overdrive_aura.visible = is_overdrive() or _betrayal_active
+			_overdrive_aura.scale_mult = lerpf(0.78, 1.05, od)
+		if _emerge_tween == null or not _emerge_tween.is_running():
+			var grow: float = lerpf(1.0, 1.28, od)
+			warrior_sprite.scale = Vector2(grow, grow)
+			warrior_sprite.modulate = Color(1.0 + od * 0.22, 1.0 - od * 0.48, 1.0 - od * 0.54)
 	_apply_run_pose(mage_sprite if is_wizard else warrior_sprite, fast, dashing)
 
 
@@ -387,16 +459,18 @@ func _process_input(delta: float) -> void:
 		if _dash_timer > 0.0:
 			velocity = _dash_dir * _dash_speed()
 			return
-	# Shift basılı + hareket = koşu (stamina harcar)
-	_sprinting = holding_sprint and input_dir != Vector2.ZERO and not _exhausted[form] and _stamina[form] > 0.0
+	# Shift basılı + hareket = koşu (çevrede düşman yoksa stamina düşmez!)
+	var in_combat: bool = has_enemies_nearby()
+	_sprinting = holding_sprint and input_dir != Vector2.ZERO and (not in_combat or (not _exhausted[form] and _stamina[form] > 0.0))
 	var speed: float = _current_speed()
 	if _sprinting:
 		speed *= sprint_multiplier
-		_stamina[form] = maxf(_stamina[form] - _sprint_drain() * delta, 0.0)
-		_regen_wait[form] = regen_delay
-		if _stamina[form] <= 0.0:
-			_exhausted[form] = true
-			_sprinting = false
+		if in_combat:
+			_stamina[form] = maxf(_stamina[form] - _sprint_drain() * delta, 0.0)
+			_regen_wait[form] = regen_delay
+			if _stamina[form] <= 0.0:
+				_exhausted[form] = true
+				_sprinting = false
 	velocity = input_dir * speed
 	if input_dir != Vector2.ZERO:
 		_set_facing(input_dir)
@@ -437,15 +511,86 @@ func _process_darkness(delta: float) -> void:
 
 
 func _trigger_corruption_overload() -> void:
+	if _betrayal_active:
+		return
 	darkness_locked = true
 	darkness_lock_changed.emit(true)
-	_return_to_mage()
 	warrior_time_up.emit()
-	# Yozlaşma taşması geri tepme cezası (dokunulmazlık/dash atlatmadan uygula)
-	if not is_dead and corruption_penalty_damage > 0:
+	# %100 YOZLAŞMA İHANETİ: Overn dönüp kendi donmuş Büyücüsüne saldırır!
+	if _frozen_mage != null and is_instance_valid(_frozen_mage):
+		_betrayal_active = true
+		_betrayal_t = 0.0
+		_betrayal_start = global_position
+		_betrayal_target = _frozen_mage.global_position
+		var to_body: Vector2 = (_betrayal_target - _betrayal_start).normalized()
+		if to_body.length_squared() > 0.01:
+			face_aim_dir(to_body)
+		velocity = Vector2.ZERO
+		_knockback = Vector2.ZERO
+		_yanking_back = false
+		Sfx.play_at(self, global_position, SFX_RIPOUT, -1.0, 0.03, 0.44)
+		var cam: GameCamera = GameCamera.get_current(self)
+		if cam != null:
+			cam.add_trauma(0.55)
+			cam.hitstop(0.08, 0.12)
+		return
+	_finish_betrayal(global_position)
+
+
+func _process_betrayal(delta: float) -> void:
+	_betrayal_t += delta / maxf(_betrayal_duration, 0.08)
+	var k: float = clampf(_betrayal_t, 0.0, 1.0)
+	var target_pos: Vector2 = _frozen_mage.global_position if (_frozen_mage != null and is_instance_valid(_frozen_mage)) else _betrayal_target
+	# İlk %30 anlık dönüp gerilme, kalan %70'te Büyücüye şiddetli kızıl atılış!
+	if k > 0.25:
+		var lunge_k: float = clampf((k - 0.25) / 0.75, 0.0, 1.0)
+		var ease_k: float = lunge_k * lunge_k
+		global_position = _betrayal_start.lerp(target_pos, ease_k)
+		_spawn_afterimage()
+	_update_sprites()
+	queue_redraw()
+	if _betrayal_t >= 1.0:
+		_finish_betrayal(target_pos)
+
+
+func _finish_betrayal(body_pos: Vector2) -> void:
+	_betrayal_active = false
+	_betrayal_t = 0.0
+	var strike_dir: Vector2 = (body_pos - _betrayal_start).normalized()
+	if strike_dir == Vector2.ZERO:
+		strike_dir = Vector2.DOWN
+	global_position = body_pos
+	if _frozen_mage != null and is_instance_valid(_frozen_mage):
+		_frozen_mage.queue_free()
+	_frozen_mage = null
+	reset_physics_interpolation()
+	velocity = Vector2.ZERO
+	_knockback = Vector2.ZERO
+	_is_attacking = false
+	form = Form.WIZARD
+	_attack_timer = 0.0
+	warrior_sprite.scale = Vector2.ONE
+	warrior_sprite.modulate = Color.WHITE
+	form_changed.emit(form)
+	_play_emerge_fx()
+
+	# Kendi kargısı Büyücünün göğsünden geçer (blood-slash + blood-nova + slow-mo!)
+	PvfxBurst.spawn_blood_slash(get_parent(), body_pos + Vector2(0, -10), strike_dir, 0.95)
+	PvfxBurst.spawn_blood_nova(get_parent(), body_pos + Vector2(0, -10), 0.92)
+	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -10), Color(1.0, 0.14, 0.2), 14)
+	Sfx.play_at(self, body_pos, SFX_RIPOUT, 1.0, 0.02, 0.42)
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.add_trauma(0.95)
+		cam.kick(strike_dir, 240.0)
+		cam.hitstop(0.24, 0.08)
+
+	# Ağır ihanet hasarı (can <= 2 ise Overn Yaşlı Büyücüyü öldürür!)
+	if not is_dead:
 		_invuln_timer = 0.0
 		_dash_timer = 0.0
-		take_damage(corruption_penalty_damage, global_position, false)
+		var dmg: int = maxi(corruption_penalty_damage + 1, 2)
+		take_damage(dmg, body_pos - strike_dir * 20.0, true)
 
 
 func _clear_darkness_lock() -> void:
@@ -526,11 +671,33 @@ func _emit_stamina(force: bool = false) -> void:
 		stamina_changed.emit(v, _stamina_max_for(form))
 
 
+## Çevrede (aynı odada veya 220px içinde) hayatta düşman var mı? Yoksa stamina harcanmaz!
+func has_enemies_nearby() -> bool:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return false
+	var d: Dungeon = tree.get_first_node_in_group("dungeon") as Dungeon
+	var my_cell: Vector2i = d.world_to_cell(global_position) if d != null else Vector2i.ZERO
+	for n: Node in tree.get_nodes_in_group("enemy"):
+		var e: Node2D = n as Node2D
+		if e == null or not is_instance_valid(e):
+			continue
+		if e.has_method("is_alive") and not e.is_alive():
+			continue
+		if d != null:
+			if d.world_to_cell(e.global_position) == my_cell:
+				return true
+		elif global_position.distance_to(e.global_position) <= 220.0:
+			return true
+	return false
+
+
 ## Harcama beklemesi bitince her iki havuz da (donmuş beden dahil) dolar
 func _update_stamina(delta: float) -> void:
+	var combat_sprint: bool = _sprinting and has_enemies_nearby()
 	for f: Form in [Form.WIZARD, Form.WARRIOR]:
 		var maxv: float = _stamina_max_for(f)
-		if not (f == form and _sprinting):
+		if not (f == form and combat_sprint):
 			_regen_wait[f] = maxf(_regen_wait[f] - delta, 0.0)
 			if _regen_wait[f] <= 0.0:
 				_stamina[f] = minf(_stamina[f] + _regen_for(f) * delta, maxv)
@@ -545,10 +712,12 @@ func _try_dash() -> void:
 	# Sarılırken dash atılamaz
 	if held_by != null and is_instance_valid(held_by) and form == Form.WIZARD:
 		return
-	if _stamina[form] < _dash_cost():
-		return
-	_stamina[form] -= _dash_cost()
-	_regen_wait[form] = regen_delay
+	var in_combat: bool = has_enemies_nearby()
+	if in_combat:
+		if _stamina[form] < _dash_cost():
+			return
+		_stamina[form] -= _dash_cost()
+		_regen_wait[form] = regen_delay
 	_dash_dir = facing
 	_dash_timer = _dash_duration()
 	_dash_cd = _dash_duration() + dash_cooldown
@@ -562,13 +731,16 @@ func _try_dash() -> void:
 	_emit_stamina(true)
 
 
-## Koşu tozu ve dash artçı görüntüleri
+## Koşu tozu ve dash/rip-out artçı görüntüleri
 func _update_movement_fx(delta: float) -> void:
 	_fx_timer -= delta
 	if _fx_timer > 0.0:
 		return
-	if _dash_timer > 0.0:
-		_fx_timer = 0.035
+	if _dash_timer > 0.0 or _emerge_trail_timer > 0.0:
+		_fx_timer = 0.032
+		_spawn_afterimage()
+	elif is_overdrive() and velocity.length() > 1.0:
+		_fx_timer = 0.055
 		_spawn_afterimage()
 	elif _sprinting and velocity.length() > 1.0:
 		_fx_timer = 0.09
@@ -608,7 +780,7 @@ func _spawn_afterimage() -> void:
 
 func _current_speed() -> float:
 	if form == Form.WARRIOR:
-		return warrior_speed
+		return warrior_speed * (1.22 if is_overdrive() else 1.0)
 	return wizard_speed * (corruption_slow_mult if darkness_locked else 1.0)
 
 
@@ -649,9 +821,12 @@ func _release_warrior() -> void:
 			cam_reject.add_trauma(0.14)
 		return
 	_is_casting = false
+	var burst_dir: Vector2 = get_aim_dir()
+	face_aim_dir(burst_dir)
+	var body_pos: Vector2 = global_position
 	_frozen_mage = FrozenMage.new()
 	_frozen_mage.setup(_facing_name(), MAGE_X_OFFSET[_facing_name()], mage_sprite.frame)
-	_frozen_mage.global_position = global_position
+	_frozen_mage.global_position = body_pos
 	_frozen_mage.link_target = self
 	_frozen_mage.max_range = tether_range
 	get_parent().add_child(_frozen_mage)
@@ -660,22 +835,68 @@ func _release_warrior() -> void:
 	form = Form.WARRIOR
 	_attack_timer = 0.0
 	form_changed.emit(form)
-	# Bedenden dışarı fırlama + görünür olma
-	_knockback = facing * emerge_push
+	# Şiddetli göğüs yırtılışı (Rip-Out): fırlama + kızıl iz + patlama + hitstop + çığlık
+	_knockback = burst_dir * emerge_push
+	_emerge_trail_timer = 0.24
 	_play_emerge_fx()
+	RipoutBurstFx.spawn(get_parent(), body_pos + Vector2(0, -12), false)
+	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -12), Color(1.0, 0.28, 0.32), 10)
+	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -12), Color(0.6, 1.0, 1.0), 6)
+	Sfx.play_at(self, body_pos, SFX_RIPOUT, -2.0, 0.04, 0.56)
+	Sfx.play_at(self, body_pos, SFX_YANK, -5.0, 0.04, 1.3)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
-		cam.add_trauma(0.3)
-		cam.kick(facing, 80.0)
+		cam.add_trauma(0.58)
+		cam.kick(burst_dir, 175.0)
+		cam.hitstop(0.055, 0.06)
 
 
-## Savaşçı donmuş bedene geri döner; kontrol büyücüye geçer (büyücünün durduğu yerde).
+## Savaşçı donmuş bedene şiddetle geri çekilir (Yank-Back): bağ gerilip Overn'i ekran boyunca çeker!
 func _return_to_mage() -> void:
+	if _yanking_back:
+		return
+	if _frozen_mage == null or not is_instance_valid(_frozen_mage):
+		_finish_yank_back(global_position)
+		return
+	_yank_start = global_position
+	_yank_end = _frozen_mage.global_position
+	if _yank_start.distance_to(_yank_end) < 10.0:
+		_finish_yank_back(_yank_end)
+		return
+	_yanking_back = true
+	_yank_t = 0.0
+	_is_attacking = false
+	velocity = Vector2.ZERO
+	_knockback = Vector2.ZERO
+	Sfx.play_at(self, global_position, SFX_YANK, -3.5, 0.04, 1.45)
+	var yank_dir: Vector2 = (_yank_end - _yank_start).normalized()
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.add_trauma(0.26)
+		cam.kick(yank_dir, 110.0)
+
+
+func _process_yank_back(delta: float) -> void:
+	_yank_t += delta / maxf(_yank_duration, 0.04)
+	var k: float = clampf(_yank_t, 0.0, 1.0)
+	# Hızlanan kırbaç çekişi (cubic ease-in)
+	var ease_k: float = k * k * (2.2 - 1.2 * k)
+	var target_pos: Vector2 = _frozen_mage.global_position if (_frozen_mage != null and is_instance_valid(_frozen_mage)) else _yank_end
+	global_position = _yank_start.lerp(target_pos, ease_k)
+	_spawn_afterimage()
+	_update_sprites()
+	queue_redraw()
+	if _yank_t >= 1.0:
+		_finish_yank_back(target_pos)
+
+
+func _finish_yank_back(body_pos: Vector2) -> void:
+	_yanking_back = false
+	_yank_t = 0.0
+	global_position = body_pos
 	if _frozen_mage != null and is_instance_valid(_frozen_mage):
-		global_position = _frozen_mage.global_position
 		_frozen_mage.queue_free()
 	_frozen_mage = null
-	# Işınlanma: interpolation eski yerden kaydırmasın. Kamera ise kayarak gelsin (snap yok).
 	reset_physics_interpolation()
 	velocity = Vector2.ZERO
 	_knockback = Vector2.ZERO
@@ -684,9 +905,39 @@ func _return_to_mage() -> void:
 	_attack_timer = 0.0
 	form_changed.emit(form)
 	_play_emerge_fx()
+
+	RipoutBurstFx.spawn(get_parent(), body_pos + Vector2(0, -12), true)
+	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -12), Color(0.65, 1.0, 1.0), 10)
+	Sfx.play_at(self, body_pos, SFX_RIPOUT, -4.0, 0.04, 1.25)
+
+	# Son saniye kurtarışı (Snap-Recall Shock): donmuş bedene yaklaşan düşmanları savurur!
+	var close_call_hits: int = 0
+	for n: Node in get_tree().get_nodes_in_group("enemy"):
+		var e: Node2D = n as Node2D
+		if e == null or not is_instance_valid(e):
+			continue
+		if e.has_method("is_alive") and not e.is_alive():
+			continue
+		var d: float = body_pos.distance_to(e.global_position)
+		if d <= 46.0:
+			var push_dir: Vector2 = (e.global_position - body_pos).normalized()
+			if push_dir == Vector2.ZERO:
+				push_dir = Vector2.DOWN
+			if e.has_method("take_skill_damage"):
+				e.take_skill_damage(1, push_dir * 210.0, "yank_shock", self)
+			close_call_hits += 1
+
 	var cam: GameCamera = GameCamera.get_current(self)
-	if cam != null:
-		cam.add_trauma(0.15)
+	if close_call_hits > 0:
+		# BÜYÜK RİSK / BÜYÜK ÖDÜL: Bedeni son anda kurtardın -> Stamina + Karanlık iadesi!
+		_stamina[Form.WIZARD] = minf(_stamina[Form.WIZARD] + 20.0, mage_stamina_max)
+		_emit_stamina(true)
+		drain_darkness(18.0)
+		if cam != null:
+			cam.add_trauma(0.55)
+			cam.hitstop(0.06, 0.1)
+	elif cam != null:
+		cam.add_trauma(0.28)
 
 
 func _clear_frozen_mage() -> void:
@@ -711,12 +962,12 @@ func attack() -> void:
 	if _attack_timer > 0.0:
 		return
 	if form == Form.WARRIOR:
-		_attack_timer = melee_cooldown
+		_attack_timer = melee_cooldown * (0.76 if is_overdrive() else 1.0)
 		_do_melee()
 	else:
 		# Lore uyumlu: Eski dünya ateş/buz/rüzgar küreleri Hollow'lara işlemez -> Hollow Ruh Bağı!
 		if hollow_skills != null and hollow_skills.use_wizard_primary():
-			_attack_timer = 0.25
+			_attack_timer = 0.14
 
 
 func _do_melee() -> void:
@@ -724,6 +975,8 @@ func _do_melee() -> void:
 	face_aim_dir(aim)
 	melee_hitbox.position = Vector2(0, -5) + aim * melee_reach
 	SlashArc.spawn(get_parent(), global_position + Vector2(0, -8), aim, _slash_flip)
+	if is_overdrive():
+		PvfxBurst.spawn_blood_slash(get_parent(), global_position + Vector2(0, -8) + aim * 12.0, aim, 0.65)
 	_slash_flip = -_slash_flip
 	_attack_flash = melee_active_time
 	_is_attacking = true
@@ -818,6 +1071,8 @@ func play_attack_animation() -> void:
 
 
 func spend_stamina(cost: float) -> bool:
+	if not has_enemies_nearby():
+		return true
 	if _stamina[form] < cost:
 		return false
 	_stamina[form] -= cost
@@ -965,6 +1220,11 @@ func respawn() -> void:
 	_dash_timer = 0.0
 	_dash_cd = 0.0
 	_sprinting = false
+	_yanking_back = false
+	_betrayal_active = false
+	_emerge_trail_timer = 0.0
+	if _overdrive_aura != null:
+		_overdrive_aura.visible = false
 	_clear_frozen_mage()
 	global_position = respawn_point
 	velocity = Vector2.ZERO

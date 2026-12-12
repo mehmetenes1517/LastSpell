@@ -75,8 +75,8 @@ func _sync_passives_and_hint() -> void:
 	if soul_tether != null:
 		var lv_t: int = maxi(1, grimoire.get_spell_level("soul_tether"))
 		soul_tether.shatter_enabled = grimoire.is_unlocked("tether_shatter")
-		soul_tether.pair_duration = 7.0 + float(lv_t - 1) * 1.5 + (4.0 if res_on else 0.0)
-		soul_tether.cast_range = 175.0 + float(lv_t - 1) * 12.0
+		soul_tether.pair_duration = 10.0 + float(lv_t - 1) * 1.5 + (4.0 if res_on else 0.0)
+		soul_tether.cast_range = 220.0 + float(lv_t - 1) * 14.0
 		soul_tether.mark_darkness_drain = 16.0 + float(lv_t - 1) * 4.0
 		soul_tether.mark_bonus_damage = (2 if lv_t >= 4 else 1) + (1 if res_on else 0)
 	if hollow_husk != null:

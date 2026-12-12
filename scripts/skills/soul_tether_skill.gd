@@ -1,43 +1,50 @@
 class_name SoulTetherSkill
 extends SkillBase
-## Yaşlı Büyücü Birincil Hollow Yeteneği (LMB): RUH BAĞI (Soul Tether)
-## Lore uyumlu: Eski dünya ateş/buz/rüzgar mermisi atmaz — asadan hedefe anlık soluk bir ruh bağı uzatır.
-## - Büyülü engele vurursa engeli çözer.
-## - 1. düşmanı Hollow İşareti ile mühürler (Overn vurunca +1 hasar ve Karanlık azaltır).
-## - 2. düşmanı bağlar -> birine vurulan hasar diğerine %100 yansır ve StillWitness'ın kalkanını DELİP GEÇER!
+## Yaşlı Büyücü Birincil Hollow Yeteneği (LMB): RUH BAĞI (Multi-Link Domino Soul Chain)
+## - Sandık/vazo ve büyülü engelleri anında kırar/çözer.
+## - Düşmanları art arda zincirler (1 -> 2 -> 3 -> ... -> 32!).
+## - Overn zincirdeki HERHANGİ bir düşmana vurduğunda hasar tüm zincir boyunca domino etkisiyle
+##   patlayarak ilerler (pop-pop-pop-POP!), "xN CHAIN" sayacını büyütür ve son halkada slow-mo patlatır!
 
-@export var cast_range: float = 175.0
-@export var cursor_snap_radius: float = 36.0
-@export var max_tether_distance: float = 360.0
-@export var single_mark_duration: float = 5.0
-@export var pair_duration: float = 7.0
+const SFX_CHAIN: AudioStream = preload("res://Assets/Animations/SUP_Idle_Lament.wav")
+const SFX_POP: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
+const SFX_FINALE: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
+
+@export var cast_range: float = 220.0
+@export var cursor_snap_radius: float = 48.0
+@export var max_tether_distance: float = 440.0
+@export var max_chain_links: int = 32
+@export var single_mark_duration: float = 7.0
+@export var pair_duration: float = 10.0
 @export var mark_bonus_damage: int = 1
 @export var mark_darkness_drain: float = 16.0
-@export var tether_kill_darkness_drain: float = 26.0
+@export var tether_kill_darkness_drain: float = 14.0
 
+var anchors: Array[Node2D] = []
+## Geriye dönük uyumluluk (HUD / dış erişimler için ilk 2 halka)
 var anchor_a: Node2D = null
 var anchor_b: Node2D = null
 var shatter_enabled: bool = false
 var _tether_timer: float = 0.0
+var _cascading: bool = false
 
 var _overlay: _TetherOverlay = null
 var _pulse_flash: float = 0.0
 var _lash_from: Vector2 = Vector2.ZERO
 var _lash_to: Vector2 = Vector2.ZERO
 var _lash_age: float = 99.0
-var _lash_extend_time: float = 0.08
-var _lash_hold_time: float = 0.14
-var _lash_fade_time: float = 0.42
-var _break_from: Vector2 = Vector2.ZERO
-var _break_to: Vector2 = Vector2.ZERO
-var _break_alpha: float = 0.0
+var _lash_extend_time: float = 0.06
+var _lash_hold_time: float = 0.10
+var _lash_fade_time: float = 0.30
+var _break_segments: Array[Dictionary] = []   ## { "from": Vector2, "to": Vector2, "alpha": float }
+var _cascade_flashes: Array[Dictionary] = []  ## { "from": Vector2, "to": Vector2, "alpha": float }
 var _shatter_pos: Vector2 = Vector2.ZERO
 var _shatter_alpha: float = 0.0
-var _shatter_radius: float = 52.0
+var _shatter_radius: float = 56.0
 
 
 func _on_setup() -> void:
-	cooldown = 0.35
+	cooldown = 0.14
 	_ensure_overlay()
 
 
@@ -58,15 +65,36 @@ func _ensure_overlay() -> void:
 func _on_tick(delta: float) -> void:
 	_pulse_flash = maxf(_pulse_flash - delta * 2.8, 0.0)
 	_lash_age += delta
-	_break_alpha = maxf(_break_alpha - delta * 2.4, 0.0)
 	_shatter_alpha = maxf(_shatter_alpha - delta * 3.4, 0.0)
-	if anchor_a != null:
+	_decay_segment_fx(_break_segments, delta * 2.6)
+	_decay_segment_fx(_cascade_flashes, delta * 4.5)
+	if not anchors.is_empty() and not _cascading:
 		_tether_timer -= delta
 		if _tether_timer <= 0.0:
 			_trigger_break_and_clear()
 	_validate_anchors()
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.queue_redraw()
+
+
+func _decay_segment_fx(list: Array[Dictionary], amount: float) -> void:
+	var i: int = list.size() - 1
+	while i >= 0:
+		var a: float = float(list[i].get("alpha", 0.0)) - amount
+		if a <= 0.0:
+			list.remove_at(i)
+		else:
+			list[i]["alpha"] = a
+		i -= 1
+
+
+func get_chain_count() -> int:
+	return anchors.size()
+
+
+func _sync_compat_anchors() -> void:
+	anchor_a = anchors[0] if anchors.size() >= 1 else null
+	anchor_b = anchors[1] if anchors.size() >= 2 else null
 
 
 func _execute() -> bool:
@@ -78,13 +106,17 @@ func _execute() -> bool:
 	var origin: Vector2 = owner_player.global_position + Vector2(0, -10) + aim * 6.0
 	var cam: GameCamera = GameCamera.get_current(owner_player)
 
-	# 1) Önce fare imlecinin yakınındaki / 360° nişan konisindeki düşmanı bul
+	# 1) Önce fare imlecinin yakınındaki / 360° nişan konisindeki HENÜZ ZİNCİRLENMEMİŞ düşmanı bul
 	var enemy_target: Node2D = _find_enemy_by_cursor(origin, aim, mouse_pos)
 	if enemy_target != null:
+		var lash_start: Vector2 = _anchor_pos(anchors[anchors.size() - 1]) if not anchors.is_empty() and is_instance_valid(anchors[anchors.size() - 1]) else origin
 		_trigger_lash_visual(origin, _anchor_pos(enemy_target))
 		_bind_target(enemy_target)
+		if anchors.size() >= 2:
+			_cascade_flashes.append({ "from": lash_start, "to": _anchor_pos(enemy_target), "alpha": 0.9 })
+		Sfx.play_at(owner_player, _anchor_pos(enemy_target), SFX_CHAIN, -9.0, 0.03, clampf(1.25 + float(anchors.size()) * 0.05, 1.2, 2.2))
 		if cam != null:
-			cam.kick(-aim, 65.0)
+			cam.kick(-aim, 55.0)
 		return true
 
 	# 2) İmleç altındaki kırılabilir sandık/vazo (CRATE) varsa anında kır
@@ -115,10 +147,48 @@ func _execute() -> bool:
 		return true
 
 	# 4) Boşa atışta fare yönüne uzanıp yumuşakça sönen ruh ipliği
-	_trigger_lash_visual(origin, origin + aim * (cast_range * 0.7))
+	_trigger_lash_visual(origin, origin + aim * (cast_range * 0.65))
 	if cam != null:
-		cam.kick(-aim, 35.0)
+		cam.kick(-aim, 30.0)
 	return true
+
+
+## Odadaki tüm canlı düşmanları en yakın komşu sırasıyla tek bir devasa zincire bağlar (Fragman / F6)
+func chain_all_in_room() -> int:
+	if owner_player == null:
+		return 0
+	_ensure_overlay()
+	_validate_anchors()
+	var pool: Array[Node2D] = []
+	for n: Node in get_tree().get_nodes_in_group("enemy"):
+		var e: Node2D = n as Node2D
+		if e == null or not is_instance_valid(e) or not _is_target_alive(e):
+			continue
+		if anchors.has(e):
+			continue
+		if not is_in_same_room(owner_player.global_position, e.global_position):
+			continue
+		pool.append(e)
+	if pool.is_empty():
+		return anchors.size()
+
+	var cur_pos: Vector2 = _anchor_pos(anchors[anchors.size() - 1]) if not anchors.is_empty() else owner_player.global_position
+	while not pool.is_empty() and anchors.size() < max_chain_links:
+		var best_i: int = 0
+		var best_d: float = INF
+		for i: int in pool.size():
+			var d: float = cur_pos.distance_squared_to(pool[i].global_position)
+			if d < best_d:
+				best_d = d
+				best_i = i
+		var picked: Node2D = pool[best_i]
+		pool.remove_at(best_i)
+		var prev_p: Vector2 = cur_pos
+		_bind_target(picked)
+		cur_pos = _anchor_pos(picked)
+		_cascade_flashes.append({ "from": prev_p, "to": cur_pos, "alpha": 1.0 })
+	Sfx.play_at(owner_player, owner_player.global_position, SFX_CHAIN, -5.0, 0.04, 1.45)
+	return anchors.size()
 
 
 func _trigger_lash_visual(from_p: Vector2, to_p: Vector2) -> void:
@@ -128,18 +198,16 @@ func _trigger_lash_visual(from_p: Vector2, to_p: Vector2) -> void:
 
 
 func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) -> Node2D:
-	# Öncelik 1: İmlecin tam üstündeki / çok yakınındaki aynı odadaki HENÜZ BAĞLANMAMIŞ düşman
+	# Öncelik 1: İmlecin üstündeki / yakınındaki aynı odadaki HENÜZ ZİNCİRLENMEMİŞ düşman
 	var cursor_best: Node2D = null
 	var cursor_dist: float = cursor_snap_radius
 	for n: Node in get_tree().get_nodes_in_group("enemy"):
 		var enemy: Node2D = n as Node2D
 		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
 			continue
-		if enemy == anchor_a or enemy == anchor_b:
+		if anchors.has(enemy):
 			continue
 		if not is_in_same_room(owner_player.global_position, enemy.global_position):
-			continue
-		if anchor_a != null and is_instance_valid(anchor_a) and not is_in_same_room(anchor_a.global_position, enemy.global_position):
 			continue
 		var target_p: Vector2 = _anchor_pos(enemy)
 		if origin.distance_to(target_p) > cast_range:
@@ -153,18 +221,16 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 	if cursor_best != null:
 		return cursor_best
 
-	# Öncelik 2: 360° fare yönündeki konideki aynı odadaki HENÜZ BAĞLANMAMIŞ en iyi düşman
+	# Öncelik 2: 360° fare yönündeki konideki aynı odadaki HENÜZ ZİNCİRLENMEMİŞ en iyi düşman
 	var best: Node2D = null
 	var best_score: float = INF
 	for n: Node in get_tree().get_nodes_in_group("enemy"):
 		var enemy: Node2D = n as Node2D
 		if enemy == null or not is_instance_valid(enemy) or not _is_target_alive(enemy):
 			continue
-		if enemy == anchor_a or enemy == anchor_b:
+		if anchors.has(enemy):
 			continue
 		if not is_in_same_room(owner_player.global_position, enemy.global_position):
-			continue
-		if anchor_a != null and is_instance_valid(anchor_a) and not is_in_same_room(anchor_a.global_position, enemy.global_position):
 			continue
 		var target_p: Vector2 = _anchor_pos(enemy)
 		var to_e: Vector2 = target_p - origin
@@ -172,7 +238,7 @@ func _find_enemy_by_cursor(origin: Vector2, dir: Vector2, mouse_pos: Vector2) ->
 		if dist > cast_range or dist < 1.0:
 			continue
 		var dot: float = dir.dot(to_e / dist)
-		if dot < 0.72:
+		if dot < 0.70:
 			continue
 		var wall_hit: Dictionary = _raycast_world(origin, target_p)
 		if not wall_hit.is_empty() and wall_hit.get("collider") != enemy:
@@ -211,34 +277,22 @@ func _raycast_world(from_p: Vector2, to_p: Vector2) -> Dictionary:
 
 func _bind_target(target: Node2D) -> void:
 	_validate_anchors()
-	if anchor_a == null:
-		_bind_anchor_a(target)
-	elif anchor_a == target:
+	if anchors.has(target):
 		_pulse_flash = 0.9
-	elif anchor_b == null:
-		_bind_anchor_b(target)
-	else:
-		_disconnect_enemy(anchor_a)
-		anchor_a = anchor_b
-		anchor_b = null
-		_bind_anchor_b(target)
+		return
+	if anchors.size() >= max_chain_links:
+		var oldest: Node2D = anchors[0]
+		_disconnect_enemy(oldest)
+		anchors.remove_at(0)
+	anchors.append(target)
+	_connect_enemy(target)
+	_tether_timer = pair_duration if anchors.size() >= 2 else single_mark_duration
+	_sync_compat_anchors()
 	_pulse_flash = 1.0
 	var cam: GameCamera = GameCamera.get_current(owner_player)
 	if cam != null:
-		cam.add_trauma(0.32 if anchor_b != null else 0.18)
+		cam.add_trauma(0.24 if anchors.size() >= 2 else 0.14)
 	state_changed.emit()
-
-
-func _bind_anchor_a(target: Node2D) -> void:
-	anchor_a = target
-	_tether_timer = single_mark_duration
-	_connect_enemy(target)
-
-
-func _bind_anchor_b(target: Node2D) -> void:
-	anchor_b = target
-	_tether_timer = pair_duration
-	_connect_enemy(target)
 
 
 func _connect_enemy(target: Node2D) -> void:
@@ -258,46 +312,135 @@ func _disconnect_enemy(target: Node2D) -> void:
 
 
 func _on_linked_enemy_damaged(enemy: Node2D, amount: int, source: String) -> void:
-	if source == "tether_mirror":
+	if source == "tether_mirror" or _cascading:
 		return
 	var is_overn_hit: bool = source == "melee" or source == "blade_bound" or source == "blade_bound_throw" or source == "reaper_whirl"
-	var other: Node2D = _get_partner(enemy)
+	var idx: int = anchors.find(enemy)
+	if idx == -1:
+		return
 
-	if other != null and is_instance_valid(other) and _is_target_alive(other):
-		# Ortak ruh hasarı StillWitness kalkanını doğrudan delip geçer!
-		var mirror_dmg: int = amount + (mark_bonus_damage if is_overn_hit else 0)
-		if other.has_method("take_mirrored_damage"):
-			other.take_mirrored_damage(mirror_dmg, enemy.global_position)
-		_pulse_flash = 1.0
-		var cam: GameCamera = GameCamera.get_current(owner_player)
-		if cam != null:
-			cam.add_trauma(0.55)
-			cam.hitstop(0.06)
-	elif is_overn_hit and enemy == anchor_a:
-		if enemy.has_method("take_mirrored_damage"):
+	# Tek mühürlü düşman: bonus hasar + Karanlık azalt + mührü patlat
+	if anchors.size() == 1:
+		if is_overn_hit and enemy.has_method("take_mirrored_damage"):
 			enemy.take_mirrored_damage(mark_bonus_damage, owner_player.global_position)
-		owner_player.drain_darkness(mark_darkness_drain)
+			CascadePopFx.spawn(owner_player.get_world_container(), _anchor_pos(enemy), false, 0.9)
+			owner_player.drain_darkness(mark_darkness_drain)
+			_pulse_flash = 1.0
+			_clear_all_anchors()
+		return
+
+	# 2+ ZİNCİRLİ DÜŞMAN -> DOMINO ZİNCİR PATLAMASI (pop-pop-pop-POP!)
+	var wave: Array[Dictionary] = _build_domino_wave(idx)
+	if wave.is_empty():
+		return
+	var mirror_dmg: int = amount + (mark_bonus_damage if is_overn_hit else 0)
+	_run_domino_cascade(enemy, wave, mirror_dmg)
+
+
+## Vurulan halkadan zincir boyunca dışa doğru sıralı domino dalgası oluşturur
+func _build_domino_wave(origin_idx: int) -> Array[Dictionary]:
+	var wave: Array[Dictionary] = []
+	var max_step: int = maxi(origin_idx, anchors.size() - 1 - origin_idx)
+	for step: int in range(1, max_step + 1):
+		var right_i: int = origin_idx + step
+		if right_i < anchors.size():
+			var prev_r: Node2D = anchors[right_i - 1]
+			var tgt_r: Node2D = anchors[right_i]
+			if tgt_r != null and is_instance_valid(tgt_r) and _is_target_alive(tgt_r):
+				wave.append({
+					"from": prev_r,
+					"from_fallback": _anchor_pos(prev_r) if (prev_r != null and is_instance_valid(prev_r)) else _anchor_pos(tgt_r),
+					"target": tgt_r,
+				})
+		var left_i: int = origin_idx - step
+		if left_i >= 0:
+			var prev_l: Node2D = anchors[left_i + 1]
+			var tgt_l: Node2D = anchors[left_i]
+			if tgt_l != null and is_instance_valid(tgt_l) and _is_target_alive(tgt_l):
+				wave.append({
+					"from": prev_l,
+					"from_fallback": _anchor_pos(prev_l) if (prev_l != null and is_instance_valid(prev_l)) else _anchor_pos(tgt_l),
+					"target": tgt_l,
+				})
+	return wave
+
+
+func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_dmg: int) -> void:
+	_cascading = true
+	var world: Node = owner_player.get_world_container() if owner_player != null else null
+	var cam: GameCamera = GameCamera.get_current(owner_player) if owner_player != null else null
+	var hud: HUD = get_tree().get_first_node_in_group("hud") as HUD
+
+	if origin_enemy != null and is_instance_valid(origin_enemy):
+		CascadePopFx.spawn(world, _anchor_pos(origin_enemy), false, 0.95)
+	_pulse_flash = 1.0
+
+	var chain_hits: int = 1
+	var step_delay: float = clampf(0.072 - float(wave.size()) * 0.0018, 0.036, 0.072)
+
+	for i: int in wave.size():
+		if not is_inside_tree():
+			break
+		await get_tree().create_timer(step_delay, false).timeout
+		if not is_inside_tree() or owner_player == null or not is_instance_valid(owner_player):
+			break
+		var entry: Dictionary = wave[i]
+		var target: Node2D = entry.get("target") as Node2D
+		if target == null or not is_instance_valid(target) or not _is_target_alive(target):
+			continue
+
+		var from_node: Node2D = entry.get("from") as Node2D
+		var from_pos: Vector2 = _anchor_pos(from_node) if (from_node != null and is_instance_valid(from_node)) else (entry.get("from_fallback") as Vector2)
+		var tgt_pos: Vector2 = _anchor_pos(target)
+
+		chain_hits += 1
+		var is_last: bool = (i == wave.size() - 1) and chain_hits >= 3
+		var dmg_now: int = mirror_dmg + (1 if is_last else 0)
+
+		_cascade_flashes.append({ "from": from_pos, "to": tgt_pos, "alpha": 1.0 })
 		_pulse_flash = 1.0
-		_clear_all_anchors()
+
+		if target.has_method("take_mirrored_damage"):
+			target.take_mirrored_damage(dmg_now, from_pos)
+
+		var pop_scale: float = 1.0 + minf(float(chain_hits) * 0.045, 0.65)
+		CascadePopFx.spawn(world, tgt_pos, is_last, pop_scale)
+		HitSparks.spawn(world, tgt_pos, Color(1.0, 0.96, 0.68) if is_last else Color(0.65, 1.0, 1.0), 9 if is_last else 5)
+
+		var pitch: float = clampf(0.88 + float(chain_hits) * 0.065, 0.85, 2.05)
+		Sfx.play_at(owner_player, tgt_pos, SFX_POP, -3.5 if is_last else -5.5, 0.02, pitch)
+
+		if hud != null:
+			hud.push_chain_combo(chain_hits, is_last)
+		if cam != null:
+			cam.add_trauma(0.75 if is_last else 0.24)
+			var dir_k: Vector2 = (tgt_pos - from_pos).normalized()
+			if dir_k.length_squared() > 0.01:
+				cam.kick(dir_k, 160.0 if is_last else 65.0)
+		if is_last:
+			Sfx.play_at(owner_player, tgt_pos, SFX_FINALE, -1.0, 0.02, 0.54)
+			if cam != null:
+				cam.hitstop(0.16, 0.16)
+
+	_cascading = false
+	_validate_anchors()
 
 
 func _on_linked_enemy_died(enemy: Node2D) -> void:
-	var was_linked_pair: bool = anchor_a != null and anchor_b != null
-	if was_linked_pair and owner_player != null:
+	var was_linked_group: bool = anchors.size() >= 2
+	if was_linked_group and owner_player != null:
 		owner_player.drain_darkness(tether_kill_darkness_drain)
 	if shatter_enabled and enemy != null and is_instance_valid(enemy):
 		_trigger_tether_shatter(enemy)
-	if enemy == anchor_a:
-		_disconnect_enemy(anchor_a)
-		anchor_a = anchor_b
-		anchor_b = null
-		if anchor_a != null:
+	var idx: int = anchors.find(enemy)
+	if idx != -1:
+		_disconnect_enemy(enemy)
+		anchors.remove_at(idx)
+		if anchors.size() == 1:
 			_tether_timer = minf(_tether_timer, single_mark_duration)
-	elif enemy == anchor_b:
-		_disconnect_enemy(anchor_b)
-		anchor_b = null
-		if anchor_a != null:
-			_tether_timer = minf(_tether_timer, single_mark_duration)
+		elif anchors.is_empty():
+			_tether_timer = 0.0
+	_sync_compat_anchors()
 	state_changed.emit()
 
 
@@ -317,14 +460,6 @@ func _trigger_tether_shatter(dead_enemy: Node2D) -> void:
 		cam.add_trauma(0.45)
 
 
-func _get_partner(enemy: Node2D) -> Node2D:
-	if enemy == anchor_a:
-		return anchor_b
-	if enemy == anchor_b:
-		return anchor_a
-	return null
-
-
 ## İki dünya noktasının aynı zindan odası hücresinde olup olmadığını kontrol eder.
 func is_in_same_room(a: Vector2, b: Vector2) -> bool:
 	var tree: SceneTree = get_tree()
@@ -337,33 +472,38 @@ func is_in_same_room(a: Vector2, b: Vector2) -> bool:
 
 
 func _trigger_break_and_clear() -> void:
-	if anchor_a != null and anchor_b != null and is_instance_valid(anchor_a) and is_instance_valid(anchor_b):
-		_break_from = _anchor_pos(anchor_a)
-		_break_to = _anchor_pos(anchor_b)
-		_break_alpha = 1.0
+	for i: int in anchors.size() - 1:
+		if is_instance_valid(anchors[i]) and is_instance_valid(anchors[i + 1]):
+			_break_segments.append({
+				"from": _anchor_pos(anchors[i]),
+				"to": _anchor_pos(anchors[i + 1]),
+				"alpha": 1.0,
+			})
 	_clear_all_anchors()
 
 
 func _validate_anchors() -> void:
+	if anchors.is_empty():
+		return
 	var changed: bool = false
-	if anchor_a != null and (not is_instance_valid(anchor_a) or not _is_target_alive(anchor_a)):
-		_disconnect_enemy(anchor_a)
-		anchor_a = anchor_b
-		anchor_b = null
-		changed = true
-	if anchor_b != null and (not is_instance_valid(anchor_b) or not _is_target_alive(anchor_b)):
-		_disconnect_enemy(anchor_b)
-		anchor_b = null
-		changed = true
-	if anchor_a != null and owner_player != null:
-		if not is_in_same_room(owner_player.global_position, anchor_a.global_position):
-			_trigger_break_and_clear()
-			return
-	if anchor_a != null and anchor_b != null:
-		if not is_in_same_room(anchor_a.global_position, anchor_b.global_position) or anchor_a.global_position.distance_to(anchor_b.global_position) > max_tether_distance:
-			_trigger_break_and_clear()
-			return
+	var i: int = anchors.size() - 1
+	while i >= 0:
+		var a: Node2D = anchors[i]
+		var invalid: bool = a == null or not is_instance_valid(a) or not _is_target_alive(a)
+		if not invalid and owner_player != null:
+			if not is_in_same_room(owner_player.global_position, a.global_position):
+				invalid = true
+			elif owner_player.global_position.distance_to(a.global_position) > max_tether_distance:
+				invalid = true
+		if invalid:
+			_disconnect_enemy(a)
+			anchors.remove_at(i)
+			changed = true
+		i -= 1
 	if changed:
+		if anchors.is_empty():
+			_tether_timer = 0.0
+		_sync_compat_anchors()
 		state_changed.emit()
 
 
@@ -374,26 +514,28 @@ func _is_target_alive(target: Node2D) -> bool:
 
 
 func _clear_all_anchors() -> void:
-	_disconnect_enemy(anchor_a)
-	_disconnect_enemy(anchor_b)
-	anchor_a = null
-	anchor_b = null
+	for a: Node2D in anchors:
+		_disconnect_enemy(a)
+	anchors.clear()
 	_tether_timer = 0.0
+	_sync_compat_anchors()
 	state_changed.emit()
 
 
 func _on_reset() -> void:
 	_lash_age = 99.0
-	_break_alpha = 0.0
+	_cascading = false
+	_break_segments.clear()
+	_cascade_flashes.clear()
 	_clear_all_anchors()
 
 
 func get_hud_label() -> String:
 	_validate_anchors()
-	if anchor_a != null and anchor_b != null:
-		return "[LMB] Ruh Bağı: BAĞLI (Overn ile parçala!)"
-	if anchor_a != null:
-		return "[LMB] Ruh Bağı: 1/2 Mühürlü"
+	if anchors.size() >= 2:
+		return "[LMB] Ruh Bağı: x%d ZİNCİR (Overn ile patlat!)" % anchors.size()
+	if anchors.size() == 1:
+		return "[LMB] Ruh Bağı: 1 Mühürlü"
 	return "[LMB] Ruh Bağı"
 
 
@@ -419,7 +561,7 @@ class _TetherOverlay extends Node2D:
 			draw_circle(skill._shatter_pos, sr, Color(0.45, 0.95, 0.92, 0.18 * sa))
 			draw_arc(skill._shatter_pos, sr, 0.0, TAU, 28, Color(0.8, 1.0, 0.98, 0.85 * sa), 3.0 * sa)
 
-		# Asadan uzanıp yumuşakça çözülen ruh ipliği (ani kesilme yok!)
+		# Asadan uzanıp yumuşakça çözülen ruh ipliği (soul_tether_strand_32x8.png)
 		var total_lash: float = skill._lash_extend_time + skill._lash_hold_time + skill._lash_fade_time
 		if skill._lash_age < total_lash:
 			var ext_k: float = clampf(skill._lash_age / maxf(skill._lash_extend_time, 0.01), 0.0, 1.0)
@@ -429,52 +571,41 @@ class _TetherOverlay extends Node2D:
 				fade_k = clampf(1.0 - f_t, 0.0, 1.0)
 				fade_k = fade_k * fade_k
 			var cur_to: Vector2 = skill._lash_from.lerp(skill._lash_to, ext_k)
-			var n_l: Vector2 = (skill._lash_to - skill._lash_from).orthogonal().normalized()
-			var prev_p: Vector2 = skill._lash_from
-			const SEGS: int = 8
-			for s: int in range(1, SEGS + 1):
-				var frac: float = float(s) / float(SEGS)
-				var base_p: Vector2 = skill._lash_from.lerp(cur_to, frac)
-				var env: float = sin(frac * PI)
-				var wobble: float = sin(t * 14.0 + frac * 7.0) * 3.8 * env * fade_k
-				var next_p: Vector2 = base_p + n_l * wobble
-				draw_line(prev_p, next_p, Color(0.42, 0.94, 0.9, fade_k * 0.55), 3.4 * fade_k)
-				draw_line(prev_p, next_p, Color(0.95, 1.0, 1.0, fade_k * 0.92), 1.3 * fade_k)
-				prev_p = next_p
-			draw_circle(cur_to, 3.5 * fade_k, Color(0.75, 1.0, 0.98, fade_k * 0.8))
+			ChainDrawer.draw_chain(self, ChainDrawer.SOUL_TETHER_STRAND, skill._lash_from, cur_to, Color(0.96, 1.0, 1.0, fade_k * 0.95), 22.0, 7.5 * maxf(fade_k, 0.45), 3.4 * fade_k, t * 14.0)
 
-		# Menzil aşımıyla kopan bağın yumuşak çözülme izi
-		if skill._break_alpha > 0.0:
-			var ba: float = skill._break_alpha * skill._break_alpha
-			draw_line(skill._break_from, skill._break_to, Color(0.45, 0.9, 0.9, ba * 0.5), 2.0 * ba)
+		# Kopan zincirlerin çözülme izi
+		for seg: Dictionary in skill._break_segments:
+			var ba: float = float(seg.get("alpha", 0.0))
+			ChainDrawer.draw_chain(self, ChainDrawer.SOUL_TETHER_STRAND, seg["from"] as Vector2, seg["to"] as Vector2, Color(0.75, 0.98, 1.0, ba * ba * 0.7), 24.0, 6.5 * ba)
 
-		# Süre dolmaya yakınken bağ ve mühürler uyarmak için titreşir
-		var max_dur: float = skill.pair_duration if (skill.anchor_a != null and skill.anchor_b != null) else skill.single_mark_duration
+		# Süre dolmaya yakınken zincir ve mühürler titreşir
+		var max_dur: float = skill.pair_duration if skill.anchors.size() >= 2 else skill.single_mark_duration
 		var time_ratio: float = clampf(skill._tether_timer / maxf(max_dur, 0.01), 0.0, 1.0)
 		var expire_flicker: float = 1.0
 		if skill._tether_timer > 0.0 and skill._tether_timer < 1.6:
 			expire_flicker = 0.45 + 0.55 * absf(sin(t * 9.0))
 
-		if skill.anchor_a != null and is_instance_valid(skill.anchor_a):
-			_draw_mark(skill._anchor_pos(skill.anchor_a), t, flash, time_ratio, expire_flicker)
-		if skill.anchor_b != null and is_instance_valid(skill.anchor_b):
-			_draw_mark(skill._anchor_pos(skill.anchor_b), t + 1.5, flash, time_ratio, expire_flicker)
-		if skill.anchor_a != null and skill.anchor_b != null and is_instance_valid(skill.anchor_a) and is_instance_valid(skill.anchor_b):
-			var pa: Vector2 = skill._anchor_pos(skill.anchor_a)
-			var pb: Vector2 = skill._anchor_pos(skill.anchor_b)
-			var mid: Vector2 = (pa + pb) * 0.5
-			var normal: Vector2 = (pb - pa).orthogonal().normalized()
-			var wave: Vector2 = normal * sin(t * 2.4) * (4.0 + flash * 3.0)
-			var outer_col: Color = Color(0.45, 0.95, 0.9, (0.45 + flash * 0.45) * expire_flicker)
-			var inner_col: Color = Color(0.92, 1.0, 1.0, (0.85 + flash * 0.15) * expire_flicker)
-			draw_line(pa, mid + wave, outer_col, (3.0 + flash * 2.0) * (0.65 + 0.35 * time_ratio))
-			draw_line(mid + wave, pb, outer_col, (3.0 + flash * 2.0) * (0.65 + 0.35 * time_ratio))
-			draw_line(pa, mid + wave, inner_col, 1.2 * expire_flicker)
-			draw_line(mid + wave, pb, inner_col, 1.2 * expire_flicker)
+		# Tüm aktif halkaları çiz (1 -> 2 -> 3 -> ... -> N)
+		for i: int in skill.anchors.size():
+			var a: Node2D = skill.anchors[i]
+			if a == null or not is_instance_valid(a):
+				continue
+			_draw_mark(skill._anchor_pos(a), t + float(i) * 0.9, flash, time_ratio, expire_flicker)
+			if i < skill.anchors.size() - 1:
+				var b: Node2D = skill.anchors[i + 1]
+				if b != null and is_instance_valid(b):
+					var pa: Vector2 = skill._anchor_pos(a)
+					var pb: Vector2 = skill._anchor_pos(b)
+					var chain_col: Color = Color(1.0 + flash * 0.35, 1.0 + flash * 0.25, 1.0 + flash * 0.25, (0.92 + flash * 0.08) * expire_flicker)
+					ChainDrawer.draw_chain(self, ChainDrawer.SOUL_TETHER_STRAND, pa, pb, chain_col, 22.0, 7.5 + flash * 2.5, 2.8 + flash * 1.8, t * 2.8 + float(i) * 1.1)
+
+		# Domino patlaması sırasında parlayan ekstra beyaz-camgöbeği akım darbesi
+		for fl: Dictionary in skill._cascade_flashes:
+			var fa: float = float(fl.get("alpha", 0.0))
+			ChainDrawer.draw_chain(self, ChainDrawer.SOUL_TETHER_STRAND, fl["from"] as Vector2, fl["to"] as Vector2, Color(1.35, 1.35, 1.25, fa), 20.0, 10.0 * fa, 1.5, t * 20.0)
 
 	func _draw_mark(pos: Vector2, t: float, flash: float, time_ratio: float, flicker: float) -> void:
 		var r: float = 9.0 + sin(t * 2.0) * 1.2 + flash * 2.5
-		var col: Color = Color(0.55, 0.95, 0.9, (0.7 + flash * 0.3) * flicker)
-		# Kalan bağ süresini gösteren dolgu yayı
-		draw_arc(pos + Vector2(0, 8), r, -PI * 0.5, -PI * 0.5 + TAU * time_ratio, 18, col, 1.4)
-		draw_circle(pos, 2.5 + flash, Color(0.9, 1.0, 0.98, 0.85 * flicker))
+		var col: Color = Color(0.55, 0.98, 1.0, (0.75 + flash * 0.25) * flicker)
+		draw_arc(pos + Vector2(0, 8), r, -PI * 0.5, -PI * 0.5 + TAU * time_ratio, 18, col, 1.5)
+		draw_circle(pos, 2.6 + flash, Color(0.92, 1.0, 1.0, 0.9 * flicker))

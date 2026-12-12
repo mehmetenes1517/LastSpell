@@ -28,6 +28,7 @@ var grimoire_ui: GrimoireUI
 var merchant_ui: MerchantUI
 var dread_vignette: DreadVignette
 var aim_reticle: AimReticle
+var chain_combo_ui: ChainComboUI
 
 
 func _ready() -> void:
@@ -47,6 +48,9 @@ func _ready() -> void:
 	merchant_ui = MerchantUI.new()
 	merchant_ui.name = "MerchantUI"
 	add_child(merchant_ui)
+	chain_combo_ui = ChainComboUI.new()
+	chain_combo_ui.name = "ChainComboUI"
+	add_child(chain_combo_ui)
 	if player != null:
 		bind_player(player)
 
@@ -54,11 +58,16 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_skill_slots()
 	_bar_reject_flash = maxf(_bar_reject_flash - delta * 3.5, 0.0)
+	if dread_vignette != null and player != null:
+		dread_vignette.set_body_danger(player.get_frozen_body_danger())
 	if darkness_bar != null and player != null:
 		if player.darkness_locked:
 			var p: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.014)
 			var boost: float = _bar_reject_flash * 0.6
 			darkness_bar.modulate = Color(1.25 + boost, 0.32 + 0.22 * p + boost, 0.55 + boost, 1.0)
+		elif player.is_overdrive():
+			var p2: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
+			darkness_bar.modulate = Color(1.25, 0.72 + 0.25 * p2, 0.85, 1.0)
 		else:
 			darkness_bar.modulate = Color.WHITE
 
@@ -119,6 +128,11 @@ func hide_boss_bar() -> void:
 		boss_bar_box.visible = false
 
 
+func push_chain_combo(chain_count: int, finale: bool = false) -> void:
+	if chain_combo_ui != null:
+		chain_combo_ui.push_hit(chain_count, finale)
+
+
 func _update_skill_slots() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
@@ -126,28 +140,25 @@ func _update_skill_slots() -> void:
 	var grim: GrimoireState = hs.grimoire
 	var is_wiz: bool = player.form == Player.Form.WIZARD
 
-	# Slot 1 (Wizard): Ruh Bağı [LMB]
-	var tether_txt: String = "BAĞ"
-	if hs.soul_tether.anchor_a != null and hs.soul_tether.anchor_b != null:
-		tether_txt = "2/2"
-	elif hs.soul_tether.anchor_a != null:
-		tether_txt = "1/2"
-	_style_slot(wiz_slot1, true, is_wiz, tether_txt, hs.soul_tether._cooldown_timer, false)
+	# Slot 1 (Wizard): Ruh Bağı [LMB] — çoklu zincir sayısını gösterir (x2, x5, x12...)
+	var chain_n: int = hs.soul_tether.get_chain_count()
+	var tether_txt: String = ("x%d" % chain_n) if chain_n >= 2 else ("1" if chain_n == 1 else "")
+	_style_slot(wiz_slot1, true, is_wiz, tether_txt, hs.soul_tether._cooldown_timer, chain_n >= 2)
 
 	# Slot 2 (Wizard): Ruh Kabuğu [RMB]
 	var husk_on: bool = grim.is_unlocked("hollow_husk")
 	var husk_active: bool = hs.hollow_husk.active_husk != null and is_instance_valid(hs.hollow_husk.active_husk)
-	_style_slot(wiz_slot2, husk_on, is_wiz, "AKTİF" if husk_active else "KABUK", hs.hollow_husk._cooldown_timer, husk_active)
+	_style_slot(wiz_slot2, husk_on, is_wiz, "AKTİF" if husk_active else "", hs.hollow_husk._cooldown_timer, husk_active)
 
 	# Slot 3 (Overn): Kılıç Bağı [RMB]
 	var blade_on: bool = grim.is_unlocked("blade_bound")
 	var embedded: bool = hs.blade_bound.phase == BladeBoundSkill.Phase.EMBEDDED
 	var overn_locked: bool = player.darkness_locked
-	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ATIL!" if embedded else "KILIÇ", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
+	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ATIL!" if embedded else "", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
 
 	# Slot 4 (Overn): Kargı Girdabı [F]
 	var whirl_on: bool = grim.is_unlocked("reaper_whirl")
-	_style_slot(war_slot2, whirl_on and not overn_locked, not is_wiz, "GİRDAP", hs.reaper_whirl._cooldown_timer, false)
+	_style_slot(war_slot2, whirl_on and not overn_locked, not is_wiz, "", hs.reaper_whirl._cooldown_timer, false)
 
 
 func _style_slot(slot: PanelContainer, unlocked: bool, active_form: bool, label_txt: String, cd: float, highlight: bool) -> void:

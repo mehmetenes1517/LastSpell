@@ -3,9 +3,10 @@ extends Node2D
 ## Durağan Karşılıkçı'nın fırlattığı üst kafa. Bedene karanlık bir bağla bağlıdır.
 ## Oyuncuya çarparsa hasar verir ve oyuncuyu Karşılıkçı'ya doğru çeker.
 
-const HEAD_TEX: Texture2D = preload("res://Assets/Animations/StillReciprocant_sheet.png")
-## Sheet'te öne bakan karedeki üst kafanın bölgesi
-const HEAD_REGION: Rect2 = Rect2(11, 32, 11, 8)
+const HEAD_SHEET: Texture2D = preload("res://Assets/Animations/still_reciprocant_head_projectile_64x16.png")
+const FRAME_SIZE: float = 16.0
+const FRAME_COUNT: int = 4
+const ANIM_FPS: float = 12.0
 
 var direction: Vector2 = Vector2.DOWN
 var speed: float = 150.0
@@ -54,11 +55,11 @@ func _finish() -> void:
 
 
 func _draw() -> void:
-	# Bedenden kafaya karanlık bağ
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Bedenden kafaya piksel-art kızıl zincir (reciprocant_chain_16x8.png)
 	if owner_enemy != null and is_instance_valid(owner_enemy) and not _done:
 		var from: Vector2 = to_local(owner_enemy.global_position + Vector2(0, -24))
-		draw_line(from, Vector2.ZERO, Color(0.1, 0.1, 0.12, 0.55), 1.0)
-	var wobble: float = sin(_spin) * 0.25
-	draw_set_transform(Vector2.ZERO, wobble, Vector2.ONE)
-	draw_texture_rect_region(HEAD_TEX, Rect2(-HEAD_REGION.size * 0.5, HEAD_REGION.size), HEAD_REGION, Color(1, 1, 1, _fade))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ChainDrawer.draw_chain(self, ChainDrawer.RECIPROCANT_CHAIN, from, Vector2.ZERO, Color(1.0, 1.0, 1.0, 0.85), 11.0, 5.5)
+	var f: int = int(floor(_spin * ANIM_FPS / 14.0)) % FRAME_COUNT
+	var src: Rect2 = Rect2(float(f) * FRAME_SIZE, 0.0, FRAME_SIZE, FRAME_SIZE)
+	draw_texture_rect_region(HEAD_SHEET, Rect2(-FRAME_SIZE * 0.5, -FRAME_SIZE * 0.5, FRAME_SIZE, FRAME_SIZE), src, Color(1, 1, 1, _fade))

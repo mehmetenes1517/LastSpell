@@ -49,6 +49,7 @@ func _execute() -> bool:
 	_spin_angle = randf() * TAU
 	owner_player.play_attack_animation()
 	owner_player.grant_invulnerability(0.18)
+	PvfxBurst.spawn_spin_slash(owner_player.get_world_container(), _spin_center, 0.88)
 
 	var hit_count: int = 0
 	for n: Node in get_tree().get_nodes_in_group("enemy"):
