@@ -82,6 +82,8 @@ func _burst() -> void:
 		cam.add_trauma(0.35)
 	# Kendini patlatarak yok olur (patlama karesi + sis + ganimet)
 	dead = true
+	if is_in_group("enemy"):
+		remove_from_group("enemy")
 	collision_layer = 0
 	collision_mask = 0
 	_jitter = 0.0

@@ -331,6 +331,7 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 	if layout == null or player == null or player.is_dead or _transitioning:
 		return
 	if _is_room_locked:
+		_enforce_locked_room_bounds()
 		if not _has_living_locked_enemies():
 			_cleared_rooms[_locked_cell] = true
 			_active_room_enemies.clear()
@@ -365,6 +366,29 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 		_cleared_rooms[cell] = true
 
 
+## Kilitli odadaki düşmanların savrulma/köşe itmesiyle oda dışına kaçıp softlock yapmasını engeller!
+func _enforce_locked_room_bounds() -> void:
+	var r: DungeonLayout.Room = layout.get_room(_locked_cell)
+	if r == null:
+		return
+	var room_rect_w: Rect2 = Rect2(
+		Vector2(r.rect.position * TILE) + Vector2(6.0, 6.0),
+		Vector2(r.rect.size * TILE) - Vector2(12.0, 12.0)
+	)
+	var clamp_min: Vector2 = Vector2((r.rect.position + Vector2i(1, 1)) * TILE) + Vector2(8.0, 8.0)
+	var clamp_max: Vector2 = Vector2((r.rect.end - Vector2i(1, 1)) * TILE) - Vector2(8.0, 8.0)
+	if clamp_min.x > clamp_max.x or clamp_min.y > clamp_max.y:
+		return
+	for e: Enemy in _active_room_enemies:
+		if not is_instance_valid(e) or e.is_queued_for_deletion() or not e.is_alive():
+			continue
+		if not room_rect_w.has_point(e.global_position):
+			e.global_position = e.global_position.clamp(clamp_min, clamp_max)
+			e.velocity = Vector2.ZERO
+			e._knockback = Vector2.ZERO
+			e.reset_physics_interpolation()
+
+
 func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
 	var cell: Vector2i = r.grid_pos
 	var entries: Array = _pending_encounters.get(cell, [])
@@ -375,9 +399,15 @@ func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
 	var safe_min: Vector2 = Vector2((r.rect.position + Vector2i(2, 2)) * TILE)
 	var safe_max: Vector2 = Vector2((r.rect.end - Vector2i(2, 2)) * TILE)
 	var room_mid: Vector2 = tile_to_world(_room_center(r))
+	if safe_min.x > safe_max.x:
+		safe_min.x = room_mid.x
+		safe_max.x = room_mid.x
+	if safe_min.y > safe_max.y:
+		safe_min.y = room_mid.y
+		safe_max.y = room_mid.y
 	for item: Dictionary in entries:
 		var scene: PackedScene = item["scene"] as PackedScene
-		var pos: Vector2 = item["pos"] as Vector2
+		var pos: Vector2 = (item["pos"] as Vector2).clamp(safe_min, safe_max)
 		var is_guard: bool = bool(item.get("is_guard", false))
 		# Oyuncunun tam üstünde doğmasın: çok yakınsa odanın karşı tarafına doğru kaydır
 		if player != null and pos.distance_to(player.global_position) < 52.0:
@@ -389,6 +419,8 @@ func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
 		enemy.position = pos
 		enemy._spawn_grace = 0.32
 		content.add_child(enemy)
+		enemy.home = enemy.global_position
+		enemy.reset_physics_interpolation()
 		if is_guard:
 			enemy.died.connect(_on_guard_died)
 		_active_room_enemies.append(enemy)
