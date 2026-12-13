@@ -3,14 +3,17 @@ extends CanvasLayer
 
 @export var player: Player
 
-@onready var darkness_bar: Range = $Margin/VBox/DarknessRow/DarknessBar
-@onready var gold_counter: GoldCounter = get_node_or_null("Margin/VBox/GoldRow/GoldCounter") as GoldCounter
-@onready var stamina_bar: Range = get_node_or_null("Margin/VBox/StaminaRow/StaminaBar") as Range
-@onready var health_bar: Range = get_node_or_null("Margin/VBox/HealthRow/HealthBar") as Range
-@onready var shard_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/ShardCount") as Label
-@onready var soul_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/SoulCount") as Label
-@onready var core_icon: TextureRect = get_node_or_null("Margin/VBox/DropsRow/CoreIcon") as TextureRect
-@onready var core_count_label: Label = get_node_or_null("Margin/VBox/DropsRow/CoreCount") as Label
+@onready var status_panel: HudStatusPanel = get_node_or_null("StatusPanel") as HudStatusPanel
+@onready var warrior_timer_bar: WarriorTimerBar = get_node_or_null("WarriorTimerBar") as WarriorTimerBar
+@onready var bottom_chrome: Control = get_node_or_null("BottomChrome") as Control
+@onready var skill_bar: HBoxContainer = get_node_or_null("BottomChrome/SkillBar") as HBoxContainer
+@onready var wiz_slot1: PanelContainer = get_node_or_null("BottomChrome/SkillBar/WizSlot1") as PanelContainer
+@onready var wiz_slot2: PanelContainer = get_node_or_null("BottomChrome/SkillBar/WizSlot2") as PanelContainer
+@onready var war_slot1: PanelContainer = get_node_or_null("BottomChrome/SkillBar/WarSlot1") as PanelContainer
+@onready var war_slot2: PanelContainer = get_node_or_null("BottomChrome/SkillBar/WarSlot2") as PanelContainer
+@onready var grimoire_badge: PanelContainer = get_node_or_null("BottomChrome/GrimoireBadge") as PanelContainer
+@onready var grimoire_badge_label: Label = get_node_or_null("BottomChrome/GrimoireBadge/Label") as Label
+
 @onready var message_label: Label = get_node_or_null("MessageLabel") as Label
 @onready var minimap: Minimap = get_node_or_null("Minimap") as Minimap
 @onready var boss_bar_box: VBoxContainer = get_node_or_null("BossBarBox") as VBoxContainer
@@ -19,16 +22,12 @@ extends CanvasLayer
 
 const SOUL_SHEET_TEX: Texture2D = preload("res://Assets/Pickups/hollow_soul_sheet_64x16.png")
 
-@onready var skill_bar: HBoxContainer = get_node_or_null("SkillBar") as HBoxContainer
-@onready var wiz_slot1: PanelContainer = get_node_or_null("SkillBar/WizSlot1") as PanelContainer
-@onready var wiz_slot2: PanelContainer = get_node_or_null("SkillBar/WizSlot2") as PanelContainer
-@onready var war_slot1: PanelContainer = get_node_or_null("SkillBar/WarSlot1") as PanelContainer
-@onready var war_slot2: PanelContainer = get_node_or_null("SkillBar/WarSlot2") as PanelContainer
-
 var _orb_slot: PanelContainer = null
 var _orb_reject_flash: float = 0.0
 var _message_tween: Tween
-var _bar_reject_flash: float = 0.0
+var _slot_styles: Dictionary = {}
+var _grimoire_style: StyleBoxFlat
+
 var grimoire_ui: GrimoireUI
 var merchant_ui: MerchantUI
 var dialogue_ui: DialogueUI
@@ -42,33 +41,72 @@ func _ready() -> void:
 	add_to_group("hud")
 	if message_label != null:
 		message_label.modulate.a = 0.0
+
 	dread_vignette = DreadVignette.new()
 	dread_vignette.name = "DreadVignette"
 	add_child(dread_vignette)
 	move_child(dread_vignette, 0)
+
 	aim_reticle = AimReticle.new()
 	aim_reticle.name = "AimReticle"
 	add_child(aim_reticle)
+
 	grimoire_ui = GrimoireUI.new()
 	grimoire_ui.name = "GrimoireUI"
 	add_child(grimoire_ui)
+
 	merchant_ui = MerchantUI.new()
 	merchant_ui.name = "MerchantUI"
 	add_child(merchant_ui)
+
 	chain_combo_ui = ChainComboUI.new()
 	chain_combo_ui.name = "ChainComboUI"
 	add_child(chain_combo_ui)
+
 	dialogue_ui = DialogueUI.new()
 	dialogue_ui.name = "DialogueUI"
 	add_child(dialogue_ui)
-	dialogue_ui.skill_bar_ref = skill_bar
+	dialogue_ui.skill_bar_ref = bottom_chrome if bottom_chrome != null else skill_bar
+
 	pause_menu_ui = PauseMenuUI.new()
 	pause_menu_ui.name = "PauseMenuUI"
 	pause_menu_ui.hud_ref = self
 	add_child(pause_menu_ui)
+
 	_build_orb_slot()
+	_init_slot_styles()
+	if warrior_timer_bar != null:
+		warrior_timer_bar.set_warrior_active(false, true)
 	if player != null:
 		bind_player(player)
+
+
+func _make_slot_style(border_col: Color) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.055, 0.06, 0.09, 0.88)
+	sb.border_color = border_col
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(1)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.50)
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0, 1)
+	return sb
+
+
+func _init_slot_styles() -> void:
+	for slot: PanelContainer in [wiz_slot1, wiz_slot2, _orb_slot, war_slot1, war_slot2]:
+		if slot == null:
+			continue
+		var sb: StyleBoxFlat = _make_slot_style(Color(0.28, 0.34, 0.44, 0.90))
+		slot.add_theme_stylebox_override("panel", sb)
+		_slot_styles[slot] = sb
+	if grimoire_badge != null:
+		_grimoire_style = _make_slot_style(Color(0.34, 0.38, 0.48, 0.88))
+		_grimoire_style.content_margin_left = 5.0
+		_grimoire_style.content_margin_right = 5.0
+		_grimoire_style.content_margin_top = 2.0
+		_grimoire_style.content_margin_bottom = 2.0
+		grimoire_badge.add_theme_stylebox_override("panel", _grimoire_style)
 
 
 func _build_orb_slot() -> void:
@@ -76,8 +114,8 @@ func _build_orb_slot() -> void:
 		return
 	var slot: PanelContainer = PanelContainer.new()
 	slot.name = "OrbSlot"
-	slot.custom_minimum_size = Vector2(28, 28)
-	slot.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	slot.custom_minimum_size = Vector2(22, 22)
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var icon: TextureRect = TextureRect.new()
 	if ResourceLoader.exists("res://Assets/HUD/icon_skill_orb.png"):
@@ -90,6 +128,7 @@ func _build_orb_slot() -> void:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(icon)
 
 	var name_lbl: Label = Label.new()
@@ -109,33 +148,41 @@ func _build_orb_slot() -> void:
 	key_lbl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	key_lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	key_lbl.add_theme_font_size_override("font_size", 5)
-	key_lbl.add_theme_color_override("font_color", Color(0.82, 0.92, 0.96, 0.95))
+	key_lbl.add_theme_color_override("font_color", Color(0.84, 0.94, 0.98, 0.95))
 	key_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
 	key_lbl.add_theme_constant_override("outline_size", 2)
 	slot.add_child(key_lbl)
 
 	skill_bar.add_child(slot)
-	# Place right beside WizSlot2
 	skill_bar.move_child(slot, mini(2, skill_bar.get_child_count() - 1))
 	_orb_slot = slot
 
 
 func _process(delta: float) -> void:
-	_update_skill_slots()
-	_bar_reject_flash = maxf(_bar_reject_flash - delta * 3.5, 0.0)
 	_orb_reject_flash = maxf(_orb_reject_flash - delta * 3.5, 0.0)
-	if dread_vignette != null and player != null:
+	_update_skill_slots()
+	_update_grimoire_badge()
+
+	if player == null:
+		return
+
+	if dread_vignette != null:
 		dread_vignette.set_body_danger(player.get_frozen_body_danger())
-	if darkness_bar != null and player != null:
-		if player.darkness_locked:
-			var p: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.014)
-			var boost: float = _bar_reject_flash * 0.6
-			darkness_bar.modulate = Color(1.25 + boost, 0.32 + 0.22 * p + boost, 0.55 + boost, 1.0)
-		elif player.is_overdrive():
-			var p2: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
-			darkness_bar.modulate = Color(1.25, 0.72 + 0.25 * p2, 0.85, 1.0)
-		else:
-			darkness_bar.modulate = Color.WHITE
+
+	var d_max: float = maxf(player.darkness_max, 1.0)
+	var d_ratio: float = clampf(player.darkness / d_max, 0.0, 1.0)
+	var is_war: bool = player.form == Player.Form.WARRIOR
+	var in_dialogue: bool = dialogue_ui != null and dialogue_ui.is_open
+
+	if status_panel != null:
+		status_panel.set_lock_state(player.darkness_locked, d_ratio, player.is_overdrive())
+		status_panel.set_combat_state(player.has_enemies_nearby())
+
+	if warrior_timer_bar != null:
+		var show_bar: bool = is_war and not in_dialogue
+		warrior_timer_bar.set_warrior_active(show_bar)
+		if show_bar:
+			warrior_timer_bar.set_time_state(1.0 - d_ratio, player.get_warrior_time_left(), player.is_overdrive())
 
 
 func bind_player(p: Player) -> void:
@@ -146,26 +193,34 @@ func bind_player(p: Player) -> void:
 	player.stamina_changed.connect(_on_stamina_changed)
 	player.gold_changed.connect(_on_gold_changed)
 	player.inventory_changed.connect(_on_inventory_changed)
-	if gold_counter != null:
-		gold_counter.set_gold(player.gold, false)
-	_on_inventory_changed()
-	player.damaged.connect(func(_amt: int) -> void:
-		if dread_vignette != null:
-			dread_vignette.trigger_hurt())
+	player.damaged.connect(_on_player_damaged)
 	player.darkness_lock_changed.connect(_on_darkness_lock_changed)
 	player.warrior_summon_blocked.connect(_on_warrior_summon_blocked)
 	player.soul_orb_blocked.connect(func(_reason: String) -> void: _orb_reject_flash = 1.0)
 	player.interacted.connect(_on_player_interacted)
+
 	if grimoire_ui != null:
 		grimoire_ui.bind_player(player)
 	if merchant_ui != null:
 		merchant_ui.bind_player(player)
 	if dialogue_ui != null:
-		dialogue_ui.bind_player(player, skill_bar)
+		dialogue_ui.bind_player(player, bottom_chrome if bottom_chrome != null else skill_bar)
 	if aim_reticle != null:
 		aim_reticle.player = player
-	_on_health_changed(player.health, player.max_health)
-	_on_form_changed(player.form)
+
+	if status_panel != null:
+		var smax: float = player.warrior_stamina_max if player.form == Player.Form.WARRIOR else player.mage_stamina_max
+		status_panel.set_health(player.health, player.max_health, false)
+		status_panel.set_stamina(player.get_stamina(), smax, false)
+		status_panel.set_gold(player.gold, false)
+		status_panel.set_drops(player.hollow_shards, player.hollow_souls, player.core_charges, false)
+		status_panel.set_form(player.form == Player.Form.WARRIOR, false)
+		status_panel.set_combat_state(player.has_enemies_nearby(), true)
+	if warrior_timer_bar != null:
+		var is_war: bool = player.form == Player.Form.WARRIOR
+		warrior_timer_bar.set_warrior_active(is_war, true)
+		var d_ratio: float = clampf(player.darkness / maxf(player.darkness_max, 1.0), 0.0, 1.0)
+		warrior_timer_bar.set_time_state(1.0 - d_ratio, player.get_warrior_time_left(), player.is_overdrive())
 	_on_darkness_changed(player.darkness, player.darkness_max)
 	_update_skill_slots()
 
@@ -202,6 +257,20 @@ func push_chain_combo(chain_count: int, finale: bool = false) -> void:
 		chain_combo_ui.push_hit(chain_count, finale)
 
 
+func _update_grimoire_badge() -> void:
+	if grimoire_badge == null or _grimoire_style == null or player == null:
+		return
+	if player.core_charges > 0:
+		var p: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.007)
+		_grimoire_style.border_color = Color(0.88, 0.72 + 0.2 * p, 0.32, 0.96)
+		if grimoire_badge_label != null:
+			grimoire_badge_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.58, 1.0))
+	else:
+		_grimoire_style.border_color = Color(0.32, 0.36, 0.46, 0.86)
+		if grimoire_badge_label != null:
+			grimoire_badge_label.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88, 0.88))
+
+
 func _update_skill_slots() -> void:
 	if player == null or player.hollow_skills == null or player.hollow_skills.grimoire == null:
 		return
@@ -209,39 +278,53 @@ func _update_skill_slots() -> void:
 	var grim: GrimoireState = hs.grimoire
 	var is_wiz: bool = player.form == Player.Form.WIZARD
 
-	# Slot 1 (Wizard): Ruh Bağı [LMB] — çoklu zincir sayısını gösterir (x2, x5, x12...)
+	var wiz_border: Color = Color(0.36, 0.78, 0.94, 0.95)
+	var war_border: Color = Color(0.86, 0.30, 0.62, 0.95)
+
+	# Slot 1 (Wizard): Ruh Bağı [LMB]
 	var chain_n: int = hs.soul_tether.get_chain_count()
 	var tether_txt: String = ("x%d" % chain_n) if chain_n >= 2 else ("1" if chain_n == 1 else "")
-	_style_slot(wiz_slot1, true, is_wiz, tether_txt, hs.soul_tether._cooldown_timer, chain_n >= 2)
+	_style_slot(wiz_slot1, true, is_wiz, tether_txt, hs.soul_tether._cooldown_timer, chain_n >= 2, wiz_border)
 
 	# Slot 2 (Wizard): Hollow Husk [RMB]
 	var husk_on: bool = grim.is_unlocked("hollow_husk")
 	var husk_active: bool = hs.hollow_husk.active_husk != null and is_instance_valid(hs.hollow_husk.active_husk)
-	_style_slot(wiz_slot2, husk_on, is_wiz, "ON" if husk_active else "", hs.hollow_husk._cooldown_timer, husk_active)
+	_style_slot(wiz_slot2, husk_on, is_wiz, "ON" if husk_active else "", hs.hollow_husk._cooldown_timer, husk_active, wiz_border)
 
-	# Slot 2b (Wizard): Soul Orb Flight [C] (out of combat, costs 1 Soul / 4s)
+	# Slot 2b (Wizard): Soul Orb Flight [C]
 	if _orb_slot != null:
 		var orb_lbl: Label = _orb_slot.get_node_or_null("Name") as Label
+		var orb_sb: StyleBoxFlat = _slot_styles.get(_orb_slot, null) as StyleBoxFlat
 		if player.is_soul_orb:
 			_orb_slot.modulate = Color(1.15, 1.35, 1.4, 1.0)
+			if orb_sb != null:
+				orb_sb.border_color = Color(0.55, 1.0, 1.0, 1.0)
 			if orb_lbl != null:
 				orb_lbl.text = "%.1fs" % player.get_soul_orb_fuel()
 		elif not is_wiz:
 			_orb_slot.modulate = Color(0.55, 0.58, 0.65, 0.45)
+			if orb_sb != null:
+				orb_sb.border_color = Color(0.24, 0.28, 0.36, 0.70)
 			if orb_lbl != null:
 				orb_lbl.text = ""
 		elif player.has_enemies_nearby():
 			var rf: float = _orb_reject_flash
-			_orb_slot.modulate = Color(0.7 + rf * 0.6, 0.52 - rf * 0.2, 0.52 - rf * 0.2, 0.62)
+			_orb_slot.modulate = Color(0.7 + rf * 0.6, 0.52 - rf * 0.2, 0.52 - rf * 0.2, 0.65)
+			if orb_sb != null:
+				orb_sb.border_color = Color(0.68, 0.30, 0.34, 0.85)
 			if orb_lbl != null:
 				orb_lbl.text = "FOES"
 		elif player.hollow_souls < 1:
 			var rf2: float = _orb_reject_flash
 			_orb_slot.modulate = Color(0.65 + rf2 * 0.55, 0.62 - rf2 * 0.2, 0.68 - rf2 * 0.2, 0.55)
+			if orb_sb != null:
+				orb_sb.border_color = Color(0.32, 0.34, 0.42, 0.80)
 			if orb_lbl != null:
 				orb_lbl.text = "0S"
 		else:
 			_orb_slot.modulate = Color.WHITE
+			if orb_sb != null:
+				orb_sb.border_color = wiz_border
 			if orb_lbl != null:
 				orb_lbl.text = ""
 
@@ -249,33 +332,42 @@ func _update_skill_slots() -> void:
 	var blade_on: bool = grim.is_unlocked("blade_bound")
 	var embedded: bool = hs.blade_bound.phase == BladeBoundSkill.Phase.EMBEDDED
 	var overn_locked: bool = player.darkness_locked
-	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ZIP!" if embedded else "", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded)
+	_style_slot(war_slot1, blade_on and not overn_locked, not is_wiz, "ZIP!" if embedded else "", 0.0 if embedded else hs.blade_bound._cooldown_timer, embedded, war_border)
 
 	# Slot 4 (Overn): Reaper Whirl [F]
 	var whirl_on: bool = grim.is_unlocked("reaper_whirl")
-	_style_slot(war_slot2, whirl_on and not overn_locked, not is_wiz, "", hs.reaper_whirl._cooldown_timer, false)
+	_style_slot(war_slot2, whirl_on and not overn_locked, not is_wiz, "", hs.reaper_whirl._cooldown_timer, false, war_border)
 
 
-func _style_slot(slot: PanelContainer, unlocked: bool, active_form: bool, label_txt: String, cd: float, highlight: bool) -> void:
+func _style_slot(slot: PanelContainer, unlocked: bool, active_form: bool, label_txt: String, cd: float, highlight: bool, active_border: Color) -> void:
 	if slot == null:
 		return
 	var lbl: Label = slot.get_node_or_null("Name") as Label
+	var sb: StyleBoxFlat = _slot_styles.get(slot, null) as StyleBoxFlat
 	if not unlocked:
 		slot.modulate = Color(0.42, 0.42, 0.48, 0.55)
+		if sb != null:
+			sb.border_color = Color(0.22, 0.24, 0.30, 0.72)
 		if lbl != null:
 			lbl.text = "LOCK"
 		return
 	if highlight:
-		slot.modulate = Color(1.25, 1.25, 1.25, 1.0)
+		slot.modulate = Color(1.22, 1.22, 1.22, 1.0)
+		if sb != null:
+			sb.border_color = active_border.lightened(0.30)
 	elif active_form:
-		slot.modulate = Color(0.65, 0.65, 0.72, 0.85) if cd > 0.05 else Color.WHITE
+		slot.modulate = Color(0.66, 0.66, 0.74, 0.86) if cd > 0.05 else Color.WHITE
+		if sb != null:
+			sb.border_color = active_border if cd <= 0.05 else Color(0.32, 0.36, 0.44, 0.85)
 	else:
-		slot.modulate = Color(0.6, 0.6, 0.68, 0.55)
+		slot.modulate = Color(0.56, 0.58, 0.66, 0.50)
+		if sb != null:
+			sb.border_color = Color(0.24, 0.27, 0.34, 0.70)
 	if lbl != null:
 		lbl.text = "%.1f" % cd if cd > 0.05 else label_txt
 
 
-## Ekranın ortasında kısa süre görünen mesaj (ör. "ATEŞ YAKILDI")
+## Ekranın alt-orta üstünde kısa süre görünen mesaj (ör. "ATEŞ YAKILDI")
 func show_message(text: String, duration: float = 1.6) -> void:
 	if message_label == null:
 		print(text)
@@ -289,8 +381,24 @@ func show_message(text: String, duration: float = 1.6) -> void:
 	_message_tween.tween_property(message_label, "modulate:a", 0.0, 0.6)
 
 
-func _on_form_changed(_form: Player.Form) -> void:
+func _on_form_changed(form: Player.Form) -> void:
+	var is_war: bool = form == Player.Form.WARRIOR
+	if status_panel != null:
+		status_panel.set_form(is_war, true)
+	if warrior_timer_bar != null:
+		var in_dialogue: bool = dialogue_ui != null and dialogue_ui.is_open
+		warrior_timer_bar.set_warrior_active(is_war and not in_dialogue)
+		if is_war and player != null:
+			var d_ratio: float = clampf(player.darkness / maxf(player.darkness_max, 1.0), 0.0, 1.0)
+			warrior_timer_bar.set_time_state(1.0 - d_ratio, player.get_warrior_time_left(), player.is_overdrive())
 	_update_skill_slots()
+
+
+func _on_player_damaged(_amt: int) -> void:
+	if dread_vignette != null:
+		dread_vignette.trigger_hurt()
+	if status_panel != null:
+		status_panel.trigger_hurt()
 
 
 func _on_darkness_lock_changed(_locked: bool) -> void:
@@ -298,48 +406,37 @@ func _on_darkness_lock_changed(_locked: bool) -> void:
 
 
 func _on_warrior_summon_blocked() -> void:
-	_bar_reject_flash = 1.0
+	if status_panel != null:
+		status_panel.trigger_lock_reject()
 
 
 func _on_gold_changed(total: int) -> void:
-	if gold_counter != null:
-		gold_counter.set_gold(total, true)
+	if status_panel != null:
+		status_panel.set_gold(total, true)
 
 
 func _on_inventory_changed() -> void:
-	if player == null:
+	if player == null or status_panel == null:
 		return
-	if shard_count_label != null:
-		shard_count_label.text = str(player.hollow_shards)
-	if soul_count_label != null:
-		soul_count_label.text = str(player.hollow_souls)
-	var cores: int = player.core_charges
-	if core_icon != null:
-		core_icon.visible = cores > 0
-	if core_count_label != null:
-		core_count_label.visible = cores > 0
-		core_count_label.text = str(cores)
+	status_panel.set_drops(player.hollow_shards, player.hollow_souls, player.core_charges, true)
 
 
 func _on_stamina_changed(value: float, max_value: float) -> void:
-	if stamina_bar == null:
-		return
-	stamina_bar.max_value = max_value
-	stamina_bar.value = value
+	if status_panel != null:
+		status_panel.set_stamina(value, max_value, true)
 
 
 func _on_health_changed(value: int, max_value: int) -> void:
-	if health_bar == null:
-		return
-	health_bar.max_value = max_value
-	health_bar.value = value
+	if status_panel != null:
+		status_panel.set_health(value, max_value, true)
 
 
 func _on_darkness_changed(value: float, max_value: float) -> void:
-	darkness_bar.max_value = max_value
-	darkness_bar.value = value
+	var ratio: float = clampf(value / maxf(max_value, 1.0), 0.0, 1.0)
 	if dread_vignette != null and max_value > 0.0:
-		dread_vignette.set_darkness_ratio(value / max_value)
+		dread_vignette.set_darkness_ratio(ratio)
+	if warrior_timer_bar != null and player != null and player.form == Player.Form.WARRIOR:
+		warrior_timer_bar.set_time_state(1.0 - ratio, player.get_warrior_time_left(), player.is_overdrive())
 
 
 func show_dialogue(lines: Array) -> void:

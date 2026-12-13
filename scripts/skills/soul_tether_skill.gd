@@ -6,6 +6,15 @@ extends SkillBase
 ## - Overn zincirdeki HERHANGİ bir düşmana vurduğunda hasar tüm zincir boyunca domino etkisiyle
 ##   patlayarak ilerler (pop-pop-pop-POP!), "xN CHAIN" sayacını büyütür ve son halkada slow-mo patlatır!
 
+const SFX_MAIN_SPELL: Array[AudioStream] = [
+	preload("res://Assets/SFX/Spell/MainSpell/Firebuff 1.wav"),
+	preload("res://Assets/SFX/Spell/MainSpell/Firebuff 2.wav"),
+]
+const SFX_SPELL_IMPACT: Array[AudioStream] = [
+	preload("res://Assets/SFX/Spell/Impact/Spell Impact 1.wav"),
+	preload("res://Assets/SFX/Spell/Impact/Spell Impact 2.wav"),
+	preload("res://Assets/SFX/Spell/Impact/Spell Impact 3.wav"),
+]
 const SFX_CHAIN: AudioStream = preload("res://Assets/Animations/SUP_Idle_Lament.wav")
 const SFX_POP: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
 const SFX_FINALE: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
@@ -154,6 +163,7 @@ func _execute() -> bool:
 	owner_player.face_aim_dir(aim)
 	owner_player.play_cast_animation()
 	var origin: Vector2 = owner_player.global_position + Vector2(0, -10) + aim * 6.0
+	Sfx.play_random_at(owner_player, origin, SFX_MAIN_SPELL, -5.0, 0.06, 1.0, "wizard_main_spell")
 	var cam: GameCamera = GameCamera.get_current(owner_player)
 
 	# 1) Önce fare imlecinin yakınındaki / 360° nişan konisindeki HENÜZ ZİNCİRLENMEMİŞ düşmanı bul
@@ -166,7 +176,8 @@ func _execute() -> bool:
 			_cascade_flashes.append({ "from": lash_start, "to": _anchor_pos(enemy_target), "alpha": 0.9 })
 		var tag_txt: String = "CHAIN x%d" % anchors.size() if anchors.size() >= 2 else "LINKED"
 		DamageNumber.spawn(owner_player.get_world_container(), _anchor_pos(enemy_target) + Vector2(0, -10), tag_txt, Color(0.58, 0.98, 1.0), 8)
-		Sfx.play_at(owner_player, _anchor_pos(enemy_target), SFX_CHAIN, -9.0, 0.03, clampf(1.25 + float(anchors.size()) * 0.05, 1.2, 2.2))
+		Sfx.play_random_at(owner_player, _anchor_pos(enemy_target), SFX_SPELL_IMPACT, -4.5, 0.05, clampf(1.0 + float(anchors.size() - 1) * 0.04, 1.0, 1.4), "spell_impact")
+		Sfx.play_at(owner_player, _anchor_pos(enemy_target), SFX_CHAIN, -10.5, 0.03, clampf(1.25 + float(anchors.size()) * 0.05, 1.2, 2.2))
 		if cam != null:
 			cam.kick(-aim, 55.0)
 		return true
@@ -176,6 +187,7 @@ func _execute() -> bool:
 	if already_linked != null:
 		_trigger_lash_visual(origin, _anchor_pos(already_linked))
 		_pulse_flash = 0.85
+		Sfx.play_random_at(owner_player, _anchor_pos(already_linked), SFX_SPELL_IMPACT, -6.5, 0.05, 1.15, "spell_impact")
 		if _hint_cooldown <= 0.0:
 			_hint_cooldown = 1.2
 			DamageNumber.spawn(owner_player.get_world_container(), _anchor_pos(already_linked) + Vector2(0, -12), "[SPACE] OVERN!", Color(1.0, 0.55, 0.52), 8)
@@ -185,6 +197,7 @@ func _execute() -> bool:
 	var crate_target: TestBlock = _find_crate_under_cursor(origin, mouse_pos)
 	if crate_target != null:
 		_trigger_lash_visual(origin, crate_target.global_position + Vector2(0, -8))
+		Sfx.play_random_at(owner_player, crate_target.global_position + Vector2(0, -8), SFX_SPELL_IMPACT, -4.0, 0.06, 1.0, "spell_impact")
 		crate_target.hit_by_spell(owner_player)
 		if cam != null:
 			cam.add_trauma(0.28)
@@ -199,6 +212,7 @@ func _execute() -> bool:
 		var collider: Object = barrier_hit.get("collider")
 		_trigger_lash_visual(origin, hit_point)
 		if collider != null and collider.has_method("hit_by_spell"):
+			Sfx.play_random_at(owner_player, hit_point, SFX_SPELL_IMPACT, -4.0, 0.06, 1.0, "spell_impact")
 			collider.hit_by_spell(owner_player)
 			if cam != null:
 				var destroyed: bool = (collider as Node).is_queued_for_deletion() or (collider.has_method("is_dissolving") and collider.is_dissolving())
@@ -206,6 +220,8 @@ func _execute() -> bool:
 				cam.kick(aim, 100.0 if destroyed else 50.0)
 				if destroyed:
 					cam.hitstop(0.04)
+		else:
+			Sfx.play_random_at(owner_player, hit_point, SFX_SPELL_IMPACT, -7.5, 0.06, 0.92, "spell_impact")
 		return true
 
 	# 4) Boşa atışta fare yönüne uzanıp yumuşakça sönen ruh ipliği
@@ -466,6 +482,8 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 
 	var chain_hits: int = 1
 	var step_delay: float = clampf(0.072 - float(wave.size()) * 0.0018, 0.036, 0.072)
+	var played_mega_impact: bool = false
+	var last_tgt_pos: Vector2 = _anchor_pos(origin_enemy) if (origin_enemy != null and is_instance_valid(origin_enemy)) else owner_player.global_position
 
 	for i: int in wave.size():
 		if not is_inside_tree():
@@ -485,6 +503,7 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 		var from_node: Node2D = (raw_from as Node2D) if is_instance_valid(raw_from) else null
 		var from_pos: Vector2 = _anchor_pos(from_node) if from_node != null else (entry.get("from_fallback") as Vector2)
 		var tgt_pos: Vector2 = _anchor_pos(target)
+		last_tgt_pos = tgt_pos
 
 		chain_hits += 1
 		var is_last: bool = (i == wave.size() - 1) and chain_hits >= 3
@@ -513,14 +532,29 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 			if dir_k.length_squared() > 0.01:
 				cam.kick(dir_k, 160.0 if is_last else 65.0)
 		if is_last:
+			played_mega_impact = true
+			_play_all_spell_impacts(tgt_pos)
 			Sfx.play_at(owner_player, tgt_pos, SFX_FINALE, -1.0, 0.02, 0.54)
 			if cam != null:
 				cam.hitstop(0.16, 0.16)
 			if echo_sever_enabled:
 				_echo_sever(world, tgt_pos)
 
+	if not played_mega_impact and chain_hits >= 3 and owner_player != null and is_instance_valid(owner_player):
+		_play_all_spell_impacts(last_tgt_pos)
+
 	_cascading = false
 	_validate_anchors()
+
+
+## Büyük zincir kombosu finalinde tüm Spell Impact seslerini aynı anda katmanlı patlatır
+func _play_all_spell_impacts(pos: Vector2) -> void:
+	if owner_player == null or not is_instance_valid(owner_player):
+		return
+	var pitches: Array[float] = [0.93, 1.0, 1.08]
+	for idx: int in SFX_SPELL_IMPACT.size():
+		var p: float = pitches[idx] if idx < pitches.size() else 1.0
+		Sfx.play_at(owner_player, pos, SFX_SPELL_IMPACT[idx], -4.5, 0.02, p)
 
 
 ## Echoing Sever: a beat after the finale pop, a second wider ring hits everything around it

@@ -1,233 +1,123 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
-[ext_resource type="FontFile" path="res://Assets/Font/Evil Empire.otf" id="26_font"]
-[ext_resource type="Script" path="res://scripts/dungeon/minimap.gd" id="2_map"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_health_16x16.png" id="3_ihp"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_under_112x20.png" id="4_bunder"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_over_health_112x20.png" id="5_bover_hp"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_fill_health_112x20.png" id="6_bfill_hp"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_stamina_16x16.png" id="7_ista"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_under_stamina_96x16.png" id="8_bunder_sta"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_over_stamina_96x16.png" id="9_bover_sta"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_fill_stamina_96x16.png" id="10_bfill_sta"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_corruption_16x16.png" id="11_icorr"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_over_corruption_112x20.png" id="12_bover_corr"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/bar_fill_corruption_112x20.png" id="13_bfill_corr"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_gold_16x16.png" id="14_igold"]
-[ext_resource type="Script" path="res://scripts/ui/gold_counter.gd" id="15_goldc"]
-[ext_resource type="Texture2D" path="res://Assets/Pickups/hollow_shard_sheet_64x16.png" id="16_shard_sheet"]
-[ext_resource type="Texture2D" path="res://Assets/Pickups/hollow_soul_sheet_64x16.png" id="17_soul_sheet"]
-[ext_resource type="Texture2D" path="res://Assets/Pickups/unsevered_core_sheet_96x24.png" id="18_core_sheet"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_under_224x24.png" id="19_bbunder"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_over_224x24.png" id="20_bbover"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_fill_224x24.png" id="21_bbfill"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_tether.png" id="22_sk_tether"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_husk.png" id="23_sk_husk"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_blade.png" id="24_sk_blade"]
-[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_whirl.png" id="25_sk_whirl"]
+[ext_resource type="Script" path="res://scripts/ui/hud_status_panel.gd" id="2_status"]
+[ext_resource type="Script" path="res://scripts/ui/warrior_timer_bar.gd" id="3_wtimer"]
+[ext_resource type="Script" path="res://scripts/dungeon/minimap.gd" id="4_map"]
+[ext_resource type="FontFile" path="res://Assets/Font/Evil Empire.otf" id="5_font"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_under_224x24.png" id="6_bbunder"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_over_224x24.png" id="7_bbover"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/boss_bar_fill_224x24.png" id="8_bbfill"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_tether.png" id="9_sk_tether"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_husk.png" id="10_sk_husk"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_blade.png" id="11_sk_blade"]
+[ext_resource type="Texture2D" path="res://Assets/HUD/icon_skill_whirl.png" id="12_sk_whirl"]
 
-[sub_resource type="AtlasTexture" id="Atlas_shard"]
-atlas = ExtResource("16_shard_sheet")
-region = Rect2(0, 0, 16, 12)
+[sub_resource type="StyleBoxFlat" id="Style_slot_base"]
+bg_color = Color(0.055, 0.06, 0.09, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.28, 0.34, 0.44, 0.92)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+shadow_color = Color(0, 0, 0, 0.48)
+shadow_size = 1
+shadow_offset = Vector2(0, 1)
 
-[sub_resource type="AtlasTexture" id="Atlas_soul"]
-atlas = ExtResource("17_soul_sheet")
-region = Rect2(0, 0, 16, 12)
-
-[sub_resource type="AtlasTexture" id="Atlas_core"]
-atlas = ExtResource("18_core_sheet")
-region = Rect2(0, 0, 24, 20)
-
-[sub_resource type="StyleBoxEmpty" id="Style_slot_wiz"]
-
-[sub_resource type="StyleBoxEmpty" id="Style_slot_war"]
+[sub_resource type="StyleBoxFlat" id="Style_grimoire_pill"]
+content_margin_left = 5.0
+content_margin_top = 2.0
+content_margin_right = 5.0
+content_margin_bottom = 2.0
+bg_color = Color(0.055, 0.06, 0.09, 0.80)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.34, 0.38, 0.48, 0.88)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 1
+shadow_offset = Vector2(0, 1)
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
-[node name="Margin" type="MarginContainer" parent="."]
-offset_right = 240.0
-offset_bottom = 120.0
-theme_override_constants/margin_left = 6
-theme_override_constants/margin_top = 4
-
-[node name="VBox" type="VBoxContainer" parent="Margin"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="HealthRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Icon" type="TextureRect" parent="Margin/VBox/HealthRow"]
+[node name="StatusPanel" type="Control" parent="."]
 texture_filter = 1
-custom_minimum_size = Vector2(14, 14)
-layout_mode = 2
-texture = ExtResource("3_ihp")
-stretch_mode = 5
+layout_mode = 3
+anchors_preset = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 128.0
+offset_bottom = 26.0
+mouse_filter = 2
+script = ExtResource("2_status")
 
-[node name="HealthBar" type="TextureProgressBar" parent="Margin/VBox/HealthRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(96, 14)
-layout_mode = 2
-max_value = 6.0
-step = 0.1
-value = 6.0
-nine_patch_stretch = true
-texture_under = ExtResource("4_bunder")
-texture_over = ExtResource("5_bover_hp")
-texture_progress = ExtResource("6_bfill_hp")
-
-[node name="StaminaRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Icon" type="TextureRect" parent="Margin/VBox/StaminaRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(14, 12)
-layout_mode = 2
-texture = ExtResource("7_ista")
-stretch_mode = 5
-
-[node name="StaminaBar" type="TextureProgressBar" parent="Margin/VBox/StaminaRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(84, 12)
-layout_mode = 2
-max_value = 40.0
-step = 0.1
-value = 40.0
-nine_patch_stretch = true
-texture_under = ExtResource("8_bunder_sta")
-texture_over = ExtResource("9_bover_sta")
-texture_progress = ExtResource("10_bfill_sta")
-
-[node name="DarknessRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Icon" type="TextureRect" parent="Margin/VBox/DarknessRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(14, 14)
-layout_mode = 2
-texture = ExtResource("11_icorr")
-stretch_mode = 5
-
-[node name="DarknessBar" type="TextureProgressBar" parent="Margin/VBox/DarknessRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(96, 14)
-layout_mode = 2
-max_value = 100.0
-step = 0.1
-value = 0.0
-nine_patch_stretch = true
-texture_under = ExtResource("4_bunder")
-texture_over = ExtResource("12_bover_corr")
-texture_progress = ExtResource("13_bfill_corr")
-
-[node name="GoldRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="Icon" type="TextureRect" parent="Margin/VBox/GoldRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(14, 14)
-layout_mode = 2
-texture = ExtResource("14_igold")
-stretch_mode = 5
-
-[node name="GoldCounter" type="Control" parent="Margin/VBox/GoldRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(72, 14)
-layout_mode = 2
-script = ExtResource("15_goldc")
-
-[node name="DropsRow" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 3
-
-[node name="ShardIcon" type="TextureRect" parent="Margin/VBox/DropsRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(12, 12)
-layout_mode = 2
-texture = SubResource("Atlas_shard")
-stretch_mode = 5
-
-[node name="ShardCount" type="Label" parent="Margin/VBox/DropsRow"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.68, 0.96, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("26_font")
-theme_override_font_sizes/font_size = 9
-text = "0"
-
-[node name="Spacer1" type="Control" parent="Margin/VBox/DropsRow"]
-custom_minimum_size = Vector2(4, 0)
-layout_mode = 2
-
-[node name="SoulIcon" type="TextureRect" parent="Margin/VBox/DropsRow"]
-texture_filter = 1
-custom_minimum_size = Vector2(12, 12)
-layout_mode = 2
-texture = SubResource("Atlas_soul")
-stretch_mode = 5
-
-[node name="SoulCount" type="Label" parent="Margin/VBox/DropsRow"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("26_font")
-theme_override_font_sizes/font_size = 9
-text = "0"
-
-[node name="Spacer2" type="Control" parent="Margin/VBox/DropsRow"]
-custom_minimum_size = Vector2(4, 0)
-layout_mode = 2
-
-[node name="CoreIcon" type="TextureRect" parent="Margin/VBox/DropsRow"]
+[node name="WarriorTimerBar" type="Control" parent="."]
 visible = false
 texture_filter = 1
-custom_minimum_size = Vector2(14, 14)
-layout_mode = 2
-texture = SubResource("Atlas_core")
-stretch_mode = 5
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -84.0
+offset_top = -34.0
+offset_right = 84.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+script = ExtResource("3_wtimer")
 
-[node name="CoreCount" type="Label" parent="Margin/VBox/DropsRow"]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.85, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("26_font")
-theme_override_font_sizes/font_size = 9
-text = "0"
+[node name="BottomChrome" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -34.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
 
-[node name="SkillBar" type="HBoxContainer" parent="."]
+[node name="SkillBar" type="HBoxContainer" parent="BottomChrome"]
+layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 6.0
-offset_top = -36.0
-offset_right = 240.0
+offset_top = -28.0
+offset_right = 138.0
 offset_bottom = -6.0
 grow_vertical = 0
-theme_override_constants/separation = 4
+mouse_filter = 2
+theme_override_constants/separation = 3
 
-[node name="WizSlot1" type="PanelContainer" parent="SkillBar"]
-custom_minimum_size = Vector2(28, 28)
+[node name="WizSlot1" type="PanelContainer" parent="BottomChrome/SkillBar"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_styles/panel = SubResource("Style_slot_wiz")
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_slot_base")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/WizSlot1"]
+[node name="Icon" type="TextureRect" parent="BottomChrome/SkillBar/WizSlot1"]
 texture_filter = 1
 layout_mode = 2
-texture = ExtResource("22_sk_tether")
+mouse_filter = 2
+texture = ExtResource("9_sk_tether")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Name" type="Label" parent="SkillBar/WizSlot1"]
+[node name="Name" type="Label" parent="BottomChrome/SkillBar/WizSlot1"]
 layout_mode = 2
 size_flags_vertical = 8
 theme_override_colors/font_color = Color(0.82, 1, 0.96, 1)
@@ -238,29 +128,31 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 2
 
-[node name="Key" type="Label" parent="SkillBar/WizSlot1"]
+[node name="Key" type="Label" parent="BottomChrome/SkillBar/WizSlot1"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
-theme_override_colors/font_color = Color(0.82, 0.92, 0.96, 0.95)
+theme_override_colors/font_color = Color(0.84, 0.94, 0.98, 0.95)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 5
 text = "LMB"
 
-[node name="WizSlot2" type="PanelContainer" parent="SkillBar"]
-custom_minimum_size = Vector2(28, 28)
+[node name="WizSlot2" type="PanelContainer" parent="BottomChrome/SkillBar"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_styles/panel = SubResource("Style_slot_wiz")
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_slot_base")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/WizSlot2"]
+[node name="Icon" type="TextureRect" parent="BottomChrome/SkillBar/WizSlot2"]
 texture_filter = 1
 layout_mode = 2
-texture = ExtResource("23_sk_husk")
+mouse_filter = 2
+texture = ExtResource("10_sk_husk")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Name" type="Label" parent="SkillBar/WizSlot2"]
+[node name="Name" type="Label" parent="BottomChrome/SkillBar/WizSlot2"]
 layout_mode = 2
 size_flags_vertical = 8
 theme_override_colors/font_color = Color(0.82, 1, 0.96, 1)
@@ -271,33 +163,36 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 2
 
-[node name="Key" type="Label" parent="SkillBar/WizSlot2"]
+[node name="Key" type="Label" parent="BottomChrome/SkillBar/WizSlot2"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
-theme_override_colors/font_color = Color(0.82, 0.92, 0.96, 0.95)
+theme_override_colors/font_color = Color(0.84, 0.94, 0.98, 0.95)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 5
 text = "RMB"
 
-[node name="Spacer" type="Control" parent="SkillBar"]
-custom_minimum_size = Vector2(5, 0)
+[node name="Spacer" type="Control" parent="BottomChrome/SkillBar"]
+custom_minimum_size = Vector2(4, 0)
 layout_mode = 2
+mouse_filter = 2
 
-[node name="WarSlot1" type="PanelContainer" parent="SkillBar"]
-custom_minimum_size = Vector2(28, 28)
+[node name="WarSlot1" type="PanelContainer" parent="BottomChrome/SkillBar"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_styles/panel = SubResource("Style_slot_war")
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_slot_base")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/WarSlot1"]
+[node name="Icon" type="TextureRect" parent="BottomChrome/SkillBar/WarSlot1"]
 texture_filter = 1
 layout_mode = 2
-texture = ExtResource("24_sk_blade")
+mouse_filter = 2
+texture = ExtResource("11_sk_blade")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Name" type="Label" parent="SkillBar/WarSlot1"]
+[node name="Name" type="Label" parent="BottomChrome/SkillBar/WarSlot1"]
 layout_mode = 2
 size_flags_vertical = 8
 theme_override_colors/font_color = Color(1, 0.8, 0.74, 1)
@@ -308,29 +203,31 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 2
 
-[node name="Key" type="Label" parent="SkillBar/WarSlot1"]
+[node name="Key" type="Label" parent="BottomChrome/SkillBar/WarSlot1"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
-theme_override_colors/font_color = Color(0.95, 0.82, 0.8, 0.95)
+theme_override_colors/font_color = Color(0.96, 0.82, 0.82, 0.95)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 5
 text = "RMB"
 
-[node name="WarSlot2" type="PanelContainer" parent="SkillBar"]
-custom_minimum_size = Vector2(28, 28)
+[node name="WarSlot2" type="PanelContainer" parent="BottomChrome/SkillBar"]
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
-theme_override_styles/panel = SubResource("Style_slot_war")
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_slot_base")
 
-[node name="Icon" type="TextureRect" parent="SkillBar/WarSlot2"]
+[node name="Icon" type="TextureRect" parent="BottomChrome/SkillBar/WarSlot2"]
 texture_filter = 1
 layout_mode = 2
-texture = ExtResource("25_sk_whirl")
+mouse_filter = 2
+texture = ExtResource("12_sk_whirl")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Name" type="Label" parent="SkillBar/WarSlot2"]
+[node name="Name" type="Label" parent="BottomChrome/SkillBar/WarSlot2"]
 layout_mode = 2
 size_flags_vertical = 8
 theme_override_colors/font_color = Color(1, 0.8, 0.74, 1)
@@ -341,25 +238,42 @@ text = ""
 horizontal_alignment = 1
 vertical_alignment = 2
 
-[node name="Key" type="Label" parent="SkillBar/WarSlot2"]
+[node name="Key" type="Label" parent="BottomChrome/SkillBar/WarSlot2"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
-theme_override_colors/font_color = Color(0.95, 0.82, 0.8, 0.95)
+theme_override_colors/font_color = Color(0.96, 0.82, 0.82, 0.95)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
 theme_override_font_sizes/font_size = 5
 text = "F"
 
-[node name="GrimoireHint" type="Label" parent="SkillBar"]
+[node name="GrimoireBadge" type="PanelContainer" parent="BottomChrome"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -74.0
+offset_top = -22.0
+offset_right = -6.0
+offset_bottom = -6.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_grimoire_pill")
+
+[node name="Label" type="Label" parent="BottomChrome/GrimoireBadge"]
 layout_mode = 2
-size_flags_vertical = 8
-theme_override_colors/font_color = Color(0.65, 0.72, 0.82, 0.85)
+theme_override_colors/font_color = Color(0.76, 0.82, 0.9, 0.92)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 2
-theme_override_fonts/font = ExtResource("26_font")
+theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 8
-text = "  [TAB] Grimoire"
+text = "[TAB] GRIMOIRE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Minimap" type="Control" parent="."]
 texture_filter = 2
@@ -368,23 +282,23 @@ layout_mode = 3
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -90.0
-offset_top = 4.0
-offset_right = -4.0
-offset_bottom = 64.0
+offset_left = -84.0
+offset_top = 6.0
+offset_right = -6.0
+offset_bottom = 60.0
 grow_horizontal = 0
 mouse_filter = 2
-script = ExtResource("2_map")
+script = ExtResource("4_map")
 
 [node name="BossBarBox" type="VBoxContainer" parent="."]
 visible = false
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -112.0
+offset_left = -86.0
 offset_top = 4.0
-offset_right = 112.0
-offset_bottom = 40.0
+offset_right = 86.0
+offset_bottom = 38.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/separation = 1
@@ -395,38 +309,42 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.95, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("26_font")
+theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 10
 text = "THE UNSEVERED"
 horizontal_alignment = 1
 
 [node name="BossBar" type="TextureProgressBar" parent="BossBarBox"]
 texture_filter = 1
-custom_minimum_size = Vector2(224, 24)
+custom_minimum_size = Vector2(172, 20)
 layout_mode = 2
 max_value = 32.0
 step = 0.1
 value = 32.0
 nine_patch_stretch = true
-texture_under = ExtResource("19_bbunder")
-texture_over = ExtResource("20_bbover")
-texture_progress = ExtResource("21_bbfill")
+stretch_margin_left = 12
+stretch_margin_top = 5
+stretch_margin_right = 12
+stretch_margin_bottom = 5
+texture_under = ExtResource("6_bbunder")
+texture_over = ExtResource("7_bbover")
+texture_progress = ExtResource("8_bbfill")
 
 [node name="MessageLabel" type="Label" parent="."]
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 12.0
-offset_top = -54.0
-offset_right = -12.0
-offset_bottom = -38.0
+offset_left = 24.0
+offset_top = -56.0
+offset_right = -24.0
+offset_bottom = -40.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.92, 0.9, 0.82, 1)
+theme_override_colors/font_color = Color(0.94, 0.91, 0.83, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
-theme_override_fonts/font = ExtResource("26_font")
+theme_override_fonts/font = ExtResource("5_font")
 theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
 autowrap_mode = 3

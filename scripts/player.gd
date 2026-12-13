@@ -110,7 +110,7 @@ const SFX_SWORD_BLOCKED: Array[AudioStream] = [
 	preload("res://Assets/SFX/SwordSounds/Sword Blocked 3.wav"),
 ]
 
-## Adım sesleri (zemin: stone / wood / dirt). Zincirli (Chain) dosyalar eklenirse Savaşçı onları otomatik kullanır.
+## Büyücü adım sesleri (zemin: stone / wood / dirt — normal sesler, her adımda rastgele çalar)
 const SFX_FOOTSTEPS: Dictionary = {
 	"stone": {
 		"walk": [
@@ -158,6 +158,58 @@ const SFX_FOOTSTEPS: Dictionary = {
 			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 3.wav"),
 			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 4.wav"),
 			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 5.wav"),
+		],
+	},
+}
+
+## Savaşçı (Overn) zincirli adım sesleri (zemin: stone / wood / dirt — her adımda rastgele çalar)
+const SFX_CHAIN_FOOTSTEPS: Dictionary = {
+	"stone": {
+		"walk": [
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Walk 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Walk 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Walk 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Walk 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Walk 5.wav"),
+		],
+		"run": [
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Run 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Run 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Run 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Run 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Chain Run 5.wav"),
+		],
+	},
+	"wood": {
+		"walk": [
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Walk 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Walk 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Walk 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Walk 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Walk 5.wav"),
+		],
+		"run": [
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Run 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Run 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Run 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Run 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Chain Run 5.wav"),
+		],
+	},
+	"dirt": {
+		"walk": [
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Walk 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Walk 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Walk 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Walk 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Walk 5.wav"),
+		],
+		"run": [
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Run 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Run 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Run 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Run 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Chain Run 5.wav"),
 		],
 	},
 }
@@ -265,7 +317,6 @@ var _dash_dir: Vector2 = Vector2.DOWN
 var _fx_timer: float = 0.0
 var _footstep_timer: float = 0.0
 var _melee_blocked_this_swing: bool = false
-var _chain_footsteps: Dictionary = {}   ## opsiyonel Chain adım sesleri (varsa yüklenir)
 var _last_stamina_emit: float = -1.0
 
 
@@ -291,28 +342,6 @@ func _ready() -> void:
 		_orb_sheet = load("res://Assets/Animations/soul_orb_sheet_128x96.png") as Texture2D
 	if ResourceLoader.exists("res://Assets/VFX/soul_orb_trail_64x16.png"):
 		_orb_trail_sheet = load("res://Assets/VFX/soul_orb_trail_64x16.png") as Texture2D
-	_load_optional_chain_footsteps()
-
-
-func _load_optional_chain_footsteps() -> void:
-	var dirs: Dictionary = {"stone": "Stone", "wood": "Wood", "dirt": "Dirt"}
-	for surf: String in dirs:
-		var folder: String = dirs[surf]
-		var walk_arr: Array[AudioStream] = []
-		var run_arr: Array[AudioStream] = []
-		for i: int in range(1, 6):
-			var wp: String = "res://Assets/SFX/Footsteps/%s/%s Chain Walk %d.wav" % [folder, folder, i]
-			if ResourceLoader.exists(wp):
-				var ws: AudioStream = load(wp) as AudioStream
-				if ws != null:
-					walk_arr.append(ws)
-			var rp: String = "res://Assets/SFX/Footsteps/%s/%s Chain Run %d.wav" % [folder, folder, i]
-			if ResourceLoader.exists(rp):
-				var rs: AudioStream = load(rp) as AudioStream
-				if rs != null:
-					run_arr.append(rs)
-		if not walk_arr.is_empty() or not run_arr.is_empty():
-			_chain_footsteps[surf] = {"walk": walk_arr, "run": run_arr}
 
 
 func _setup_contrast_rims() -> void:
@@ -990,25 +1019,12 @@ func _get_footstep_surface() -> String:
 func _play_footstep_sfx(running: bool) -> void:
 	var surface: String = _get_footstep_surface()
 	var mode_key: String = "run" if running else "walk"
-	var surface_bank: Dictionary = SFX_FOOTSTEPS.get(surface, SFX_FOOTSTEPS["stone"]) as Dictionary
+	var bank_root: Dictionary = SFX_CHAIN_FOOTSTEPS if form == Form.WARRIOR else SFX_FOOTSTEPS
+	var surface_bank: Dictionary = bank_root.get(surface, bank_root["stone"]) as Dictionary
 	var streams: Array = surface_bank.get(mode_key, []) as Array
-	var vol: float
-	var pitch: float = 1.0
-	var group_tag: String
-	if form == Form.WARRIOR:
-		vol = -6.5 if running else -8.5
-		group_tag = "step_warrior_" + surface + "_" + mode_key
-		var chain_bank: Dictionary = _chain_footsteps.get(surface, {}) as Dictionary
-		var chain_streams: Array = chain_bank.get(mode_key, []) as Array
-		if not chain_streams.is_empty():
-			streams = chain_streams
-		else:
-			# Chain ses dosyaları yoksa normal adımı daha ağır ve tok tonda çal
-			pitch = 0.82
-	else:
-		vol = -8.0 if running else -10.0
-		group_tag = "step_mage_" + surface + "_" + mode_key
-	Sfx.play_random_at(self, global_position, streams, vol, 0.05, pitch, group_tag)
+	var vol: float = (-6.5 if running else -8.5) if form == Form.WARRIOR else (-8.0 if running else -10.0)
+	var group_tag: String = ("step_warrior_" if form == Form.WARRIOR else "step_mage_") + surface + "_" + mode_key
+	Sfx.play_random_at(self, global_position, streams, vol, 0.05, 1.0, group_tag)
 
 
 func _spawn_dust(count: int) -> void:

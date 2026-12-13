@@ -2,6 +2,12 @@ class_name Spell
 extends Area2D
 ## Büyücünün baktığı yöne giden büyü mermisi.
 
+const SFX_IMPACT: Array[AudioStream] = [
+	preload("res://Assets/SFX/Spell/Impact/Spell Impact 1.wav"),
+	preload("res://Assets/SFX/Spell/Impact/Spell Impact 2.wav"),
+	preload("res://Assets/SFX/Spell/Impact/Spell Impact 3.wav"),
+]
+
 @export var speed: float = 160.0
 @export var lifetime: float = 2.0
 
@@ -21,6 +27,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if body is Player:
 		return
+	Sfx.play_random_at(self, global_position, SFX_IMPACT, -4.0, 0.06, 1.0, "spell_impact")
 	if body.has_method("hit_by_spell"):
 		body.hit_by_spell(self)
 	var cam: GameCamera = GameCamera.get_current(self)

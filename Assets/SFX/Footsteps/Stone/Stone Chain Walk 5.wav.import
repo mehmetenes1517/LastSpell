@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://c4iuhibvt5giy"
+path="res://.godot/imported/Stone Chain Walk 5.wav-729bbd1051a5ff99248b0aecc03fb9c3.sample"
+
+[deps]
+
+source_file="res://Assets/SFX/Footsteps/Stone/Stone Chain Walk 5.wav"
+dest_files=["res://.godot/imported/Stone Chain Walk 5.wav-729bbd1051a5ff99248b0aecc03fb9c3.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2
