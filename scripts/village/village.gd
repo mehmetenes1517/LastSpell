@@ -8,8 +8,8 @@ extends Node2D
 ## Lights for streetlamps and building windows are generated automatically from painted tiles!
 
 const TITLE_SCENE: String = "res://scenes/title_screen.tscn"
-const KANZI_TEX: Texture2D = preload("res://Assets/Animations/kanzi.png")
 const KANZI_POS: Vector2 = Vector2(304.0, 140.0)
+const TOWN_MERCHANT_POS: Vector2 = Vector2(560.0, 296.0)
 const WARM_LAMP: Color = Color(1.0, 0.72, 0.30, 0.44)
 const WARM_WIN: Color = Color(1.0, 0.76, 0.36, 0.36)
 const FORGE_WIN: Color = Color(1.0, 0.54, 0.20, 0.40)
@@ -38,6 +38,7 @@ func _ready() -> void:
 	_connect_building_doors()
 	_build_tile_lights()
 	_spawn_kanzi()
+	_spawn_town_merchant()
 
 	# Evden köye çıkarken ileri (W) basılı tutulduğunda kapıya yanlışlıkla geri girmesin
 	var wiz_door: Node = get_node_or_null("World/Doors/WizardCottageDoor")
@@ -76,44 +77,22 @@ func _process(delta: float) -> void:
 
 func _spawn_kanzi() -> void:
 	var world: Node = get_node_or_null("World")
-	if world == null or KANZI_TEX == null:
+	if world == null:
 		return
-	var body: StaticBody2D = StaticBody2D.new()
-	body.name = "Kanzi"
-	body.position = KANZI_POS
-	body.collision_layer = 1
-	body.collision_mask = 0
+	var kanzi: KanziNpc = KanziNpc.new()
+	kanzi.name = "Kanzi"
+	kanzi.position = KANZI_POS
+	world.add_child(kanzi)
 
-	var col: CollisionShape2D = CollisionShape2D.new()
-	var shape: CircleShape2D = CircleShape2D.new()
-	shape.radius = 9.0
-	col.shape = shape
-	col.position = Vector2(0.0, -4.0)
-	body.add_child(col)
 
-	var shadow: Node2D = Node2D.new()
-	shadow.z_index = -1
-	shadow.scale = Vector2(1.0, 0.48)
-	shadow.position = Vector2(0.0, -2.0)
-	shadow.draw.connect(func() -> void:
-		shadow.draw_circle(Vector2.ZERO, 13.0, Color(0.0, 0.0, 0.0, 0.24))
-	)
-	body.add_child(shadow)
-
-	var cw: int = int(KANZI_TEX.get_width() / 4)
-	var ch: int = int(KANZI_TEX.get_height() / 2)
-	var frame_tex: AtlasTexture = AtlasTexture.new()
-	frame_tex.atlas = KANZI_TEX
-	frame_tex.region = Rect2(cw, ch, cw, ch)
-
-	var spr: Sprite2D = Sprite2D.new()
-	spr.name = "KanziSprite"
-	spr.texture = frame_tex
-	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spr.offset = Vector2(0.0, -325.0)
-	spr.scale = Vector2(0.056, 0.056)
-	body.add_child(spr)
-	world.add_child(body)
+func _spawn_town_merchant() -> void:
+	var world: Node = get_node_or_null("World")
+	if world == null:
+		return
+	var merchant: TownMerchant = TownMerchant.new()
+	merchant.name = "TownMerchant"
+	merchant.position = TOWN_MERCHANT_POS
+	world.add_child(merchant)
 
 
 func get_npc_spawn(npc_id: String) -> Marker2D:

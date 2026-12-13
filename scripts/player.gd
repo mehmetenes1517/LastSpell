@@ -744,7 +744,7 @@ func _process_input(delta: float) -> void:
 			_skill_buffer = 0.0
 		if Input.is_action_just_pressed("combo_finisher"):
 			use_combo_finisher()
-	if Input.is_action_just_pressed("interact"):
+	if Input.is_action_just_pressed("interact") and not _is_dialogue_blocking_interact():
 		interact()
 	if Input.is_action_just_pressed("respawn"):
 		respawn()
@@ -1565,6 +1565,15 @@ func perform_zip_to(target_pos: Vector2) -> void:
 	if col != null:
 		velocity = Vector2.ZERO
 	reset_physics_interpolation()
+
+
+func _is_dialogue_blocking_interact() -> bool:
+	var hud_node: Node = get_tree().get_first_node_in_group("hud")
+	if hud_node != null and hud_node is HUD:
+		var h: HUD = hud_node as HUD
+		if h.dialogue_ui != null and h.dialogue_ui.blocks_interact():
+			return true
+	return false
 
 
 func interact() -> void:
