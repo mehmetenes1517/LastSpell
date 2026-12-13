@@ -28,6 +28,7 @@ const SFX_FINALE: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_In
 @export var mark_bonus_damage: int = 1
 @export var mark_darkness_drain: float = 16.0
 @export var tether_kill_darkness_drain: float = 14.0
+@export var stamina_cost: float = 2.4
 
 var anchors: Array[Node2D] = []
 ## Geriye dönük uyumluluk (HUD / dış erişimler için ilk 2 halka)
@@ -156,7 +157,17 @@ func _sync_compat_anchors() -> void:
 	anchor_b = anchors[1] if anchors.size() >= 2 else null
 
 
+func can_activate() -> bool:
+	if not super.can_activate():
+		return false
+	if owner_player.has_enemies_nearby() and owner_player.get_stamina() < stamina_cost:
+		return false
+	return true
+
+
 func _execute() -> bool:
+	if not owner_player.spend_stamina(stamina_cost):
+		return false
 	_ensure_overlay()
 	var aim: Vector2 = owner_player.get_aim_dir()
 	var mouse_pos: Vector2 = owner_player.get_global_mouse_position()

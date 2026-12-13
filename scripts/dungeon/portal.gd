@@ -12,19 +12,21 @@ const FRAME_W: int = 64
 const FRAME_H: int = 64
 const FRAME_COUNT: int = 4
 const FPS: float = 7.5
+const ENTRY_CLOSE_DELAY: float = 0.95
 
 var entry: bool = false
 var is_open: bool = false
 
 var _t: float = 0.0
-var _open_k: float = 0.0   ## 0 = mühürlü, 1 = tamamen açık
+var _open_k: float = 0.0   ## 0 = mühürlü/kapalı, 1 = tamamen açık
+var _close_timer: float = -1.0
 var _area: Area2D
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if entry:
-		is_open = true
+		is_open = false
 		visible = false
 		return
 	_area = Area2D.new()
@@ -43,8 +45,17 @@ func arrive() -> void:
 	if not entry:
 		return
 	visible = true
-	_open_k = 0.0
+	is_open = true
+	_open_k = 1.0
 	_t = 0.0
+	_close_timer = ENTRY_CLOSE_DELAY
+
+
+func close() -> void:
+	if not is_open:
+		return
+	is_open = false
+	_close_timer = -1.0
 
 
 func open() -> void:
@@ -60,6 +71,10 @@ func open() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
+	if entry and is_open and _close_timer >= 0.0:
+		_close_timer -= delta
+		if _close_timer <= 0.0:
+			close()
 	_open_k = move_toward(_open_k, 1.0 if is_open else 0.0, delta * 1.4)
 	if is_open and _open_k > 0.6 and _area != null:
 		for body: Node2D in _area.get_overlapping_bodies():
@@ -95,6 +110,13 @@ func _draw() -> void:
 			var py: float = -6.0 - ph * 38.0
 			var a: float = sin(ph * PI) * 0.8 * k
 			draw_rect(Rect2(px - 1.0, py - 1.0, 2.0, 2.0), Color(0.78, 0.98, 1.0, a))
+
+	# Giriş portalı kapandığında kemer içi kararır (girdap söner)
+	if k < 0.95 and entry:
+		var dark_a: float = 0.88 * (1.0 - k)
+		var dark_col: Color = Color(0.04, 0.03, 0.07, dark_a)
+		draw_circle(Vector2(0.0, -29.0), 11.5, dark_col)
+		draw_rect(Rect2(-12.0, -29.0, 24.0, 21.0), dark_col)
 
 	# Çıkış portalı mühürlüyken kemer ortasında sönük kızıl mühür
 	if k < 0.95 and not entry:

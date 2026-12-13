@@ -14,7 +14,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	visible = not get_tree().paused and player != null and is_instance_valid(player) and not player.is_dead
+	visible = not get_tree().paused and player != null and is_instance_valid(player) and not player.is_dead and not player.peaceful_zone
 	if visible:
 		queue_redraw()
 

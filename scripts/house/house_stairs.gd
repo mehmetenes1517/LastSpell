@@ -12,6 +12,7 @@ var trigger_size: Vector2 = Vector2(22, 18)
 
 var _t: float = 0.0
 var _cooldown: float = 0.0
+var _wait_up_release: bool = false
 
 
 func configure(dest: Vector2, floor_label: String, mist: bool = false, size_rect: Vector2 = Vector2(22, 18)) -> void:
@@ -36,17 +37,21 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _cooldown > 0.0:
 		_cooldown = maxf(_cooldown - delta, 0.0)
+	if _wait_up_release and not Input.is_action_pressed("move_up"):
+		_wait_up_release = false
 	if seeping_hollow_mist:
 		_t += delta
 		queue_redraw()
 
 
-func start_cooldown(sec: float = 0.65) -> void:
-	_cooldown = sec
+func start_cooldown(sec: float = 0.65, require_up_release: bool = false) -> void:
+	_cooldown = maxf(_cooldown, sec)
+	if require_up_release:
+		_wait_up_release = true
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if _cooldown > 0.0 or not (body is Player):
+	if _cooldown > 0.0 or _wait_up_release or not (body is Player):
 		return
 	triggered.emit(self)
 

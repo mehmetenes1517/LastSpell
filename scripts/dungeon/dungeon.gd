@@ -50,6 +50,9 @@ const WALL_VARS_TEX: Texture2D = preload("res://Assets/Tiles/dungeon_wall_variat
 const BANNERS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_banners_sheet_96x32.png")
 const SCONCES_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_broken_sconces_48x16.png")
 const DECALS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_decals_sheet_96x32.png")
+const SFX_GATE_SLAM_CLANG: AudioStream = preload("res://Assets/SFX/SwordSounds/Sword Blocked 1.wav")
+const SFX_GATE_SLAM_THUD: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
+const SFX_GATE_OPEN: AudioStream = preload("res://Assets/SFX/SwordSounds/Sword Blocked 2.wav")
 
 ## Meşale sprite'ındaki gömülü donuk haleden sadece net alev/meşale gövdesini bırakır;
 ## gerçek ışık parıltısı en dış katmanda (z_index = 30, additive glow) çizilir.
@@ -69,6 +72,14 @@ void fragment() {
 """
 
 const MAX_LEVELS: int = 5
+const LEVEL_MUSIC: Array[AudioStream] = [
+	preload("res://Assets/Music/Levels/01_BLUE_PALE_ABYSS.ogg"),
+	preload("res://Assets/Music/Levels/02_GREEN_VERDIGRIS_ROT.ogg"),
+	preload("res://Assets/Music/Levels/03_BROWN_FORGOTTEN_CROWN.ogg"),
+	preload("res://Assets/Music/Levels/04_YELLOW_GILDED_OATH.ogg"),
+	preload("res://Assets/Music/Levels/05_RED_CINDER_OATH.ogg"),
+]
+const BGM_VOLUME_DB: float = -4.0
 
 const SCN_PALE: PackedScene = preload("res://scenes/enemies/pale.tscn")
 const SCN_WOE: PackedScene = preload("res://scenes/enemies/seething_woe.tscn")
@@ -165,6 +176,9 @@ var _boss_merchant_gate: RoomLockGate = null
 var _run_start_ms: int = 0
 var _run_deaths: int = 0
 var _puzzle_placed_this_level: bool = false
+var _bgm_player: AudioStreamPlayer
+var _bgm_tween: Tween
+var _bgm_level: int = -1
 
 
 func _ready() -> void:
@@ -198,10 +212,43 @@ func _ready() -> void:
 		player.respawned.connect(_on_player_respawned)
 	if player != null:
 		player.died.connect(func() -> void: _run_deaths += 1)
+	_setup_level_music()
 	_run_start_ms = Time.get_ticks_msec()
 	var start_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
 	generate(seed_value, start_lvl)
 	_play_arrival()
+
+
+func _setup_level_music() -> void:
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.name = "LevelMusic"
+	_bgm_player.bus = &"Music" if AudioServer.get_bus_index("Music") >= 0 else &"Master"
+	_bgm_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	_bgm_player.volume_db = -24.0
+	add_child(_bgm_player)
+
+
+func _play_level_music(p_level: int) -> void:
+	if _bgm_player == null or LEVEL_MUSIC.is_empty():
+		return
+	var idx: int = clampi(p_level - 1, 0, LEVEL_MUSIC.size() - 1)
+	var track: AudioStream = LEVEL_MUSIC[idx]
+	if track is AudioStreamOggVorbis:
+		(track as AudioStreamOggVorbis).loop = true
+	if _bgm_tween != null and _bgm_tween.is_valid():
+		_bgm_tween.kill()
+	if _bgm_level == p_level and _bgm_player.stream == track and _bgm_player.playing:
+		_bgm_tween = create_tween()
+		_bgm_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_bgm_tween.tween_property(_bgm_player, "volume_db", BGM_VOLUME_DB, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		return
+	_bgm_level = p_level
+	_bgm_player.stream = track
+	_bgm_player.volume_db = -24.0
+	_bgm_player.play()
+	_bgm_tween = create_tween()
+	_bgm_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_bgm_tween.tween_property(_bgm_player, "volume_db", BGM_VOLUME_DB, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## Giriş portalı açılır, oyuncu içinden çıkar
@@ -277,6 +324,7 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		player.add_boss_core("debug_warden_2", "Warden Core")
 		if player.hollow_souls < 3:
 			player.add_hollow_souls(3 - player.hollow_souls)
+	_play_level_music(level)
 	generated.emit(layout)
 	level_started.emit(level)
 
@@ -384,11 +432,7 @@ func _update_room_lockdown(cell: Vector2i, delta: float = 0.0) -> void:
 			var rem_waves: Array = _pending_waves.get(_locked_cell, []) as Array
 			if not rem_waves.is_empty():
 				if _wave_delay_timer <= 0.0:
-					_wave_delay_timer = 0.65
-					if hud != null:
-						var next_num: int = _active_wave_idx + 1
-						var msg: String = "FINAL WAVE  (%d / %d)" % [next_num, _active_wave_total] if next_num >= _active_wave_total else "WAVE %d / %d" % [next_num, _active_wave_total]
-						hud.show_message(msg, 1.4)
+					_wave_delay_timer = 2.0
 				else:
 					_wave_delay_timer -= delta
 					if _wave_delay_timer <= 0.0:
@@ -452,6 +496,7 @@ func _enforce_locked_room_bounds() -> void:
 	var clamp_max: Vector2 = Vector2((r.rect.end - Vector2i(1, 1)) * TILE) - Vector2(8.0, 8.0)
 	if clamp_min.x > clamp_max.x or clamp_min.y > clamp_max.y:
 		return
+	var room_mid: Vector2 = tile_to_world(_room_center(r))
 	for e: Enemy in _active_room_enemies:
 		if not is_instance_valid(e) or e.is_queued_for_deletion() or not e.is_alive():
 			continue
@@ -460,6 +505,20 @@ func _enforce_locked_room_bounds() -> void:
 			e.velocity = Vector2.ZERO
 			e._knockback = Vector2.ZERO
 			e.reset_physics_interpolation()
+			continue
+		# Kilit kapısına (RoomLockGate) sıkışan düşmanı odanın içine it
+		for g: RoomLockGate in _lock_gates:
+			if not is_instance_valid(g):
+				continue
+			var g_rect: Rect2 = Rect2(g.global_position - g.gate_size * 0.5, g.gate_size).grow(8.0)
+			if g_rect.has_point(e.global_position + Vector2(0, -8)):
+				var inward: Vector2 = (room_mid - e.global_position).normalized()
+				if inward == Vector2.ZERO:
+					inward = Vector2.DOWN
+				e.global_position = (e.global_position + inward * 14.0).clamp(clamp_min, clamp_max)
+				e._knockback = Vector2.ZERO
+				e.reset_physics_interpolation()
+				break
 
 
 func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
@@ -471,8 +530,6 @@ func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
 	var extra_waves: Array = _pending_waves.get(cell, []) as Array
 	_active_wave_idx = 1
 	_active_wave_total = 1 + extra_waves.size()
-	if _active_wave_total > 1 and hud != null:
-		hud.show_message("WAVE 1 / %d" % _active_wave_total, 1.4)
 	if r.type == DungeonLayout.RoomType.PORTAL:
 		_guards_left = entries.size()
 	_spawn_wave_entries(r, entries)
@@ -488,16 +545,13 @@ func _spawn_wave_entries(r: DungeonLayout.Room, entries: Array) -> void:
 	if safe_min.y > safe_max.y:
 		safe_min.y = room_mid.y
 		safe_max.y = room_mid.y
+	var chosen_positions: Array[Vector2] = []
 	for item: Dictionary in entries:
 		var scene: PackedScene = item["scene"] as PackedScene
-		var pos: Vector2 = (item["pos"] as Vector2).clamp(safe_min, safe_max)
+		var preferred: Vector2 = (item["pos"] as Vector2).clamp(safe_min, safe_max)
+		var pos: Vector2 = _find_safe_enemy_spawn(r, preferred, safe_min, safe_max, room_mid, chosen_positions)
+		chosen_positions.append(pos)
 		var is_guard: bool = bool(item.get("is_guard", false))
-		# Oyuncunun tam üstünde doğmasın: çok yakınsa odanın karşı tarafına doğru kaydır
-		if player != null and pos.distance_to(player.global_position) < 56.0:
-			var away: Vector2 = (room_mid - player.global_position)
-			if away.length_squared() < 4.0:
-				away = Vector2.UP
-			pos = (player.global_position + away.normalized() * 72.0).clamp(safe_min, safe_max)
 		var enemy: Enemy = scene.instantiate() as Enemy
 		enemy.position = pos
 		enemy._spawn_grace = 0.36
@@ -516,6 +570,79 @@ func _spawn_wave_entries(r: DungeonLayout.Room, entries: Array) -> void:
 		tw.tween_property(enemy, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## Düşman doğma noktasını kapı kilitlerinden (RoomLockGate), duvar/sütun çarpışmalarından
+## ve oyuncunun hemen üstünden uzak tutarak takılmayı tamamen önler.
+func _is_clear_enemy_spawn(pos: Vector2, r: DungeonLayout.Room, min_player_dist: float, chosen: Array[Vector2]) -> bool:
+	if player != null and pos.distance_to(player.global_position) < min_player_dist:
+		return false
+	if player != null and player.has_frozen_mage() and pos.distance_to(player.get_frozen_mage_pos()) < min_player_dist * 0.75:
+		return false
+	# Koridor kapı ağızları / RoomLockGate etrafında geniş güvenli tampon (takılma önleme)
+	var center_tile: Vector2i = _room_center(r)
+	for nb: Vector2i in r.connections:
+		var dir: Vector2i = nb - r.grid_pos
+		var door_pos: Vector2
+		if dir == Vector2i.UP:
+			door_pos = Vector2(center_tile.x * TILE + TILE * 0.5, r.rect.position.y * TILE)
+		elif dir == Vector2i.DOWN:
+			door_pos = Vector2(center_tile.x * TILE + TILE * 0.5, r.rect.end.y * TILE)
+		elif dir == Vector2i.LEFT:
+			door_pos = Vector2(r.rect.position.x * TILE, center_tile.y * TILE + TILE * 0.5)
+		elif dir == Vector2i.RIGHT:
+			door_pos = Vector2(r.rect.end.x * TILE, center_tile.y * TILE + TILE * 0.5)
+		else:
+			continue
+		if pos.distance_to(door_pos) < 44.0:
+			return false
+	for g: RoomLockGate in _lock_gates:
+		if not is_instance_valid(g):
+			continue
+		var g_rect: Rect2 = Rect2(g.global_position - g.gate_size * 0.5, g.gate_size).grow(28.0)
+		if g_rect.has_point(pos) or g_rect.has_point(pos + Vector2(0, -8)):
+			return false
+	if _boss_merchant_gate != null and is_instance_valid(_boss_merchant_gate):
+		var bg_rect: Rect2 = Rect2(_boss_merchant_gate.global_position - _boss_merchant_gate.gate_size * 0.5, _boss_merchant_gate.gate_size).grow(28.0)
+		if bg_rect.has_point(pos) or bg_rect.has_point(pos + Vector2(0, -8)):
+			return false
+	for prev: Vector2 in chosen:
+		if pos.distance_to(prev) < 20.0:
+			return false
+	# Fizik çakışma kontrolü (duvarlar, kapı kilitleri, sütunlar, kitaplıklar, sandıklar)
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	if space != null:
+		var q: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
+		var circ: CircleShape2D = CircleShape2D.new()
+		circ.radius = 12.0
+		q.shape = circ
+		q.collision_mask = 1
+		q.transform = Transform2D(0.0, pos + Vector2(0, -8))
+		if not space.intersect_shape(q, 1).is_empty():
+			return false
+	return true
+
+
+func _find_safe_enemy_spawn(r: DungeonLayout.Room, preferred: Vector2, safe_min: Vector2, safe_max: Vector2, room_mid: Vector2, chosen: Array[Vector2]) -> Vector2:
+	if _is_clear_enemy_spawn(preferred, r, 56.0, chosen):
+		return preferred
+	# Önce oyuncudan uzak yönde dene, sonra oda içinde serbest nokta ara
+	if player != null:
+		var away: Vector2 = room_mid - player.global_position
+		if away.length_squared() < 4.0:
+			away = Vector2.UP
+		var pushed: Vector2 = (player.global_position + away.normalized() * 72.0).clamp(safe_min, safe_max)
+		if _is_clear_enemy_spawn(pushed, r, 56.0, chosen):
+			return pushed
+	for min_dist: float in [56.0, 32.0, 0.0]:
+		for attempt: int in 28:
+			var cand: Vector2 = Vector2(
+				rng.randf_range(safe_min.x, safe_max.x),
+				rng.randf_range(safe_min.y, safe_max.y)
+			)
+			if _is_clear_enemy_spawn(cand, r, min_dist, chosen):
+				return cand
+	return room_mid
+
+
 func _lock_room(r: DungeonLayout.Room) -> void:
 	_is_room_locked = true
 	_locked_cell = r.grid_pos
@@ -532,23 +659,27 @@ func _lock_room(r: DungeonLayout.Room) -> void:
 	var cam: GameCamera = GameCamera.get_current(player)
 	if cam != null:
 		cam.add_trauma(0.22)
+	if not _lock_gates.is_empty():
+		var sfx_pos: Vector2 = player.global_position if player != null else _lock_gates[0].global_position
+		Sfx.play_at(self, sfx_pos, SFX_GATE_SLAM_CLANG, -1.5, 0.04, 0.58)
+		Sfx.play_at(self, sfx_pos, SFX_GATE_SLAM_THUD, -2.5, 0.04, 0.72)
 
 
-func _create_door_gate(r: DungeonLayout.Room, nb: Vector2i, boss_room: bool) -> RoomLockGate:
+func _create_door_gate(r: DungeonLayout.Room, nb: Vector2i, boss_room: bool, magic_barrier: bool = false) -> RoomLockGate:
 	var center: Vector2i = _room_center(r)
 	var dir: Vector2i = nb - r.grid_pos
 	var gate: RoomLockGate = RoomLockGate.new()
 	if dir == Vector2i.UP:
-		gate.configure(Vector2(3 * TILE, TILE), boss_room)
+		gate.configure(Vector2(3 * TILE, TILE), boss_room, magic_barrier)
 		gate.position = Vector2(center.x * TILE + TILE * 0.5, (r.rect.position.y - 1) * TILE + TILE * 0.5)
 	elif dir == Vector2i.DOWN:
-		gate.configure(Vector2(3 * TILE, TILE), boss_room)
+		gate.configure(Vector2(3 * TILE, TILE), boss_room, magic_barrier)
 		gate.position = Vector2(center.x * TILE + TILE * 0.5, r.rect.end.y * TILE + TILE * 0.5)
 	elif dir == Vector2i.LEFT:
-		gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+		gate.configure(Vector2(TILE, 3 * TILE), boss_room, magic_barrier)
 		gate.position = Vector2((r.rect.position.x - 1) * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
 	elif dir == Vector2i.RIGHT:
-		gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+		gate.configure(Vector2(TILE, 3 * TILE), boss_room, magic_barrier)
 		gate.position = Vector2(r.rect.end.x * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
 	else:
 		gate.queue_free()
@@ -565,6 +696,8 @@ func _unlock_current_room(play_fx: bool) -> void:
 			g.unlock_and_free(play_fx)
 	_lock_gates.clear()
 	if play_fx:
+		if player != null:
+			Sfx.play_at(self, player.global_position, SFX_GATE_OPEN, -4.0, 0.05, 0.92)
 		var cam: GameCamera = GameCamera.get_current(player)
 		if cam != null:
 			cam.add_trauma(0.18)
@@ -1060,9 +1193,9 @@ func _build_boss_room(r: DungeonLayout.Room, c: Vector2) -> void:
 		_build_ardor_arena(c)
 	else:
 		_build_unsevered_arena(c)
-	# Boss'un ardındaki Tüccar odası kapısını boss yenilene kadar mühürle
+	# Boss'un ardındaki Tüccar odası kapısını boss yenilene kadar büyülü bariyerle mühürle
 	if layout.has_merchant and r.is_connected_to(layout.merchant_pos):
-		_boss_merchant_gate = _create_door_gate(r, layout.merchant_pos, true)
+		_boss_merchant_gate = _create_door_gate(r, layout.merchant_pos, true, true)
 	var boss: Enemy = boss_scene.instantiate() as Enemy
 	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
@@ -1312,6 +1445,10 @@ func _start_level_transition() -> void:
 	player.controls_locked = true
 	var tw_out: Tween = create_tween()
 	tw_out.tween_property(_fade_rect, "color:a", 1.0, 0.45)
+	if _bgm_player != null and _bgm_player.playing:
+		if _bgm_tween != null and _bgm_tween.is_valid():
+			_bgm_tween.kill()
+		tw_out.parallel().tween_property(_bgm_player, "volume_db", -32.0, 0.45)
 	await tw_out.finished
 	generate(0, level + 1)
 	await get_tree().create_timer(0.15).timeout
@@ -1434,9 +1571,28 @@ func _pick_elite(depth: int) -> PackedScene:
 
 
 ## Odaya girildiğinde doğacak düşmanları planlar (oda kilitlenmeden önce dışarı taşamazlar!).
-func _plan_enemy_wave(inner: Rect2i, base_used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false) -> Array[Dictionary]:
+func _plan_enemy_wave(inner: Rect2i, base_used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false, r: DungeonLayout.Room = null) -> Array[Dictionary]:
 	var planned: Array[Dictionary] = []
 	var used: Dictionary = base_used.duplicate()
+	# Kapı ağızlarının hemen içindeki karoları doğma havuzundan çıkar (kilit kapısına takılmayı önler)
+	if r != null:
+		var c_tile: Vector2i = _room_center(r)
+		for nb: Vector2i in r.connections:
+			var d: Vector2i = nb - r.grid_pos
+			var door_anchor: Vector2i
+			if d == Vector2i.UP:
+				door_anchor = Vector2i(c_tile.x, r.rect.position.y + 1)
+			elif d == Vector2i.DOWN:
+				door_anchor = Vector2i(c_tile.x, r.rect.end.y - 2)
+			elif d == Vector2i.LEFT:
+				door_anchor = Vector2i(r.rect.position.x + 1, c_tile.y)
+			elif d == Vector2i.RIGHT:
+				door_anchor = Vector2i(r.rect.end.x - 2, c_tile.y)
+			else:
+				continue
+			for dx: int in range(-2, 3):
+				for dy: int in range(-2, 3):
+					used[door_anchor + Vector2i(dx, dy)] = true
 	var type_counts: Dictionary = {}
 	var queue: Array = forced.duplicate()
 	for i: int in count + forced.size():
@@ -1476,7 +1632,8 @@ func _plan_enemy_wave(inner: Rect2i, base_used: Dictionary, count: int, depth: i
 
 
 func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false) -> int:
-	var planned: Array[Dictionary] = _plan_enemy_wave(inner, used, count, depth, forced, is_guard)
+	var r: DungeonLayout.Room = layout.get_room(cell)
+	var planned: Array[Dictionary] = _plan_enemy_wave(inner, used, count, depth, forced, is_guard, r)
 	if not planned.is_empty():
 		_pending_encounters[cell] = planned
 		_encounter_templates[cell] = planned.duplicate(true)
@@ -1484,9 +1641,10 @@ func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count:
 
 
 func _queue_room_wave_encounter(cell: Vector2i, inner: Rect2i, base_used: Dictionary, wave_specs: Array[Dictionary], depth: int) -> void:
+	var r: DungeonLayout.Room = layout.get_room(cell)
 	var waves: Array = []
 	for spec: Dictionary in wave_specs:
-		var w_entries: Array[Dictionary] = _plan_enemy_wave(inner, base_used, int(spec.get("count", 4)), depth, spec.get("forced", []) as Array, false)
+		var w_entries: Array[Dictionary] = _plan_enemy_wave(inner, base_used, int(spec.get("count", 4)), depth, spec.get("forced", []) as Array, false, r)
 		if not w_entries.is_empty():
 			waves.append(w_entries)
 	if waves.is_empty():

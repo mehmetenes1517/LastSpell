@@ -1,9 +1,9 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://budo07nej2e6q"]
 
-[ext_resource type="Texture2D" path="res://Assets/Village/Pixel Lands Village Demo/ground_demo.png" id="1_efj3v"]
-[ext_resource type="Texture2D" path="res://Assets/Village/Pixel Lands Village Demo/walls_roofs_doors_demo.png" id="2_qnc6w"]
-[ext_resource type="Texture2D" path="res://Assets/Village/Pixel Lands Village Demo/objects_demo.png" id="3_im5er"]
-[ext_resource type="Texture2D" path="res://Assets/Village/Pixel Lands Village Demo/premade_buildings_demo.png" id="4_dgj36"]
+[ext_resource type="Texture2D" uid="uid://bw72mqoddddil" path="res://Assets/Village/Pixel Lands Village Demo/ground_demo.png" id="1_efj3v"]
+[ext_resource type="Texture2D" uid="uid://ew2e653bj8ft" path="res://Assets/Village/Pixel Lands Village Demo/walls_roofs_doors_demo.png" id="2_qnc6w"]
+[ext_resource type="Texture2D" uid="uid://d2115ed7v2uoi" path="res://Assets/Village/Pixel Lands Village Demo/objects_demo.png" id="3_im5er"]
+[ext_resource type="Texture2D" uid="uid://8uqrivk2i5po" path="res://Assets/Village/Pixel Lands Village Demo/premade_buildings_demo.png" id="4_dgj36"]
 
 [sub_resource type="TileMapPattern" id="TileMapPattern_fw4dp"]
 tile_data = PackedInt32Array(2, 262147, 2, 3, 327683, 2, 65537, 196611, 3, 65538, 262147, 3, 65539, 327683, 3, 65540, 393219, 3, 131072, 131075, 4, 131073, 196611, 4, 131074, 262147, 4, 131075, 327683, 4, 131076, 393219, 4, 131077, 458755, 4, 196608, 131075, 5, 196609, 196611, 5, 196610, 262147, 5, 196611, 327683, 5, 196612, 393219, 5, 196613, 458755, 5, 262144, 131075, 6, 262145, 196611, 6, 262146, 262147, 6, 262147, 327683, 6, 262148, 393219, 6, 262149, 458755, 6, 327680, 131075, 7, 327681, 196611, 7, 327682, 262147, 7, 327683, 327683, 7, 327684, 393219, 7, 327685, 458755, 7, 393216, 131075, 8, 393217, 196611, 8, 393218, 262147, 8, 393219, 327683, 8, 393220, 393219, 8, 393221, 458755, 8, 458752, 131075, 9, 458753, 196611, 9, 458754, 262147, 9, 458755, 327683, 9, 458756, 393219, 9, 458757, 458755, 9)
@@ -954,40 +954,58 @@ texture = ExtResource("4_dgj36")
 15:3/0/y_sort_origin = 102
 10:4/0 = 0
 10:4/0/y_sort_origin = 86
+10:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 11:4/0 = 0
 11:4/0/y_sort_origin = 86
+11:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 12:4/0 = 0
 12:4/0/y_sort_origin = 86
+12:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 13:4/0 = 0
 13:4/0/y_sort_origin = 86
+13:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 14:4/0 = 0
 14:4/0/y_sort_origin = 86
+14:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 15:4/0 = 0
 15:4/0/y_sort_origin = 86
+15:4/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 10:5/0 = 0
 10:5/0/y_sort_origin = 70
+10:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 11:5/0 = 0
 11:5/0/y_sort_origin = 70
+11:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 12:5/0 = 0
 12:5/0/y_sort_origin = 70
+12:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 13:5/0 = 0
 13:5/0/y_sort_origin = 70
+13:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 14:5/0 = 0
 14:5/0/y_sort_origin = 70
+14:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 15:5/0 = 0
 15:5/0/y_sort_origin = 70
+15:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 10:6/0 = 0
 10:6/0/y_sort_origin = 54
+10:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 11:6/0 = 0
 11:6/0/y_sort_origin = 54
+11:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 12:6/0 = 0
 12:6/0/y_sort_origin = 54
+12:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 13:6/0 = 0
 13:6/0/y_sort_origin = 54
+13:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 14:6/0 = 0
 14:6/0/y_sort_origin = 54
+14:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 15:6/0 = 0
 15:6/0/y_sort_origin = 54
+15:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)
 10:7/0 = 0
 10:7/0/y_sort_origin = 38
 10:7/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)

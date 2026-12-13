@@ -92,6 +92,13 @@ signal soul_orb_blocked(reason: String)
 
 const SFX_RIPOUT: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
 const SFX_YANK: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
+## Form geçiş sesleri (Assets/SFX/Switch/)
+const SFX_WIZARD_TO_WARRIOR: Array[AudioStream] = [
+	preload("res://Assets/SFX/Switch/SFX_01_Dark_Possession_A.wav"),
+	preload("res://Assets/SFX/Switch/SFX_02_Black_Armor_B.wav"),
+	preload("res://Assets/SFX/Switch/SFX_03_Two_Souls_Collide_C.wav"),
+]
+const SFX_WARRIOR_TO_WIZARD: AudioStream = preload("res://Assets/SFX/Switch/SFX_04_Warrior_to_Wizard.wav")
 
 ## Savaşçı (Overn) kılıç sesleri
 const SFX_SWORD_ATTACK: Array[AudioStream] = [
@@ -269,6 +276,8 @@ var _vessel_shield: float = 0.0
 var _vessel_debt: float = 0.0
 ## Seviye geçişi gibi anlarda girdiyi kapatır
 var controls_locked: bool = false
+## Güvenli bölgelerde (ör. Köy) büyü, yetenek ve savaşçıya dönüşümü kapatır
+var peaceful_zone: bool = false
 ## Büyücü bedenine sarılan düşman (Gülümseyen Ayartıcı). Doluyken büyücü kıpırdayamaz.
 var held_by: Node = null
 ## Durağan Karşılıkçı'nın kafası çarpınca oyuncuyu kendine çeker
@@ -398,8 +407,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo and kev.keycode == KEY_C:
-			toggle_soul_orb()
-			get_viewport().set_input_as_handled()
+			if not peaceful_zone:
+				toggle_soul_orb()
+				get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
@@ -714,25 +724,26 @@ func _process_input(delta: float) -> void:
 	if input_dir != Vector2.ZERO:
 		_set_facing(input_dir)
 
-	if Input.is_action_just_pressed("switch_form"):
-		if is_soul_orb:
-			exit_soul_orb(false)
-		switch_form()
-	if Input.is_action_just_pressed("attack"):
-		if is_soul_orb:
-			exit_soul_orb(false)
-		_attack_buffer = 0.12
-	if _attack_buffer > 0.0 and _attack_timer <= 0.0:
-		_attack_buffer = 0.0
-		attack()
-	if Input.is_action_just_pressed("secondary_skill"):
-		if is_soul_orb:
-			exit_soul_orb(false)
-		_skill_buffer = 0.12
-	if _skill_buffer > 0.0 and use_secondary_skill():
-		_skill_buffer = 0.0
-	if Input.is_action_just_pressed("combo_finisher"):
-		use_combo_finisher()
+	if not peaceful_zone:
+		if Input.is_action_just_pressed("switch_form"):
+			if is_soul_orb:
+				exit_soul_orb(false)
+			switch_form()
+		if Input.is_action_just_pressed("attack"):
+			if is_soul_orb:
+				exit_soul_orb(false)
+			_attack_buffer = 0.12
+		if _attack_buffer > 0.0 and _attack_timer <= 0.0:
+			_attack_buffer = 0.0
+			attack()
+		if Input.is_action_just_pressed("secondary_skill"):
+			if is_soul_orb:
+				exit_soul_orb(false)
+			_skill_buffer = 0.12
+		if _skill_buffer > 0.0 and use_secondary_skill():
+			_skill_buffer = 0.0
+		if Input.is_action_just_pressed("combo_finisher"):
+			use_combo_finisher()
 	if Input.is_action_just_pressed("interact"):
 		interact()
 	if Input.is_action_just_pressed("respawn"):
@@ -1083,6 +1094,8 @@ func toggle_soul_orb() -> void:
 	if is_soul_orb:
 		exit_soul_orb(false)
 		return
+	if peaceful_zone:
+		return
 	_try_enter_soul_orb()
 
 
@@ -1231,6 +1244,8 @@ func _update_facing_nodes() -> void:
 
 
 func switch_form() -> void:
+	if peaceful_zone and form == Form.WIZARD:
+		return
 	_sprinting = false
 	if form == Form.WIZARD:
 		_release_warrior()
@@ -1274,8 +1289,7 @@ func _release_warrior() -> void:
 	RipoutBurstFx.spawn(get_parent(), body_pos + Vector2(0, -12), false)
 	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -12), Color(1.0, 0.28, 0.32), 10)
 	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -12), Color(0.6, 1.0, 1.0), 6)
-	Sfx.play_at(self, body_pos, SFX_RIPOUT, -2.0, 0.04, 0.56)
-	Sfx.play_at(self, body_pos, SFX_YANK, -5.0, 0.04, 1.3)
+	Sfx.play_random_at(self, body_pos, SFX_WIZARD_TO_WARRIOR, -1.5, 0.03)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(0.58)
@@ -1287,6 +1301,7 @@ func _release_warrior() -> void:
 func _return_to_mage() -> void:
 	if _yanking_back:
 		return
+	Sfx.play_at(self, global_position, SFX_WARRIOR_TO_WIZARD, -1.5, 0.03)
 	if _frozen_mage == null or not is_instance_valid(_frozen_mage):
 		_finish_yank_back(global_position)
 		return
@@ -1300,7 +1315,6 @@ func _return_to_mage() -> void:
 	_is_attacking = false
 	velocity = Vector2.ZERO
 	_knockback = Vector2.ZERO
-	Sfx.play_at(self, global_position, SFX_YANK, -3.5, 0.04, 1.45)
 	var yank_dir: Vector2 = (_yank_end - _yank_start).normalized()
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
@@ -1343,7 +1357,6 @@ func _finish_yank_back(body_pos: Vector2) -> void:
 
 	RipoutBurstFx.spawn(get_parent(), body_pos + Vector2(0, -12), true)
 	HitSparks.spawn(get_parent(), body_pos + Vector2(0, -12), Color(0.65, 1.0, 1.0), 10)
-	Sfx.play_at(self, body_pos, SFX_RIPOUT, -4.0, 0.04, 1.25)
 
 	# Son saniye kurtarışı (Snap-Recall Shock): donmuş bedene yaklaşan düşmanları savurur!
 	var close_call_hits: int = 0
@@ -1394,7 +1407,7 @@ func _play_emerge_fx() -> void:
 
 
 func attack() -> void:
-	if _attack_timer > 0.0:
+	if peaceful_zone or _attack_timer > 0.0:
 		return
 	if form == Form.WARRIOR:
 		_attack_timer = melee_cooldown * (0.76 if is_overdrive() else 1.0)
@@ -1465,12 +1478,16 @@ func _do_melee() -> void:
 # ---------- Hollow Yetenek Arayüzü (OOP) ----------
 
 func use_secondary_skill() -> bool:
+	if peaceful_zone:
+		return false
 	if hollow_skills != null:
 		return hollow_skills.use_current_secondary()
 	return false
 
 
 func use_combo_finisher() -> void:
+	if peaceful_zone:
+		return
 	if hollow_skills != null:
 		hollow_skills.use_combo_finisher()
 
