@@ -56,14 +56,16 @@ void fragment() {
 }
 """
 
-## 3 Connected Rooms + Long Soul-Orb Flight Hallway (Corridor 2 = 22 tiles = 352px!):
-## Room 1 (x = 1..20) -- Corr1 (21..25) -- Room 2 Mist (26..41) -- Long Corr2 (42..63) -- Room 3 Combat (64..83)
+## 4 Connected Rooms + Long Soul-Orb Flight Hallway (Corridor 2 = 44 tiles = 704px!):
+## Room 1 (1..20) -- Corr1 (21..25) -- Room 2 Mist (26..41) -- Long Corr2 (42..85) -- Room 3 Combat/Boss (86..105) -- Corr3 (106..110) -- Room 4 Merchant/Portal (111..126)
 const R1_X0: int = 1
 const R1_X1: int = 20
 const R2_X0: int = 26
 const R2_X1: int = 41
-const R3_X0: int = 64
-const R3_X1: int = 83
+const R3_X0: int = 86
+const R3_X1: int = 105
+const R4_X0: int = 111
+const R4_X1: int = 126
 const ROOM_Y0: int = 2
 const ROOM_Y1: int = 11
 const CORR_Y0: int = 5
@@ -80,6 +82,7 @@ const COL_CYAN: Color = Color(0.40, 0.96, 1.0)
 var world_cue: WorldCueScript
 var tut_hud: TutHudScript
 var exit_portal: Portal
+var tutorial_merchant: DungeonMerchant = null
 var start_pos: Vector2 = Vector2.ZERO
 
 var _floor: Dictionary = {}
@@ -89,6 +92,7 @@ var _room1_gate: RoomLockGate = null
 var _room2_east_gate: RoomLockGate = null
 var _corridor2_orb_barrier: RoomLockGate = null
 var _room3_gate: RoomLockGate = null
+var _room3_east_gate: RoomLockGate = null
 var _stage_enemies: Array[Enemy] = []
 var _steps: Array[TutorialStepScript] = []
 var _step_idx: int = -1
@@ -140,12 +144,15 @@ func _build_step_pipeline() -> void:
 		TutorialStepsScript.UnleashAndDetonateStep.new(),
 		TutorialStepsScript.CurseRecallStep.new(),
 		TutorialStepsScript.DropIntroStep.new(),
+		TutorialStepsScript.GrimoireIntroStep.new(),
 		TutorialStepsScript.BondPuzzleStep.new(),
 		TutorialStepsScript.ReinforceBindStep.new(),
 		TutorialStepsScript.EnterMistRoomStep.new(),
 		TutorialStepsScript.MistHazardStep.new(),
 		TutorialStepsScript.SoulOrbCorridorStep.new(),
 		TutorialStepsScript.FreeRoamSwarmStep.new(),
+		TutorialStepsScript.MiniBossStep.new(),
+		TutorialStepsScript.MerchantIntroStep.new(),
 		TutorialStepsScript.PortalReadyStep.new(),
 	]
 	_step_idx = -1
@@ -183,6 +190,14 @@ func _process(delta: float) -> void:
 			_advance_step()
 
 
+func _on_paused_tick(delta: float) -> void:
+	if _transitioning or _current_step == null:
+		return
+	_current_step.tick_paused(self, delta)
+	if _current_step != null and _current_step.completed:
+		_advance_step()
+
+
 # ---------- Shared OOP Arena Services ----------
 
 func room_center() -> Vector2:
@@ -197,6 +212,10 @@ func room3_center() -> Vector2:
 	return Vector2(_r3_center_x(), float(ROOM_Y0 + ROOM_Y1 + 1) * 0.5 * TILE)
 
 
+func room4_center() -> Vector2:
+	return Vector2(_r4_center_x(), float(ROOM_Y0 + ROOM_Y1 + 1) * 0.5 * TILE)
+
+
 func _r1_center_x() -> float:
 	return float(R1_X0 + R1_X1 + 1) * 0.5 * TILE
 
@@ -209,12 +228,20 @@ func _r3_center_x() -> float:
 	return float(R3_X0 + R3_X1 + 1) * 0.5 * TILE
 
 
+func _r4_center_x() -> float:
+	return float(R4_X0 + R4_X1 + 1) * 0.5 * TILE
+
+
 func corridor1_entry_pos() -> Vector2:
 	return Vector2(float(R1_X1 + 1) * TILE + TILE * 0.5, float(CORR_Y0 + CORR_Y1 + 1) * 0.5 * TILE)
 
 
 func corridor2_entry_pos() -> Vector2:
 	return Vector2(float(R2_X1 + 1) * TILE + TILE * 0.5, float(CORR_Y0 + CORR_Y1 + 1) * 0.5 * TILE)
+
+
+func corridor3_entry_pos() -> Vector2:
+	return Vector2(float(R3_X1 + 1) * TILE + TILE * 0.5, float(CORR_Y0 + CORR_Y1 + 1) * 0.5 * TILE)
 
 
 func room3_gate_pos() -> Vector2:
@@ -231,6 +258,10 @@ func corridor2_trigger_x() -> float:
 
 func room3_trigger_x() -> float:
 	return float(R3_X0) * TILE + 22.0
+
+
+func room4_trigger_x() -> float:
+	return float(R4_X0) * TILE + 20.0
 
 
 func play_chime() -> void:
@@ -313,6 +344,55 @@ func unlock_room3_gate() -> void:
 		var cam: GameCamera = GameCamera.get_current(player)
 		if cam != null:
 			cam.add_trauma(0.20)
+
+
+func unlock_room3_east_gate() -> void:
+	if _room3_east_gate != null and is_instance_valid(_room3_east_gate):
+		var gpos: Vector2 = _room3_east_gate.global_position
+		_room3_east_gate.unlock_and_free(true)
+		_room3_east_gate = null
+		Sfx.play_at(self, gpos, SFX_GATE_OPEN, -3.5, 0.04, 0.94)
+		var cam: GameCamera = GameCamera.get_current(player)
+		if cam != null:
+			cam.add_trauma(0.22)
+
+
+func spawn_tutorial_miniboss() -> Enemy:
+	var c: Vector2 = room3_center() + Vector2(28.0, 0.0)
+	var boss: Enemy = SCN_PALE.instantiate() as Enemy
+	boss.position = c
+	boss.max_health = 10
+	boss.move_speed = 32.0
+	boss.aggro_radius = 360.0
+	boss.shard_drop_min = 3
+	boss.shard_drop_max = 3
+	boss.soul_drop_chance = 1.0
+	boss._spawn_grace = 0.65
+	content.add_child(boss)
+	boss.health = 10
+	boss.home = boss.global_position
+	boss.reset_physics_interpolation()
+	boss.modulate = Color(1.0, 0.80, 0.84, 1.0)
+	boss.scale = Vector2(0.8, 1.85)
+	var tw: Tween = boss.create_tween()
+	tw.tween_property(boss, "scale", Vector2(1.55, 1.55), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	PvfxBurst.spawn_boss_roar(content, c + Vector2(0, -16), 0.95, Color(1.0, 0.72, 0.78, 0.92))
+	HitSparks.spawn(content, c + Vector2(0, -14), Color(1.0, 0.45, 0.50), 12)
+	var cam: GameCamera = GameCamera.get_current(player)
+	if cam != null:
+		cam.add_trauma(0.32)
+	_stage_enemies.append(boss)
+	return boss
+
+
+func spawn_tutorial_merchant() -> DungeonMerchant:
+	if tutorial_merchant != null and is_instance_valid(tutorial_merchant):
+		return tutorial_merchant
+	tutorial_merchant = DungeonMerchant.new()
+	tutorial_merchant.position = room4_center() + Vector2(0.0, 14.0)
+	content.add_child(tutorial_merchant)
+	HitSparks.spawn(content, tutorial_merchant.global_position + Vector2(0, -10), COL_CYAN, 10)
+	return tutorial_merchant
 
 
 func enforce_room3_enemy_bounds() -> void:
@@ -524,6 +604,7 @@ func _setup_overlays() -> void:
 	tut_hud = TutHudScript.new()
 	tut_hud.name = "TutorialHUD"
 	tut_hud.skip_requested.connect(_enter_real_dungeon)
+	tut_hud.paused_tick.connect(_on_paused_tick)
 	add_child(tut_hud)
 
 	var fade_layer: CanvasLayer = CanvasLayer.new()
@@ -559,10 +640,14 @@ func _build_chambers() -> void:
 			_floor[Vector2i(x, y)] = true
 		for x: int in range(R3_X0, R3_X1 + 1):
 			_floor[Vector2i(x, y)] = true
+		for x: int in range(R4_X0, R4_X1 + 1):
+			_floor[Vector2i(x, y)] = true
 	for y: int in range(CORR_Y0, CORR_Y1 + 1):
 		for x: int in range(R1_X1 + 1, R2_X0):
 			_floor[Vector2i(x, y)] = true
 		for x: int in range(R2_X1 + 1, R3_X0):
+			_floor[Vector2i(x, y)] = true
+		for x: int in range(R3_X1 + 1, R4_X0):
 			_floor[Vector2i(x, y)] = true
 
 	var walls: Dictionary = {}
@@ -646,9 +731,15 @@ func _build_chambers() -> void:
 	_corridor2_orb_barrier.position = Vector2(float(R3_X0 - 2) * TILE + TILE * 0.5, float(CORR_Y0 + CORR_Y1 + 1) * 0.5 * TILE)
 	content.add_child(_corridor2_orb_barrier)
 
-	# Hollow Portal sits on Room 3's north wall (sealed until Room 3's 6 foes are defeated!)
+	# Room 3 East gate starts shut until Baron Pale (tutorial mini-boss) is defeated -> opens Merchant Room 4!
+	_room3_east_gate = RoomLockGate.new()
+	_room3_east_gate.configure(Vector2(TILE, 3 * TILE), false, false)
+	_room3_east_gate.position = corridor3_entry_pos()
+	content.add_child(_room3_east_gate)
+
+	# Hollow Portal sits on Room 4's north wall (sealed until the Merchant lesson finishes!)
 	exit_portal = Portal.new()
-	exit_portal.position = Vector2(_r3_center_x(), float(ROOM_Y0) * TILE + 26.0)
+	exit_portal.position = Vector2(_r4_center_x(), float(ROOM_Y0) * TILE + 26.0)
 	exit_portal.entered.connect(_on_portal_entered)
 	content.add_child(exit_portal)
 
@@ -695,7 +786,7 @@ func _place_chamber_decor() -> void:
 	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
 	var wall_y: float = float(ROOM_Y0) * TILE - 1.0
-	for tx: int in [3, 7, 14, 18, 29, 34, 38, 66, 70, 77, 81]:
+	for tx: int in [3, 7, 14, 18, 29, 34, 38, 88, 92, 99, 103, 114, 123]:
 		var torch: AnimatedSprite2D = AnimatedSprite2D.new()
 		torch.sprite_frames = lit_frames
 		torch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -714,9 +805,9 @@ func _place_chamber_decor() -> void:
 		glow.position = Vector2(0, -8)
 		torch.add_child(glow)
 
-	# Atmospheric torches along the long Corridor 2 north wall so Soul Orb flight feels electric!
+	# Atmospheric torches along the extended 44-tile Corridor 2 north wall so Soul Orb flight feels electric!
 	var corr_wall_y: float = float(CORR_Y0) * TILE - 1.0
-	for ctx: int in [46, 52, 58]:
+	for ctx: int in [46, 52, 58, 64, 70, 76, 82]:
 		var ctorch: AnimatedSprite2D = AnimatedSprite2D.new()
 		ctorch.sprite_frames = lit_frames
 		ctorch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -735,7 +826,7 @@ func _place_chamber_decor() -> void:
 		cglow.position = Vector2(0, -8)
 		ctorch.add_child(cglow)
 
-	for bx: int in [5, 16, 31, 36, 68, 79]:
+	for bx: int in [5, 16, 31, 36, 90, 101, 116, 121]:
 		var banner: Sprite2D = Sprite2D.new()
 		banner.texture = BANNERS_TEX
 		banner.region_enabled = true
@@ -746,7 +837,7 @@ func _place_chamber_decor() -> void:
 		banner.offset = Vector2(0, -13.5)
 		content.add_child(banner)
 
-	for vx: int in [2, 9, 12, 19, 28, 39, 65, 72, 75, 82]:
+	for vx: int in [2, 9, 12, 19, 28, 39, 87, 94, 97, 104, 113, 124]:
 		var wv: Sprite2D = Sprite2D.new()
 		wv.texture = WALL_VARS_TEX
 		wv.region_enabled = true

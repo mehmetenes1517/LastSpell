@@ -6,6 +6,7 @@ extends CanvasLayer
 ## - Brief celebratory stamp ONLY during empty register beats.
 
 signal skip_requested()
+signal paused_tick(delta: float)
 
 const FONT_MAIN: Font = preload("res://Assets/Font/Evil Empire.otf")
 
@@ -20,6 +21,10 @@ var screen_note_text: String = ""
 var screen_note_col: Color = Color(0.45, 0.96, 1.0)
 var _note_vis: float = 0.0
 
+var show_grimoire_callout: bool = false
+var grimoire_callout_text: String = "[TAB] OPEN GRIMOIRE"
+var _grimoire_vis: float = 0.0
+
 var _stamp_text: String = ""
 var _stamp_col: Color = Color(1.0, 0.92, 0.48)
 var _stamp_timer: float = 0.0
@@ -28,6 +33,7 @@ var _stamp_max: float = 1.4
 
 func _ready() -> void:
 	layer = 15
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_canvas = _SpotlightCanvas.new()
 	_canvas.hud = self
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -68,6 +74,11 @@ func clear_screen_note() -> void:
 	screen_note_text = ""
 
 
+func set_grimoire_callout(active: bool, txt: String = "[TAB] OPEN GRIMOIRE") -> void:
+	show_grimoire_callout = active
+	grimoire_callout_text = txt
+
+
 func show_stamp(title: String, col: Color, duration: float = 1.35) -> void:
 	_stamp_text = title
 	_stamp_col = col
@@ -80,8 +91,12 @@ func _process(delta: float) -> void:
 	_timer_vis = move_toward(_timer_vis, target_t, delta * 5.0)
 	var target_n: float = 1.0 if screen_note_text != "" else 0.0
 	_note_vis = move_toward(_note_vis, target_n, delta * 6.0)
+	var target_g: float = 1.0 if show_grimoire_callout else 0.0
+	_grimoire_vis = move_toward(_grimoire_vis, target_g, delta * 5.5)
 	if _stamp_timer > 0.0:
 		_stamp_timer = maxf(_stamp_timer - delta, 0.0)
+	if get_tree() != null and get_tree().paused:
+		paused_tick.emit(delta)
 	if _canvas != null:
 		_canvas.queue_redraw()
 
@@ -103,6 +118,8 @@ class _SpotlightCanvas extends Control:
 			return
 		if hud._note_vis > 0.01 and hud.screen_note_text != "":
 			_draw_screen_note(vw)
+		if hud._grimoire_vis > 0.01:
+			_draw_grimoire_callout(vw, vh)
 		if hud._timer_vis > 0.01:
 			_draw_timer_callout(vw, vh)
 		if hud._stamp_timer > 0.0 and hud._stamp_text != "":
@@ -115,13 +132,40 @@ class _SpotlightCanvas extends Control:
 		var bw: float = roundf(tw + 16.0)
 		var bh: float = 15.0
 		var bx: float = roundf((vw - bw) * 0.5)
-		var by: float = 10.0
+		var by: float = 5.0 if (get_tree() != null and get_tree().paused) else 10.0
 		var rect: Rect2 = Rect2(bx, by, bw, bh)
 		var col: Color = Color(hud.screen_note_col.r, hud.screen_note_col.g, hud.screen_note_col.b, a)
 		draw_rect(Rect2(rect.position + Vector2(1, 2), rect.size), Color(0.0, 0.0, 0.0, 0.48 * a))
-		draw_rect(rect, Color(0.055, 0.06, 0.095, 0.92 * a))
+		draw_rect(rect, Color(0.055, 0.06, 0.095, 0.94 * a))
 		draw_rect(rect, col, false, 1.0)
 		_draw_outlined(txt, Vector2(bx + 8.0, by + 11.0), 9, Color(0.96, 0.99, 1.0, a))
+
+	func _draw_grimoire_callout(vw: float, vh: float) -> void:
+		var a: float = hud._grimoire_vis
+		var bounce: float = roundf(sin(_t * 7.5) * 2.2)
+		var pulse: float = 0.5 + 0.5 * sin(_t * 8.5)
+		var txt: String = hud.grimoire_callout_text
+		var tw: float = TutorialHUD.FONT_MAIN.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+		var bw: float = roundf(tw + 14.0)
+		var bh: float = 15.0
+		var bx: float = roundf(vw - bw - 6.0)
+		var by: float = roundf(vh - 44.0 + bounce)
+		var rect: Rect2 = Rect2(bx, by, bw, bh)
+
+		var col: Color = Color(1.0, 0.84 + 0.14 * pulse, 0.40, a)
+		draw_rect(Rect2(rect.position + Vector2(1, 2), rect.size), Color(0.0, 0.0, 0.0, 0.48 * a))
+		draw_rect(rect, Color(0.08, 0.07, 0.04, 0.94 * a))
+		draw_rect(rect, col, false, 1.0)
+		_draw_outlined(txt, Vector2(bx + 7.0, by + 11.0), 9, Color(1.0, 0.95, 0.78, a))
+
+		var cx: float = roundf(vw - 40.0)
+		var ty: float = by + bh + 1.0
+		var tri: PackedVector2Array = PackedVector2Array([
+			Vector2(cx - 3.5, ty),
+			Vector2(cx + 3.5, ty),
+			Vector2(cx, ty + 4.0),
+		])
+		draw_colored_polygon(tri, col)
 
 	func _draw_timer_callout(vw: float, vh: float) -> void:
 		var a: float = hud._timer_vis

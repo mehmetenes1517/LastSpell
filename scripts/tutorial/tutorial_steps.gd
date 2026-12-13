@@ -405,6 +405,90 @@ class DropIntroStep extends TutorialStepScript:
 					completed = true
 
 
+# ---------- 5b. Grimoire Interactive Lesson ([TAB] -> Spells -> [D] Bond Tree -> Spend Core -> Close) ----------
+
+class GrimoireIntroStep extends TutorialStepScript:
+	enum SubPhase { OPEN_BOOK, VIEW_SPELLS, UNLOCK_NODE, CLOSE_BOOK, DONE_BEAT }
+
+	var _sub: SubPhase = SubPhase.OPEN_BOOK
+	var _t: float = 0.0
+	var _chime_unlocked: bool = false
+
+	func enter(arena: Node) -> void:
+		super.enter(arena)
+		arena.set_bottom_hud_visible(true)
+		arena.tut_hud.clear_screen_note()
+		arena.tut_hud.set_grimoire_callout(true, "[TAB] OPEN GRIMOIRE")
+		# Silently grant 1 Boss Core so the Grimoire badge glows gold and player can unlock Searing Bond hands-on
+		var p: Player = arena.player
+		if p != null and p.core_charges < 1 and (p.hollow_skills == null or p.hollow_skills.grimoire == null or not p.hollow_skills.grimoire.has_tree_node("searing_bond")):
+			p.core_charges = 1
+			p.inventory_changed.emit()
+		_sub = SubPhase.OPEN_BOOK
+		_t = 0.0
+		_chime_unlocked = false
+
+	func exit(arena: Node) -> void:
+		arena.tut_hud.clear_screen_note()
+		arena.tut_hud.set_grimoire_callout(false)
+
+	func _grimoire_ui(arena: Node) -> GrimoireUI:
+		if arena.hud != null:
+			return arena.hud.grimoire_ui
+		return null
+
+	func _has_searing(arena: Node) -> bool:
+		var p: Player = arena.player
+		return p != null and p.hollow_skills != null and p.hollow_skills.grimoire != null and p.hollow_skills.grimoire.has_tree_node("searing_bond")
+
+	func tick(arena: Node, delta: float) -> void:
+		if arena.player.form == Player.Form.WARRIOR:
+			arena.player.darkness = minf(arena.player.darkness, 40.0)
+
+		if _sub == SubPhase.DONE_BEAT:
+			_t += delta
+			if _t >= 0.95:
+				completed = true
+			return
+
+		# If the player closed the book after unlocking the perk, celebrate and finish!
+		if _sub == SubPhase.CLOSE_BOOK or _has_searing(arena):
+			arena.tut_hud.clear_screen_note()
+			arena.tut_hud.set_grimoire_callout(false)
+			arena.play_chime()
+			arena.tut_hud.show_stamp("GRIMOIRE READY!", COL_GOLD, 1.2)
+			_sub = SubPhase.DONE_BEAT
+			_t = 0.0
+			return
+
+		# Book is currently closed -> guide player to press [TAB]
+		arena.tut_hud.clear_screen_note()
+		arena.tut_hud.set_grimoire_callout(true, "[TAB] OPEN GRIMOIRE")
+		arena.world_cue.add_badge(arena.player.global_position + Vector2(0, -32), "TAB", "GRIMOIRE", COL_GOLD)
+
+	func tick_paused(arena: Node, _delta: float) -> void:
+		var gui: GrimoireUI = _grimoire_ui(arena)
+		if gui == null or not gui.is_open:
+			return
+
+		arena.tut_hud.set_grimoire_callout(false)
+
+		if _has_searing(arena):
+			if not _chime_unlocked:
+				_chime_unlocked = true
+				arena.play_chime()
+			_sub = SubPhase.CLOSE_BOOK
+			arena.tut_hud.set_screen_note("PERK UNLOCKED! PRESS [TAB] TO CLOSE", COL_EMERALD)
+			return
+
+		if gui._tab == GrimoireUI.Tab.SPELLS:
+			_sub = SubPhase.VIEW_SPELLS
+			arena.tut_hud.set_screen_note("BUY & UPGRADE SPELLS  |  PRESS [D] FOR BOND TREE", COL_CYAN)
+		else:
+			_sub = SubPhase.UNLOCK_NODE
+			arena.tut_hud.set_screen_note("BOSS CORES UNLOCK PERKS  |  FORGE SEARING BOND", COL_GOLD)
+
+
 # ---------- 6. Bond Plate Puzzle (One Cue per Sub-Step) ----------
 
 class BondPuzzleStep extends TutorialStepScript:
@@ -756,9 +840,8 @@ class FreeRoamSwarmStep extends TutorialStepScript:
 
 		if arena.living_enemies().is_empty():
 			arena.tut_hud.set_timer_callout(false)
-			arena.unlock_room3_gate()
-			arena.tut_hud.show_stamp("ROOM UNLOCKED!", COL_EMERALD, 1.2)
-			_celebrate_t = 1.0
+			arena.tut_hud.show_stamp("SWARM CLEARED!", COL_EMERALD, 1.1)
+			_celebrate_t = 0.95
 			return
 
 		var p: Player = arena.player
@@ -775,7 +858,179 @@ class FreeRoamSwarmStep extends TutorialStepScript:
 		arena.tut_hud.show_stamp("BETRAYED!", COL_CRIMSON, 1.3)
 
 
-# ---------- 11. Portal Opens in Room 3 -> Enter Dungeon ----------
+# ---------- 12. Room 3 Mini-Boss (Large Pale Warden -> Boss Bar -> Drops Core & Unlocks Merchant Room!) ----------
+
+class MiniBossStep extends TutorialStepScript:
+	const BOSS_TITLE: String = "BARON PALE, LORD OF NOTHING"
+	var _boss: Enemy = null
+	var _boss_pos: Vector2 = Vector2.ZERO
+	var _delay: float = 0.65
+	var _celebrate_t: float = -1.0
+
+	func enter(arena: Node) -> void:
+		super.enter(arena)
+		arena.set_bottom_hud_visible(true)
+		arena.player.heal_full()
+		_boss = arena.spawn_tutorial_miniboss()
+		_boss_pos = _boss.global_position
+		if arena.hud != null:
+			arena.hud.show_boss_bar(BOSS_TITLE, _boss.health, _boss.max_health)
+		arena.tut_hud.show_stamp("FLOOR WARDEN!", COL_CRIMSON, 1.45)
+		_delay = 0.65
+		_celebrate_t = -1.0
+
+	func exit(arena: Node) -> void:
+		arena.tut_hud.set_timer_callout(false)
+		if arena.hud != null:
+			arena.hud.hide_boss_bar()
+
+	func tick(arena: Node, delta: float) -> void:
+		arena.enforce_room3_enemy_bounds()
+
+		if _celebrate_t >= 0.0:
+			_celebrate_t -= delta
+			if _celebrate_t <= 0.0:
+				completed = true
+			return
+
+		if _boss != null and is_instance_valid(_boss) and _boss.is_alive():
+			_boss_pos = _boss.global_position
+			if arena.hud != null:
+				arena.hud.update_boss_bar(_boss.health, _boss.max_health)
+			if _delay > 0.0:
+				_delay -= delta
+				return
+			var p: Player = arena.player
+			if p.form == Player.Form.WARRIOR and p.get_warrior_time_left() <= 2.3:
+				arena.tut_hud.set_timer_callout(true, "[SPACE] RECALL!")
+			else:
+				arena.tut_hud.set_timer_callout(false)
+			return
+
+		# Mini-Boss defeated! Drop Gold + Boss Core and unlock Room 4 (Merchant Room)!
+		if arena.hud != null:
+			arena.hud.hide_boss_bar()
+		arena.tut_hud.set_timer_callout(false)
+		GoldCoin.burst(arena.content, _boss_pos, 26, 6)
+		HollowDrop.burst(arena.content, _boss_pos + Vector2(0, -6), HollowDrop.Kind.BOSS_CORE, 1, 1, "baron_pale_core", "Baron Pale Core")
+		arena.unlock_room3_gate()
+		arena.unlock_room3_east_gate()
+		arena.play_chime()
+		arena.tut_hud.show_stamp("BOSS DEFEATED!", COL_GOLD, 1.45)
+		_celebrate_t = 1.35
+
+	func on_betrayed(arena: Node) -> void:
+		arena.tut_hud.show_stamp("BETRAYED!", COL_CRIMSON, 1.3)
+
+
+# ---------- 13. Room 4 Merchant Room (Walk East -> [E] Open Shop -> Buy Spell/Upgrade -> Close) ----------
+
+class MerchantIntroStep extends TutorialStepScript:
+	enum SubPhase { ENTER_ROOM, OPEN_SHOP, BUY_ITEM, CLOSE_SHOP, DONE_BEAT }
+
+	var _sub: SubPhase = SubPhase.ENTER_ROOM
+	var _t: float = 0.0
+	var _merchant: DungeonMerchant = null
+	var _start_sig: int = 0
+	var _bought_chime: bool = false
+
+	func enter(arena: Node) -> void:
+		super.enter(arena)
+		arena.set_bottom_hud_visible(true)
+		arena.tut_hud.clear_screen_note()
+		_merchant = arena.spawn_tutorial_merchant()
+		_sub = SubPhase.ENTER_ROOM
+		_t = 0.0
+		_bought_chime = false
+		_start_sig = _shop_signature(arena)
+
+	func exit(arena: Node) -> void:
+		arena.tut_hud.clear_screen_note()
+
+	func _shop_signature(arena: Node) -> int:
+		var p: Player = arena.player
+		if p == null or p.hollow_skills == null or p.hollow_skills.grimoire == null:
+			return 0
+		var g: GrimoireState = p.hollow_skills.grimoire
+		var sig: int = 0
+		for page: Dictionary in GrimoireState.PAGES:
+			var pid: String = String(page["id"])
+			if g.is_unlocked(pid):
+				sig += 10 + g.get_spell_level(pid)
+		return sig
+
+	func _ensure_shop_funds(arena: Node) -> void:
+		var p: Player = arena.player
+		if p == null:
+			return
+		if p.gold < 30:
+			p.set_gold(30)
+		if p.hollow_shards < 4:
+			p.add_hollow_shards(4 - p.hollow_shards)
+
+	func _has_bought(arena: Node) -> bool:
+		return _shop_signature(arena) > _start_sig
+
+	func tick(arena: Node, delta: float) -> void:
+		if arena.player.form == Player.Form.WARRIOR:
+			arena.player.darkness = minf(arena.player.darkness, 40.0)
+
+		if _sub == SubPhase.DONE_BEAT:
+			_t += delta
+			if _t >= 0.95:
+				completed = true
+			return
+
+		# Anti-softlock if player attacked the peaceful merchant twice and made him vanish
+		if _merchant == null or not is_instance_valid(_merchant):
+			arena.tut_hud.clear_screen_note()
+			arena.tut_hud.show_stamp("HE VANISHED!", COL_SOUL, 1.3)
+			_sub = SubPhase.DONE_BEAT
+			_t = 0.0
+			return
+
+		var p: Player = arena.player
+		if _sub == SubPhase.ENTER_ROOM:
+			if p.global_position.x >= arena.room4_trigger_x():
+				_ensure_shop_funds(arena)
+				_start_sig = _shop_signature(arena)
+				arena.play_chime()
+				_sub = SubPhase.OPEN_SHOP
+				return
+			arena.world_cue.add_badge(arena.corridor3_entry_pos() + Vector2(0, -32), "", "MERCHANT ROOM", COL_GOLD)
+			return
+
+		# Completed purchase and closed shop -> celebrate and move to Portal!
+		if _sub == SubPhase.CLOSE_SHOP or _has_bought(arena):
+			arena.tut_hud.clear_screen_note()
+			arena.play_chime()
+			arena.tut_hud.show_stamp("SPELL ACQUIRED!", COL_GOLD, 1.25)
+			_sub = SubPhase.DONE_BEAT
+			_t = 0.0
+			return
+
+		# Ensure funds & prompt [E] on the Dungeon Merchant
+		_ensure_shop_funds(arena)
+		arena.tut_hud.clear_screen_note()
+		var in_dialogue: bool = arena.hud != null and arena.hud.dialogue_ui != null and arena.hud.dialogue_ui.is_open
+		if not in_dialogue:
+			arena.world_cue.add_badge(_merchant.global_position + Vector2(0, -40), "E", "MERCHANT", COL_GOLD)
+
+	func tick_paused(arena: Node, _delta: float) -> void:
+		if arena.hud == null or arena.hud.merchant_ui == null or not arena.hud.merchant_ui.is_open:
+			return
+		if _has_bought(arena):
+			if not _bought_chime:
+				_bought_chime = true
+				arena.play_chime()
+			_sub = SubPhase.CLOSE_SHOP
+			arena.tut_hud.set_screen_note("PURCHASED! PRESS [ESC] TO CLOSE", COL_EMERALD)
+		else:
+			_sub = SubPhase.BUY_ITEM
+			arena.tut_hud.set_screen_note("SPEND GOLD & SHARDS  |  BUY ANY SPELL OR UPGRADE", COL_GOLD)
+
+
+# ---------- 14. Portal Opens in Room 4 -> Enter Dungeon ----------
 
 class PortalReadyStep extends TutorialStepScript:
 	var _delay: float = 0.85

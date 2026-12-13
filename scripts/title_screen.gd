@@ -4,6 +4,7 @@ extends Control
 ## PLAY (Mod Seçimi), SETTINGS ve EXIT ekranları.
 
 const START_SCENE: String = "res://scenes/wizard_house.tscn"
+const INTRO_SCENE: String = "res://scenes/intro_cutscene.tscn"
 const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
 const TUTORIAL_SCENE: String = "res://scenes/tutorial.tscn"
 const MENU_MUSIC: AudioStream = preload("res://Assets/Music/Menu.mp3")
@@ -327,14 +328,14 @@ func _on_full_pressed() -> void:
 	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.FULL
 	GameConfig.boss_choice = GameConfig.BossChoice.RANDOM
-	get_tree().change_scene_to_file(START_SCENE)
+	get_tree().change_scene_to_file(START_SCENE if GameConfig.intro_seen else INTRO_SCENE)
 
 
 func _on_rush_pressed() -> void:
 	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.RUSH
 	GameConfig.boss_choice = GameConfig.BossChoice.RANDOM
-	get_tree().change_scene_to_file(START_SCENE)
+	get_tree().change_scene_to_file(START_SCENE if GameConfig.intro_seen else INTRO_SCENE)
 
 
 func _on_boss_debug_pressed() -> void:

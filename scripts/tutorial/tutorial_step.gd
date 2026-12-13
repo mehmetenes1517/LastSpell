@@ -18,6 +18,10 @@ func tick(_arena: Node, _delta: float) -> void:
 	pass
 
 
+func tick_paused(_arena: Node, _delta: float) -> void:
+	pass
+
+
 func on_form_changed(_arena: Node, _new_form: Player.Form) -> void:
 	pass
 

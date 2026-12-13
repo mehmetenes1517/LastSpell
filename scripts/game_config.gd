@@ -24,3 +24,5 @@ static var tutorial_completed: bool = false
 static var first_chain_shown: bool = false
 ## True while running inside the dedicated TutorialArena scene
 static var in_tutorial: bool = false
+## True once the opening intro cutscene has played or been skipped
+static var intro_seen: bool = false
