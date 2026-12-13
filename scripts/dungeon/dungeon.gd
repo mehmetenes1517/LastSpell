@@ -28,10 +28,18 @@ const T_WALL_FACE: Vector2i = Vector2i(2, 4)
 const T_WALL_RIM: Vector2i = Vector2i(2, 3)
 ## Alt duvar (üstünde zemin olan 2,1): üst kenarında taş bordür.
 const T_WALL_BOTTOM: Vector2i = Vector2i(2, 1)
-## Yan duvarlar: bordür zemine bakan tarafta
-const T_WALL_SIDE_L: Vector2i = Vector2i(3, 2)   ## odanın sol duvarı (zemin sağda)
-const T_WALL_SIDE_R: Vector2i = Vector2i(1, 2)   ## odanın sağ duvarı (zemin solda)
-## T_WALL_RIM'in çarpışmalı alternatifi (dışa dönen köşelerde duvar katmanında kullanılır)
+## Yan duvarlar (oda içi opak kenarlar) ve köşe karoları
+const T_WALL_SIDE_L: Vector2i = Vector2i(5, 2)       ## odanın sol duvarı (zemin sağda)
+const T_WALL_SIDE_R: Vector2i = Vector2i(7, 2)       ## odanın sağ duvarı (zemin solda)
+const T_WALL_INNER_TL: Vector2i = Vector2i(5, 1)     ## iç sol-üst köşe (dekor kenarı)
+const T_WALL_INNER_TR: Vector2i = Vector2i(7, 1)     ## iç sağ-üst köşe (dekor kenarı)
+const T_WALL_INNER_BL: Vector2i = Vector2i(5, 4)     ## iç sol-alt köşe
+const T_WALL_INNER_BR: Vector2i = Vector2i(7, 4)     ## iç sağ-alt köşe
+const T_WALL_OUTER_BL: Vector2i = Vector2i(3, 1)     ## dış alt köşe (zemin üstte ve sağda)
+const T_WALL_OUTER_BR: Vector2i = Vector2i(1, 1)     ## dış alt köşe (zemin üstte ve solda)
+const T_WALL_CAP_L: Vector2i = Vector2i(12, 2)       ## dış kapı köşesi: sol duvar -> sola dönen üst kenar
+const T_WALL_CAP_R: Vector2i = Vector2i(15, 2)       ## dış kapı köşesi: sağ duvar -> sağa dönen üst kenar
+## T_WALL_RIM'in çarpışmalı alternatifi (dışa dönen köşelerde yedek)
 const RIM_SOLID_ALT: int = 1
 ## Arka plan = walls_floor.png (2,2) boşluk karosuyla birebir aynı RGB (19,19,26)
 const VOID_COLOR: Color = Color(0.0745, 0.0745, 0.102)
@@ -707,42 +715,66 @@ func _paint_tiles() -> void:
 				if not _floor.has(n):
 					walls[n] = true
 	for w: Vector2i in walls:
-		# Altında zemin olan duvar = ön yüz (3/4 bakış hissi)
-		var face: bool = _floor.has(w + Vector2i.DOWN)
-		var bottom: bool = not face and _floor.has(w + Vector2i.UP)
+		var f_n: bool = _floor.has(w + Vector2i.UP)
+		var f_s: bool = _floor.has(w + Vector2i.DOWN)
+		var f_w: bool = _floor.has(w + Vector2i.LEFT)
+		var f_e: bool = _floor.has(w + Vector2i.RIGHT)
+		var f_nw: bool = _floor.has(w + Vector2i(-1, -1))
+		var f_ne: bool = _floor.has(w + Vector2i(1, -1))
+		var f_sw: bool = _floor.has(w + Vector2i(-1, 1))
+		var f_se: bool = _floor.has(w + Vector2i(1, 1))
 		var atlas: Vector2i = T_WALL_TOP
-		if face:
-			atlas = T_WALL_FACE
-		elif bottom:
-			atlas = T_WALL_BOTTOM
-		else:
-			# Yan kenar bordürü sadece köşe olmayan noktalarda: üstündeki ve altındaki hücre de
-			# aynı yönde zemine bakmalı. Segmentin uç noktaları (köşeler) düz duvar olarak kalır.
-			for side: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT]:
-				if _floor.has(w + side) and _is_side_wall(w + Vector2i.UP, side) and _is_side_wall(w + Vector2i.DOWN, side):
-					atlas = T_WALL_SIDE_L if side == Vector2i.RIGHT else T_WALL_SIDE_R
-					break
 		var alt: int = 0
-		# Dışa dönen köşe: ön yüz sırasının ucunda, hemen üstündeki yan duvar hücresi.
-		# Burada koyu boşluk yerine taş kenar şeridi devam eder (çarpışmalı alternatif karo).
-		if atlas == T_WALL_TOP and _is_convex_corner_cap(w):
-			atlas = T_WALL_RIM
-			alt = RIM_SOLID_ALT
+		if f_s:
+			# Altında zemin olan duvar = ön yüz (3/4 bakış hissi)
+			atlas = T_WALL_FACE
+		elif f_n:
+			# Üstünde zemin olan duvar = alt duvar veya dış koridor köşesi
+			if f_e:
+				atlas = T_WALL_OUTER_BL
+			elif f_w:
+				atlas = T_WALL_OUTER_BR
+			else:
+				atlas = T_WALL_BOTTOM
+		elif f_e:
+			# Sol duvar (zemin sağda): altında ön yüz sırası başlıyorsa dış kapı köşesi
+			if _floor.has(w + Vector2i(0, 2)):
+				atlas = T_WALL_CAP_L
+			else:
+				atlas = T_WALL_SIDE_L
+		elif f_w:
+			# Sağ duvar (zemin solda): altında ön yüz sırası başlıyorsa dış kapı köşesi
+			if _floor.has(w + Vector2i(0, 2)):
+				atlas = T_WALL_CAP_R
+			else:
+				atlas = T_WALL_SIDE_R
+		else:
+			# Sadece çapraz komşusu zemin olan iç köşeler
+			if f_ne and not f_nw and not f_se and not f_sw:
+				atlas = T_WALL_INNER_BL
+			elif f_nw and not f_ne and not f_se and not f_sw:
+				atlas = T_WALL_INNER_BR
+			elif f_se and not f_sw and not f_ne and not f_nw:
+				atlas = T_WALL_SIDE_L
+			elif f_sw and not f_se and not f_ne and not f_nw:
+				atlas = T_WALL_SIDE_R
+			elif _is_convex_corner_cap(w):
+				atlas = T_WALL_RIM
+				alt = RIM_SOLID_ALT
 		wall_layer.set_cell(w, SRC_ID, atlas, alt)
-	# Tek başına kalan (üstünde/altında devamı olmayan) yan bordür parçalarını düz duvara çevir:
-	# boşlukta asılı duran küçük bir şerit gibi görünüyordu.
+	# Ön yüzlerin ve iç üst köşelerin üstüne taş kenar (boş hücreye; çarpışmasız dekor)
 	for w: Vector2i in walls:
-		var cur: Vector2i = wall_layer.get_cell_atlas_coords(w)
-		if cur != T_WALL_SIDE_L and cur != T_WALL_SIDE_R:
+		var above: Vector2i = w + Vector2i.UP
+		if walls.has(above) or _floor.has(above):
 			continue
-		if wall_layer.get_cell_atlas_coords(w + Vector2i.UP) != cur and wall_layer.get_cell_atlas_coords(w + Vector2i.DOWN) != cur:
-			wall_layer.set_cell(w, SRC_ID, T_WALL_TOP)
-	# Ön yüzlerin üstüne taş kenar (boş hücreye; çarpışmasız dekor)
-	for w: Vector2i in walls:
 		if _floor.has(w + Vector2i.DOWN):
-			var above: Vector2i = w + Vector2i.UP
-			if not walls.has(above) and not _floor.has(above):
-				decor_layer.set_cell(above, SRC_ID, T_WALL_RIM)
+			decor_layer.set_cell(above, SRC_ID, T_WALL_RIM)
+		else:
+			var cur: Vector2i = wall_layer.get_cell_atlas_coords(w)
+			if cur == T_WALL_SIDE_L and _floor.has(w + Vector2i(1, 1)) and walls.has(w + Vector2i.RIGHT) and not _floor.has(w + Vector2i.RIGHT):
+				decor_layer.set_cell(above, SRC_ID, T_WALL_INNER_TL)
+			elif cur == T_WALL_SIDE_R and _floor.has(w + Vector2i(-1, 1)) and walls.has(w + Vector2i.LEFT) and not _floor.has(w + Vector2i.LEFT):
+				decor_layer.set_cell(above, SRC_ID, T_WALL_INNER_TR)
 	_place_torches(walls)
 
 
@@ -1751,21 +1783,30 @@ func _build_tileset() -> TileSet:
 	var all: Array[Vector2i] = []
 	all.append_array(T_FLOOR_SET)
 	all.append_array(T_FLOOR_ALT_SET)
-	all.append_array([T_WALL_TOP, T_WALL_FACE, T_WALL_RIM, T_WALL_BOTTOM, T_WALL_SIDE_L, T_WALL_SIDE_R])
+	all.append_array([
+		T_WALL_TOP, T_WALL_FACE, T_WALL_RIM, T_WALL_BOTTOM,
+		T_WALL_SIDE_L, T_WALL_SIDE_R,
+		T_WALL_INNER_TL, T_WALL_INNER_TR, T_WALL_INNER_BL, T_WALL_INNER_BR,
+		T_WALL_OUTER_BL, T_WALL_OUTER_BR, T_WALL_CAP_L, T_WALL_CAP_R,
+	])
 	for coords: Vector2i in all:
 		if src.has_tile(coords):
 			continue
 		src.create_tile(coords)
 		var td: TileData = src.get_tile_data(coords, 0)
 		match coords:
-			T_WALL_SIDE_L, T_WALL_SIDE_R:
+			T_WALL_SIDE_L, T_WALL_SIDE_R, T_WALL_CAP_L, T_WALL_CAP_R:
 				td.add_collision_polygon(0)
 				td.set_collision_polygon_points(0, 0, square)
 				td.y_sort_origin = side_wall_sort_offset
+			T_WALL_INNER_BL, T_WALL_INNER_BR:
+				td.add_collision_polygon(0)
+				td.set_collision_polygon_points(0, 0, square)
+				td.y_sort_origin = int(half)
 			T_WALL_TOP, T_WALL_FACE:
 				td.add_collision_polygon(0)
 				td.set_collision_polygon_points(0, 0, square)
-			T_WALL_BOTTOM:
+			T_WALL_BOTTOM, T_WALL_OUTER_BL, T_WALL_OUTER_BR:
 				td.add_collision_polygon(0)
 				td.set_collision_polygon_points(0, 0, bottom_rect)
 				# Y-sort noktası tile'ın alt kenarı: karakter duvara taşınca duvarın arkasında kalsın

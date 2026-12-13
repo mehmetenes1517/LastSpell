@@ -5,6 +5,7 @@ extends Control
 
 const START_SCENE: String = "res://scenes/wizard_house.tscn"
 const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
+const MENU_MUSIC: AudioStream = preload("res://Assets/Music/Menu.mp3")
 
 @onready var menu_slot: CenterContainer = $Center/VBox/MenuSlot
 @onready var backdrop: Node2D = $Backdrop
@@ -23,12 +24,16 @@ var _full_btn: Button
 var _play_back_btn: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
+var _music_slider: HSlider
+var _music_value_lbl: Label
 var _fs_btn: Button
 var _settings_back_btn: Button
+var _bgm_player: AudioStreamPlayer
 
 
 func _ready() -> void:
 	get_tree().paused = false
+	_setup_menu_music()
 	_build_horror_menu()
 	if backdrop != null:
 		backdrop.draw.connect(_draw_backdrop)
@@ -37,6 +42,20 @@ func _ready() -> void:
 	if warrior_anim != null:
 		warrior_anim.play("idle_left")
 	_switch_page("main")
+
+
+func _setup_menu_music() -> void:
+	_bgm_player = AudioStreamPlayer.new()
+	_bgm_player.name = "MenuMusic"
+	_bgm_player.bus = &"Music" if AudioServer.get_bus_index("Music") >= 0 else &"Master"
+	_bgm_player.stream = MENU_MUSIC
+	if _bgm_player.stream is AudioStreamMP3:
+		(_bgm_player.stream as AudioStreamMP3).loop = true
+	_bgm_player.volume_db = -24.0
+	add_child(_bgm_player)
+	_bgm_player.play()
+	var tw: Tween = create_tween()
+	tw.tween_property(_bgm_player, "volume_db", -4.0, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:
@@ -170,7 +189,7 @@ func _build_horror_menu() -> void:
 
 	# --- 3) AYARLAR ---
 	_settings_view = VBoxContainer.new()
-	_settings_view.add_theme_constant_override("separation", 6)
+	_settings_view.add_theme_constant_override("separation", 3)
 	_settings_view.alignment = BoxContainer.ALIGNMENT_CENTER
 	_settings_view.visible = false
 	stack.add_child(_settings_view)
@@ -178,7 +197,7 @@ func _build_horror_menu() -> void:
 	var set_title: Label = Label.new()
 	set_title.text = "SETTINGS"
 	set_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	HorrorUI.style_title_label(set_title, 13, Color(0.92, 0.26, 0.26))
+	HorrorUI.style_title_label(set_title, 12, Color(0.92, 0.26, 0.26))
 	_settings_view.add_child(set_title)
 
 	var vol_row: HBoxContainer = HBoxContainer.new()
@@ -189,13 +208,13 @@ func _build_horror_menu() -> void:
 	vol_lbl.text = "MASTER VOLUME"
 	vol_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
-	vol_lbl.add_theme_font_size_override("font_size", 9)
+	vol_lbl.add_theme_font_size_override("font_size", 8)
 	vol_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.80))
 	vol_row.add_child(vol_lbl)
 
 	_vol_value_lbl = Label.new()
 	_vol_value_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
-	_vol_value_lbl.add_theme_font_size_override("font_size", 9)
+	_vol_value_lbl.add_theme_font_size_override("font_size", 8)
 	_vol_value_lbl.add_theme_color_override("font_color", Color(0.94, 0.76, 0.62))
 	vol_row.add_child(_vol_value_lbl)
 
@@ -204,14 +223,42 @@ func _build_horror_menu() -> void:
 	_vol_slider.max_value = 100.0
 	_vol_slider.step = 5.0
 	_vol_slider.custom_minimum_size = Vector2(150, 12)
+	HorrorUI.style_slider(_vol_slider)
 	_vol_slider.value_changed.connect(_on_volume_changed)
 	_settings_view.add_child(_vol_slider)
 
-	_fs_btn = _make_btn("FULLSCREEN: OFF", Color(0.88, 0.84, 0.78))
+	var mus_row: HBoxContainer = HBoxContainer.new()
+	mus_row.add_theme_constant_override("separation", 4)
+	_settings_view.add_child(mus_row)
+
+	var mus_lbl: Label = Label.new()
+	mus_lbl.text = "MUSIC VOLUME"
+	mus_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mus_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	mus_lbl.add_theme_font_size_override("font_size", 8)
+	mus_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.80))
+	mus_row.add_child(mus_lbl)
+
+	_music_value_lbl = Label.new()
+	_music_value_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	_music_value_lbl.add_theme_font_size_override("font_size", 8)
+	_music_value_lbl.add_theme_color_override("font_color", Color(0.94, 0.76, 0.62))
+	mus_row.add_child(_music_value_lbl)
+
+	_music_slider = HSlider.new()
+	_music_slider.min_value = 0.0
+	_music_slider.max_value = 100.0
+	_music_slider.step = 5.0
+	_music_slider.custom_minimum_size = Vector2(150, 12)
+	HorrorUI.style_slider(_music_slider)
+	_music_slider.value_changed.connect(_on_music_volume_changed)
+	_settings_view.add_child(_music_slider)
+
+	_fs_btn = _make_btn("FULLSCREEN: OFF", Color(0.88, 0.84, 0.78), 19)
 	_fs_btn.pressed.connect(_on_fullscreen_pressed)
 	_settings_view.add_child(_fs_btn)
 
-	_settings_back_btn = _make_btn("BACK", Color(0.86, 0.82, 0.78), 20)
+	_settings_back_btn = _make_btn("BACK", Color(0.86, 0.82, 0.78), 18)
 	_settings_back_btn.pressed.connect(func() -> void:
 		HorrorUI.play_ui_click(self, 0.9)
 		_switch_page("main"))
@@ -241,12 +288,20 @@ func _switch_page(target: String) -> void:
 		var pct: float = HorrorUI.get_master_volume_percent()
 		_vol_slider.set_value_no_signal(pct)
 		_vol_value_lbl.text = "%d%%" % int(roundf(pct))
+		var mpct: float = HorrorUI.get_music_volume_percent()
+		_music_slider.set_value_no_signal(mpct)
+		_music_value_lbl.text = "%d%%" % int(roundf(mpct))
 		_fs_btn.text = "FULLSCREEN: ON" if HorrorUI.is_fullscreen() else "FULLSCREEN: OFF"
 
 
 func _on_volume_changed(val: float) -> void:
 	HorrorUI.set_master_volume_percent(val)
 	_vol_value_lbl.text = "%d%%" % int(roundf(val))
+
+
+func _on_music_volume_changed(val: float) -> void:
+	HorrorUI.set_music_volume_percent(val)
+	_music_value_lbl.text = "%d%%" % int(roundf(val))
 
 
 func _on_fullscreen_pressed() -> void:

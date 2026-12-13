@@ -132,20 +132,87 @@ static func play_ui_click(from: Node, pitch: float = 1.0) -> void:
 	p.play()
 
 
-static func get_master_volume_percent() -> float:
-	var db: float = AudioServer.get_bus_volume_db(0)
-	if AudioServer.is_bus_mute(0) or db <= -40.0:
+static func _bus_idx(bus_name: String) -> int:
+	var idx: int = AudioServer.get_bus_index(bus_name)
+	return idx if idx >= 0 else 0
+
+
+static func get_bus_volume_percent(bus_name: String) -> float:
+	var idx: int = _bus_idx(bus_name)
+	var db: float = AudioServer.get_bus_volume_db(idx)
+	if AudioServer.is_bus_mute(idx) or db <= -40.0:
 		return 0.0
 	return clampf(db_to_linear(db) * 100.0, 0.0, 100.0)
 
 
-static func set_master_volume_percent(pct: float) -> void:
+static func set_bus_volume_percent(bus_name: String, pct: float) -> void:
+	var idx: int = _bus_idx(bus_name)
 	var c: float = clampf(pct, 0.0, 100.0)
 	if c <= 0.5:
-		AudioServer.set_bus_mute(0, true)
+		AudioServer.set_bus_mute(idx, true)
 	else:
-		AudioServer.set_bus_mute(0, false)
-		AudioServer.set_bus_volume_db(0, linear_to_db(c / 100.0))
+		AudioServer.set_bus_mute(idx, false)
+		AudioServer.set_bus_volume_db(idx, linear_to_db(c / 100.0))
+
+
+static func get_master_volume_percent() -> float:
+	return get_bus_volume_percent("Master")
+
+
+static func set_master_volume_percent(pct: float) -> void:
+	set_bus_volume_percent("Master", pct)
+
+
+static func get_music_volume_percent() -> float:
+	return get_bus_volume_percent("Music")
+
+
+static func set_music_volume_percent(pct: float) -> void:
+	set_bus_volume_percent("Music", pct)
+
+
+static func _make_slider_grabber(fill_col: Color, rim_col: Color) -> ImageTexture:
+	var img: Image = Image.create(7, 11, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y: int in 11:
+		for x: int in 7:
+			var edge: bool = (x == 0 or x == 6 or y == 0 or y == 10)
+			if edge:
+				img.set_pixel(x, y, Color(0.05, 0.03, 0.04, 1.0))
+			elif x == 1 or x == 5 or y == 1 or y == 9:
+				img.set_pixel(x, y, rim_col)
+			else:
+				img.set_pixel(x, y, fill_col)
+	return ImageTexture.create_from_image(img)
+
+
+static func style_slider(slider: HSlider) -> void:
+	slider.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var rail: StyleBoxFlat = StyleBoxFlat.new()
+	rail.bg_color = Color(0.08, 0.05, 0.07, 0.96)
+	rail.border_color = Color(0.32, 0.22, 0.24, 0.95)
+	rail.set_border_width_all(1)
+	rail.set_corner_radius_all(1)
+	rail.content_margin_top = 3
+	rail.content_margin_bottom = 3
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = Color(0.76, 0.20, 0.24, 0.96)
+	fill.border_color = Color(0.95, 0.42, 0.38, 0.95)
+	fill.set_border_width_all(1)
+	fill.set_corner_radius_all(1)
+	fill.content_margin_top = 3
+	fill.content_margin_bottom = 3
+	var fill_hl: StyleBoxFlat = fill.duplicate() as StyleBoxFlat
+	fill_hl.bg_color = Color(0.92, 0.28, 0.30, 1.0)
+	slider.add_theme_stylebox_override("slider", rail)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill_hl)
+	var g_norm: ImageTexture = _make_slider_grabber(Color(0.88, 0.78, 0.62), Color(0.55, 0.42, 0.30))
+	var g_hl: ImageTexture = _make_slider_grabber(Color(1.0, 0.92, 0.74), Color(0.92, 0.32, 0.32))
+	slider.add_theme_icon_override("grabber", g_norm)
+	slider.add_theme_icon_override("grabber_highlight", g_hl)
+	slider.add_theme_icon_override("grabber_disabled", g_norm)
 
 
 static func is_fullscreen() -> bool:

@@ -15,6 +15,8 @@ var _resume_btn: Button
 var _exit_btn: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
+var _music_slider: HSlider
+var _music_value_lbl: Label
 var _fs_btn: Button
 var _back_btn: Button
 
@@ -95,7 +97,7 @@ func _build_layout() -> void:
 
 	# --- AYARLAR ALT MENÜSÜ ---
 	_settings_box = VBoxContainer.new()
-	_settings_box.add_theme_constant_override("separation", 6)
+	_settings_box.add_theme_constant_override("separation", 4)
 	_settings_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_settings_box.visible = false
 	root_v.add_child(_settings_box)
@@ -105,16 +107,16 @@ func _build_layout() -> void:
 	_settings_box.add_child(vol_row)
 
 	var vol_lbl: Label = Label.new()
-	vol_lbl.text = "VOLUME"
+	vol_lbl.text = "MASTER"
 	vol_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
-	vol_lbl.add_theme_font_size_override("font_size", 9)
+	vol_lbl.add_theme_font_size_override("font_size", 8)
 	vol_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.78))
 	vol_row.add_child(vol_lbl)
 
 	_vol_value_lbl = Label.new()
 	_vol_value_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
-	_vol_value_lbl.add_theme_font_size_override("font_size", 9)
+	_vol_value_lbl.add_theme_font_size_override("font_size", 8)
 	_vol_value_lbl.add_theme_color_override("font_color", Color(0.94, 0.76, 0.62))
 	vol_row.add_child(_vol_value_lbl)
 
@@ -123,8 +125,36 @@ func _build_layout() -> void:
 	_vol_slider.max_value = 100.0
 	_vol_slider.step = 5.0
 	_vol_slider.custom_minimum_size = Vector2(138, 12)
+	HorrorUI.style_slider(_vol_slider)
 	_vol_slider.value_changed.connect(_on_volume_changed)
 	_settings_box.add_child(_vol_slider)
+
+	var mus_row: HBoxContainer = HBoxContainer.new()
+	mus_row.add_theme_constant_override("separation", 4)
+	_settings_box.add_child(mus_row)
+
+	var mus_lbl: Label = Label.new()
+	mus_lbl.text = "MUSIC"
+	mus_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mus_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	mus_lbl.add_theme_font_size_override("font_size", 8)
+	mus_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.78))
+	mus_row.add_child(mus_lbl)
+
+	_music_value_lbl = Label.new()
+	_music_value_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	_music_value_lbl.add_theme_font_size_override("font_size", 8)
+	_music_value_lbl.add_theme_color_override("font_color", Color(0.94, 0.76, 0.62))
+	mus_row.add_child(_music_value_lbl)
+
+	_music_slider = HSlider.new()
+	_music_slider.min_value = 0.0
+	_music_slider.max_value = 100.0
+	_music_slider.step = 5.0
+	_music_slider.custom_minimum_size = Vector2(138, 12)
+	HorrorUI.style_slider(_music_slider)
+	_music_slider.value_changed.connect(_on_music_volume_changed)
+	_settings_box.add_child(_music_slider)
 
 	_fs_btn = _make_menu_btn("FULLSCREEN: OFF", Color(0.88, 0.84, 0.78))
 	_fs_btn.pressed.connect(_on_fullscreen_pressed)
@@ -228,12 +258,20 @@ func _refresh_settings_ui() -> void:
 	var pct: float = HorrorUI.get_master_volume_percent()
 	_vol_slider.set_value_no_signal(pct)
 	_vol_value_lbl.text = "%d%%" % int(roundf(pct))
+	var mpct: float = HorrorUI.get_music_volume_percent()
+	_music_slider.set_value_no_signal(mpct)
+	_music_value_lbl.text = "%d%%" % int(roundf(mpct))
 	_fs_btn.text = "FULLSCREEN: ON" if HorrorUI.is_fullscreen() else "FULLSCREEN: OFF"
 
 
 func _on_volume_changed(val: float) -> void:
 	HorrorUI.set_master_volume_percent(val)
 	_vol_value_lbl.text = "%d%%" % int(roundf(val))
+
+
+func _on_music_volume_changed(val: float) -> void:
+	HorrorUI.set_music_volume_percent(val)
+	_music_value_lbl.text = "%d%%" % int(roundf(val))
 
 
 func _on_fullscreen_pressed() -> void:
