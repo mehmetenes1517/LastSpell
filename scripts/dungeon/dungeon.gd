@@ -180,17 +180,6 @@ func _play_arrival() -> void:
 	player.arrive()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _transitioning:
-		return
-	if hud != null and hud.grimoire_ui != null and hud.grimoire_ui.is_open:
-		return
-	if hud != null and hud.merchant_ui != null and hud.merchant_ui.is_open:
-		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		get_tree().change_scene_to_file("res://scenes/title_screen.tscn")
-
-
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("regenerate_dungeon"):
 		if player.hollow_skills != null:

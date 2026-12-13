@@ -31,6 +31,8 @@ var _message_tween: Tween
 var _bar_reject_flash: float = 0.0
 var grimoire_ui: GrimoireUI
 var merchant_ui: MerchantUI
+var dialogue_ui: DialogueUI
+var pause_menu_ui: PauseMenuUI
 var dread_vignette: DreadVignette
 var aim_reticle: AimReticle
 var chain_combo_ui: ChainComboUI
@@ -56,6 +58,14 @@ func _ready() -> void:
 	chain_combo_ui = ChainComboUI.new()
 	chain_combo_ui.name = "ChainComboUI"
 	add_child(chain_combo_ui)
+	dialogue_ui = DialogueUI.new()
+	dialogue_ui.name = "DialogueUI"
+	add_child(dialogue_ui)
+	dialogue_ui.skill_bar_ref = skill_bar
+	pause_menu_ui = PauseMenuUI.new()
+	pause_menu_ui.name = "PauseMenuUI"
+	pause_menu_ui.hud_ref = self
+	add_child(pause_menu_ui)
 	_build_orb_slot()
 	if player != null:
 		bind_player(player)
@@ -152,6 +162,8 @@ func bind_player(p: Player) -> void:
 		grimoire_ui.bind_player(player)
 	if merchant_ui != null:
 		merchant_ui.bind_player(player)
+	if dialogue_ui != null:
+		dialogue_ui.bind_player(player, skill_bar)
 	if aim_reticle != null:
 		aim_reticle.player = player
 	_on_health_changed(player.health, player.max_health)
@@ -332,8 +344,27 @@ func _on_darkness_changed(value: float, max_value: float) -> void:
 		dread_vignette.set_darkness_ratio(value / max_value)
 
 
+func show_dialogue(lines: Array) -> void:
+	if dialogue_ui != null:
+		dialogue_ui.start_dialogue(lines)
+
+
+func say(speaker: String, text: String, portrait_id: String = "wizard", voice_id: String = "") -> void:
+	if dialogue_ui != null:
+		var v: String = voice_id if voice_id != "" else (portrait_id if portrait_id != "" else "default")
+		dialogue_ui.start_dialogue([{
+			"speaker": speaker,
+			"text": text,
+			"portrait": portrait_id,
+			"voice": v,
+		}])
+
+
 func _on_player_interacted(target: Node) -> void:
 	if target is TestBlock:
 		var tb: TestBlock = target as TestBlock
 		if tb.kind == TestBlock.Kind.SIGN:
-			show_message(tb.message, 3.0)
+			if dialogue_ui != null:
+				say("SIGNPOST", tb.message.replace("\n", " "), "wizard", "default")
+			else:
+				show_message(tb.message, 3.0)

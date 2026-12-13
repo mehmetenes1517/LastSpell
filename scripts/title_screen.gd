@@ -1,32 +1,40 @@
 class_name TitleScreen
 extends Control
-## LastSpell Başlangıç Ekranı: Tam Zindan vs. Hızlı / Brainrot (1 oda/seviye) mod seçimi.
+## LastSpell Ana Menü: FreeHorrorUi.png panel/butonları + Evil Empire fontu ile
+## PLAY (Mod Seçimi), SETTINGS ve EXIT ekranları.
 
 const START_SCENE: String = "res://scenes/wizard_house.tscn"
 const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
 
-@onready var full_btn: Button = $Center/VBox/Buttons/FullButton
-@onready var rush_btn: Button = $Center/VBox/Buttons/RushButton
-@onready var boss_debug_btn: Button = $Center/VBox/Buttons/BossDebugButton
+@onready var menu_slot: CenterContainer = $Center/VBox/MenuSlot
 @onready var backdrop: Node2D = $Backdrop
 @onready var mage_anim: AnimatedSprite2D = $Backdrop/MagePreview
 @onready var warrior_anim: AnimatedSprite2D = $Backdrop/WarriorPreview
 
 var _t: float = 0.0
+var _page: String = "main"   ## "main" | "play" | "settings"
+
+var _main_view: VBoxContainer
+var _play_view: VBoxContainer
+var _settings_view: VBoxContainer
+var _play_btn: TextureButton
+var _full_btn: Button
+var _vol_slider: HSlider
+var _vol_value_lbl: Label
+var _fs_btn: Button
+var _settings_back_btn: Button
 
 
 func _ready() -> void:
-	full_btn.pressed.connect(_on_full_pressed)
-	rush_btn.pressed.connect(_on_rush_pressed)
-	if boss_debug_btn != null:
-		boss_debug_btn.pressed.connect(_on_boss_debug_pressed)
-	rush_btn.grab_focus()
+	get_tree().paused = false
+	_build_horror_menu()
 	if backdrop != null:
 		backdrop.draw.connect(_draw_backdrop)
 	if mage_anim != null:
 		mage_anim.play("idle_right")
 	if warrior_anim != null:
 		warrior_anim.play("idle_left")
+	_switch_page("main")
 
 
 func _process(delta: float) -> void:
@@ -35,26 +43,207 @@ func _process(delta: float) -> void:
 		backdrop.queue_redraw()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE and _page != "main":
+			get_viewport().set_input_as_handled()
+			HorrorUI.play_ui_click(self, 0.9)
+			_switch_page("main")
+
+
+func _build_horror_menu() -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "HorrorMenuPanel"
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	panel.custom_minimum_size = Vector2(196, 146)
+	panel.add_theme_stylebox_override("panel", HorrorUI.make_panel_style(false))
+	menu_slot.add_child(panel)
+
+	var stack: CenterContainer = CenterContainer.new()
+	panel.add_child(stack)
+
+	# --- 1) ANA MENÜ (FreeHorrorUi PLAY / SETTINGS / EXIT sprite butonları) ---
+	_main_view = VBoxContainer.new()
+	_main_view.add_theme_constant_override("separation", 6)
+	_main_view.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_child(_main_view)
+
+	_play_btn = HorrorUI.make_sprite_button(HorrorUI.REG_BTN_PLAY_NORMAL, HorrorUI.REG_BTN_PLAY_HOVER, Vector2(104, 30))
+	_play_btn.pressed.connect(func() -> void:
+		HorrorUI.play_ui_click(self, 1.05)
+		_switch_page("play"))
+	_main_view.add_child(_play_btn)
+
+	var settings_btn: TextureButton = HorrorUI.make_sprite_button(HorrorUI.REG_BTN_SETTINGS_NORMAL, HorrorUI.REG_BTN_SETTINGS_HOVER, Vector2(104, 30))
+	settings_btn.pressed.connect(func() -> void:
+		HorrorUI.play_ui_click(self, 0.95)
+		_switch_page("settings"))
+	_main_view.add_child(settings_btn)
+
+	var exit_btn: TextureButton = HorrorUI.make_sprite_button(HorrorUI.REG_BTN_EXIT_NORMAL, HorrorUI.REG_BTN_EXIT_HOVER, Vector2(104, 30))
+	exit_btn.pressed.connect(func() -> void:
+		HorrorUI.play_ui_click(self, 0.8)
+		get_tree().quit())
+	_main_view.add_child(exit_btn)
+
+	# --- 2) MOD SEÇİMİ ---
+	_play_view = VBoxContainer.new()
+	_play_view.add_theme_constant_override("separation", 4)
+	_play_view.alignment = BoxContainer.ALIGNMENT_CENTER
+	_play_view.visible = false
+	stack.add_child(_play_view)
+
+	var play_header: HBoxContainer = HBoxContainer.new()
+	play_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	play_header.add_theme_constant_override("separation", 4)
+	_play_view.add_child(play_header)
+
+	var mini_skull: TextureRect = TextureRect.new()
+	mini_skull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mini_skull.texture = HorrorUI.make_atlas(HorrorUI.REG_SKULL)
+	mini_skull.custom_minimum_size = Vector2(14, 15)
+	mini_skull.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mini_skull.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	play_header.add_child(mini_skull)
+
+	var mode_title: Label = Label.new()
+	mode_title.text = "SELECT MODE"
+	HorrorUI.style_title_label(mode_title, 12, Color(0.92, 0.26, 0.26))
+	play_header.add_child(mode_title)
+
+	_full_btn = _make_btn("FULL DUNGEON", Color(0.95, 0.92, 0.88))
+	_full_btn.pressed.connect(_on_full_pressed)
+	_play_view.add_child(_full_btn)
+
+	var rush_btn: Button = _make_btn("RUSH MODE  (1 ROOM)", Color(0.68, 0.96, 0.90))
+	rush_btn.pressed.connect(_on_rush_pressed)
+	_play_view.add_child(rush_btn)
+
+	var boss_btn: Button = _make_btn("BOSS ARENA", Color(1.0, 0.48, 0.44))
+	boss_btn.pressed.connect(_on_boss_debug_pressed)
+	_play_view.add_child(boss_btn)
+
+	var play_back_btn: Button = _make_btn("BACK", Color(0.76, 0.72, 0.72), 18)
+	play_back_btn.pressed.connect(func() -> void:
+		HorrorUI.play_ui_click(self, 0.9)
+		_switch_page("main"))
+	_play_view.add_child(play_back_btn)
+
+	# --- 3) AYARLAR ---
+	_settings_view = VBoxContainer.new()
+	_settings_view.add_theme_constant_override("separation", 6)
+	_settings_view.alignment = BoxContainer.ALIGNMENT_CENTER
+	_settings_view.visible = false
+	stack.add_child(_settings_view)
+
+	var set_title: Label = Label.new()
+	set_title.text = "SETTINGS"
+	set_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	HorrorUI.style_title_label(set_title, 13, Color(0.92, 0.26, 0.26))
+	_settings_view.add_child(set_title)
+
+	var vol_row: HBoxContainer = HBoxContainer.new()
+	vol_row.add_theme_constant_override("separation", 4)
+	_settings_view.add_child(vol_row)
+
+	var vol_lbl: Label = Label.new()
+	vol_lbl.text = "MASTER VOLUME"
+	vol_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vol_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	vol_lbl.add_theme_font_size_override("font_size", 9)
+	vol_lbl.add_theme_color_override("font_color", Color(0.88, 0.84, 0.80))
+	vol_row.add_child(vol_lbl)
+
+	_vol_value_lbl = Label.new()
+	_vol_value_lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	_vol_value_lbl.add_theme_font_size_override("font_size", 9)
+	_vol_value_lbl.add_theme_color_override("font_color", Color(0.94, 0.76, 0.62))
+	vol_row.add_child(_vol_value_lbl)
+
+	_vol_slider = HSlider.new()
+	_vol_slider.min_value = 0.0
+	_vol_slider.max_value = 100.0
+	_vol_slider.step = 5.0
+	_vol_slider.custom_minimum_size = Vector2(150, 12)
+	_vol_slider.value_changed.connect(_on_volume_changed)
+	_settings_view.add_child(_vol_slider)
+
+	_fs_btn = _make_btn("FULLSCREEN: OFF", Color(0.88, 0.84, 0.78))
+	_fs_btn.pressed.connect(_on_fullscreen_pressed)
+	_settings_view.add_child(_fs_btn)
+
+	_settings_back_btn = _make_btn("BACK", Color(0.86, 0.82, 0.78), 20)
+	_settings_back_btn.pressed.connect(func() -> void:
+		HorrorUI.play_ui_click(self, 0.9)
+		_switch_page("main"))
+	_settings_view.add_child(_settings_back_btn)
+
+
+func _make_btn(label_text: String, col: Color, height: int = 21) -> Button:
+	var btn: Button = Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(152, height)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	HorrorUI.style_text_button(btn, 9, col)
+	return btn
+
+
+func _switch_page(target: String) -> void:
+	_page = target
+	_main_view.visible = target == "main"
+	_play_view.visible = target == "play"
+	_settings_view.visible = target == "settings"
+	match target:
+		"main":
+			if _play_btn != null:
+				_play_btn.grab_focus()
+		"play":
+			if _full_btn != null:
+				_full_btn.grab_focus()
+		"settings":
+			var pct: float = HorrorUI.get_master_volume_percent()
+			_vol_slider.set_value_no_signal(pct)
+			_vol_value_lbl.text = "%d%%" % int(roundf(pct))
+			_fs_btn.text = "FULLSCREEN: ON" if HorrorUI.is_fullscreen() else "FULLSCREEN: OFF"
+			if _settings_back_btn != null:
+				_settings_back_btn.grab_focus()
+
+
+func _on_volume_changed(val: float) -> void:
+	HorrorUI.set_master_volume_percent(val)
+	_vol_value_lbl.text = "%d%%" % int(roundf(val))
+
+
+func _on_fullscreen_pressed() -> void:
+	HorrorUI.play_ui_click(self, 1.0)
+	var fs: bool = HorrorUI.toggle_fullscreen()
+	_fs_btn.text = "FULLSCREEN: ON" if fs else "FULLSCREEN: OFF"
+
+
 func _on_full_pressed() -> void:
+	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.FULL
 	get_tree().change_scene_to_file(START_SCENE)
 
 
 func _on_rush_pressed() -> void:
+	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.RUSH
 	get_tree().change_scene_to_file(START_SCENE)
 
 
 func _on_boss_debug_pressed() -> void:
+	HorrorUI.play_ui_click(self, 0.9)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.BOSS_DEBUG
 	get_tree().change_scene_to_file(DUNGEON_SCENE)
 
 
 func _draw_backdrop() -> void:
-	# Arka planda Büyücü ile Overn arasında titreşen çift sarmallı Ruh Bağı şeridi
+	# Arka planda karanlık korku vinyeti + Büyücü ile Overn arasında titreşen Ruh Bağı şeridi
 	if mage_anim == null or warrior_anim == null:
 		return
 	var pa: Vector2 = mage_anim.position + Vector2(18, -4)
 	var pb: Vector2 = warrior_anim.position + Vector2(-18, -4)
 	var pulse: float = 0.72 + 0.28 * sin(_t * 4.0)
-	ChainDrawer.draw_chain(backdrop, ChainDrawer.WIZARD_OVERN_BOND, pa, pb, Color(1.0, 1.0, 1.0, 0.78 * pulse), 26.0, 8.5, 4.5, _t * 3.2)
+	ChainDrawer.draw_chain(backdrop, ChainDrawer.WIZARD_OVERN_BOND, pa, pb, Color(1.0, 0.85, 0.85, 0.72 * pulse), 26.0, 8.5, 4.5, _t * 3.2)

@@ -62,14 +62,6 @@ func _process(delta: float) -> void:
 		_light_overlay.queue_redraw()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var ke: InputEventKey = event as InputEventKey
-		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
-			get_viewport().set_input_as_handled()
-			get_tree().change_scene_to_file(TITLE_SCENE)
-
-
 func get_npc_spawn(npc_id: String) -> Marker2D:
 	return _npc_spawns.get(npc_id, null) as Marker2D
 

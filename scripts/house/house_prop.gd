@@ -118,6 +118,11 @@ func interact(_player: Node) -> void:
 		return
 	if interact_message != "":
 		var hud_node: Node = get_tree().get_first_node_in_group("hud")
+		if hud_node != null and hud_node is HUD:
+			var h: HUD = hud_node as HUD
+			if h.dialogue_ui != null:
+				h.say("ELDER MAGE", interact_message, "wizard", "wizard")
+				return
 		if hud_node != null and hud_node.has_method("show_message"):
 			hud_node.show_message(interact_message, 2.8)
 

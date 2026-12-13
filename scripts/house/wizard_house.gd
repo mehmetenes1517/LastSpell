@@ -54,6 +54,8 @@ const BASEMENT_OX: int = 24
 @onready var player: Player = $World/Player
 @onready var hud: HUD = $HUD
 
+static var _intro_dialogue_played: bool = false
+
 var _stairs_down: HouseStairs
 var _stairs_up: HouseStairs
 var _front_door: HouseStairs
@@ -97,14 +99,24 @@ func _ready() -> void:
 	_fade_rect.color.a = 1.0
 	var tw: Tween = create_tween()
 	tw.tween_property(_fade_rect, "color:a", 0.0, 0.45)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var ke: InputEventKey = event as InputEventKey
-		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
-			get_viewport().set_input_as_handled()
-			get_tree().change_scene_to_file(TITLE_SCENE)
+	if not _intro_dialogue_played and hud != null and hud.dialogue_ui != null:
+		_intro_dialogue_played = true
+		tw.tween_callback(func() -> void:
+			if is_inside_tree() and hud != null and hud.dialogue_ui != null:
+				hud.show_dialogue([
+					{
+						"speaker": "ELDER MAGE",
+						"portrait": "wizard",
+						"voice": "wizard",
+						"text": "My head... That last incantation tore something open. I can still feel him breathing inside my ribs.",
+					},
+					{
+						"speaker": "OVERN",
+						"portrait": "warrior",
+						"voice": "warrior",
+						"text": "You dragged me out of the dark, old man. Descend to the basement rift—and let me carve a path back.",
+					},
+				]))
 
 
 func _tile_center(tx: int, ty: int) -> Vector2:

@@ -22,6 +22,7 @@ var _col: CollisionShape2D
 var _hint: Label
 var _warn_t: float = 0.0
 var _flinch: float = 0.0
+var _greeted: bool = false
 
 
 func _ready() -> void:
@@ -79,6 +80,18 @@ func interact(_player: Node) -> void:
 	var hud_node: Node = get_tree().get_first_node_in_group("hud")
 	if hud_node != null and hud_node is HUD:
 		var h: HUD = hud_node as HUD
+		if not _greeted and h.dialogue_ui != null:
+			_greeted = true
+			h.dialogue_ui.dialogue_finished.connect(func() -> void:
+				if is_instance_valid(self) and not _vanishing and h.merchant_ui != null:
+					h.merchant_ui.open_shop(), CONNECT_ONE_SHOT)
+			h.show_dialogue([{
+				"speaker": "DUNGEON MERCHANT",
+				"portrait": "merchant",
+				"voice": "merchant",
+				"text": "Two souls stitched into one trembling shell... Show me your coin and Hollow remnants.",
+			}])
+			return
 		if h.merchant_ui != null:
 			h.merchant_ui.open_shop()
 
