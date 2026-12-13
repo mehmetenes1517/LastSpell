@@ -22,6 +22,13 @@ const ASSET_PATHS: Dictionary = {
 	],
 }
 
+const CORE_ASSET_PATHS: Dictionary = {
+	"ardor_core": [
+		"res://Assets/Pickups/ardor_core_sheet_96x24.png",
+		"res://Assets/Drops/drop_ardor_core.png",
+	],
+}
+
 static var _tex_cache: Dictionary = {}
 
 @export var kind: Kind = Kind.HOLLOW_SHARD
@@ -71,17 +78,18 @@ static func burst(
 		drop._z = 8.0
 
 
-static func _load_optional_texture(p_kind: Kind) -> Texture2D:
-	if _tex_cache.has(p_kind):
-		return _tex_cache[p_kind] as Texture2D
-	var paths: Array = ASSET_PATHS.get(p_kind, [])
+static func _load_optional_texture(p_kind: Kind, core_id: String = "") -> Texture2D:
+	var cache_key: Variant = ("core:" + core_id) if (p_kind == Kind.BOSS_CORE and CORE_ASSET_PATHS.has(core_id)) else p_kind
+	if _tex_cache.has(cache_key):
+		return _tex_cache[cache_key] as Texture2D
+	var paths: Array = CORE_ASSET_PATHS[core_id] if (p_kind == Kind.BOSS_CORE and CORE_ASSET_PATHS.has(core_id)) else ASSET_PATHS.get(p_kind, [])
 	for p: String in paths:
 		if ResourceLoader.exists(p):
 			var tex: Texture2D = load(p) as Texture2D
 			if tex != null:
-				_tex_cache[p_kind] = tex
+				_tex_cache[cache_key] = tex
 				return tex
-	_tex_cache[p_kind] = null
+	_tex_cache[cache_key] = null
 	return null
 
 
@@ -89,7 +97,7 @@ func _ready() -> void:
 	add_to_group("hollow_drop")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_t = randf() * TAU
-	_tex = _load_optional_texture(kind)
+	_tex = _load_optional_texture(kind, boss_core_id)
 	_player = get_tree().get_first_node_in_group("player") as Player
 
 

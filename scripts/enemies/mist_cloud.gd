@@ -12,7 +12,8 @@ const FPS: float = 6.0
 var radius: float = 28.0
 var lifetime: float = 3.2
 var damage_per_second: int = 1
-var first_tick_delay: float = 0.22
+var spawn_arm_delay: float = 0.30     ## landing grace before the cloud can hurt the player
+var first_tick_delay: float = 0.25
 var tick_interval: float = 0.85
 var target: Player
 
@@ -45,6 +46,10 @@ func _physics_process(delta: float) -> void:
 
 	if target == null or not is_instance_valid(target):
 		target = get_tree().get_first_node_in_group("player") as Player
+	# Grace period after landing so the player can react and step out of the cloud
+	if _age < spawn_arm_delay:
+		queue_redraw()
+		return
 	if target != null and is_instance_valid(target) and not target.is_dead:
 		var hit_pos: Vector2 = _get_exposed_pos()
 		var inside: bool = hit_pos != Vector2.INF
@@ -83,9 +88,11 @@ func _get_exposed_pos() -> Vector2:
 
 
 func _draw() -> void:
-	var fade_in: float = clampf(_age / 0.2, 0.0, 1.0)
+	var fade_in: float = clampf(_age / 0.25, 0.0, 1.0)
 	var fade_out: float = clampf((lifetime - _age) / 0.55, 0.0, 1.0)
-	var base_a: float = 0.72 * fade_in * fade_out
+	# Slightly translucent while arming during the first 0.30s so the safe landing window reads clearly
+	var arm_alpha: float = 0.55 if _age < spawn_arm_delay else 1.0
+	var base_a: float = 0.72 * fade_in * fade_out * arm_alpha
 	for i: int in _clusters.size():
 		var cl: Vector4 = _clusters[i]
 		var f: int = int(floor(_age * FPS + cl.w)) % FRAME_COUNT

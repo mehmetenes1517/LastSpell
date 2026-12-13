@@ -51,6 +51,7 @@ const SCN_RECIPROCANT: PackedScene = preload("res://scenes/enemies/still_recipro
 const SCN_CAJOLER: PackedScene = preload("res://scenes/enemies/smiling_cajoler.tscn")
 const SCN_WITNESS: PackedScene = preload("res://scenes/enemies/still_witness.tscn")
 const SCN_BOSS_UNSEVERED: PackedScene = preload("res://scenes/enemies/unsevered_boss.tscn")
+const SCN_BOSS_ARDOR: PackedScene = preload("res://scenes/enemies/ardor_boss.tscn")
 
 ## Düşman havuzu: [sahne, ağırlık, ilk görüleceği min. etkin derinlik, oda başına en fazla]
 ## Etkin derinlik = odanın başlangıca uzaklığı + (seviye - 1) * 2  -> ileri seviyelerde güçlüler erken çıkar
@@ -830,28 +831,244 @@ func _spawn_checkpoint(pos: Vector2, auto_lit: bool = false) -> void:
 
 
 func _spawn_merchant(pos: Vector2) -> void:
+	_build_merchant_chamber(pos - Vector2(0, 6))
 	var m: DungeonMerchant = DungeonMerchant.new()
 	m.position = pos
 	content.add_child(m)
 
 
+## Merchant's Hollow Alcove (14x10 room, walkable interior ~192x128):
+## Worn rug, flickering pale candles, trade sacks, corner crates, and soft cyan glow.
+func _build_merchant_chamber(c: Vector2) -> void:
+	var decor: _MerchantChamberDecor = _MerchantChamberDecor.new()
+	decor.position = c
+	content.add_child(decor)
+	for v: Vector2 in [Vector2(-74, -40), Vector2(74, -40), Vector2(-74, 42), Vector2(74, 42)]:
+		_spawn_block(TestBlock.Kind.CRATE, c + v, Vector2(14, 14))
+	var dec_pos: Array[Vector2] = [Vector2(-52, -24), Vector2(54, 22), Vector2(-50, 32), Vector2(48, -30)]
+	for i: int in dec_pos.size():
+		var dec: Sprite2D = Sprite2D.new()
+		dec.texture = DECALS_TEX
+		dec.region_enabled = true
+		dec.region_rect = Rect2(float((i % 3) * 32), 0.0, 32.0, 32.0)
+		dec.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dec.position = c + dec_pos[i]
+		dec.z_index = -2
+		dec.modulate = Color(0.82, 0.9, 0.96, 0.6)
+		content.add_child(dec)
+
+
+class _MerchantChamberDecor extends Node2D:
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		z_index = -3
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		# Worn charcoal rug with pale-cyan trim under the merchant
+		draw_rect(Rect2(-46, -22, 92, 52), Color(0.10, 0.11, 0.15, 0.80))
+		draw_rect(Rect2(-46, -22, 92, 52), Color(0.42, 0.78, 0.86, 0.52), false, 1.5)
+		draw_rect(Rect2(-39, -16, 78, 40), Color(0.36, 0.64, 0.74, 0.28), false, 1.0)
+		for i: int in 5:
+			var x: float = -30.0 + float(i) * 15.0
+			draw_line(Vector2(x, -10), Vector2(x + 6.0, 18.0), Color(0.34, 0.6, 0.7, 0.16), 1.0)
+		# Flickering pale candle pools near the four corners + soft cyan haze at center
+		var glow: Texture2D = HouseProp.get_soft_glow_texture()
+		for p: Vector2 in [Vector2(-68, -36), Vector2(68, -36), Vector2(-68, 38), Vector2(68, 38)]:
+			var fl: float = 0.85 + 0.15 * sin(_t * 5.0 + p.x)
+			draw_texture_rect(glow, Rect2(p - Vector2(24, 24), Vector2(48, 48)), false, Color(0.7, 0.9, 1.0, 0.28 * fl))
+			draw_rect(Rect2(p + Vector2(-1, -2), Vector2(2, 4)), Color(0.92, 0.96, 1.0, 0.92))
+		var pulse: float = 0.8 + 0.2 * sin(_t * 1.6)
+		draw_texture_rect(glow, Rect2(Vector2(-56, -38), Vector2(112, 76)), false, Color(0.5, 0.88, 0.98, 0.18 * pulse))
+		# Sacks and glinting coins beside the rug
+		draw_rect(Rect2(-42, 12, 10, 8), Color(0.34, 0.3, 0.26, 0.95))
+		draw_rect(Rect2(-40, 10, 6, 3), Color(0.44, 0.4, 0.34, 0.95))
+		draw_rect(Rect2(34, 13, 9, 7), Color(0.3, 0.28, 0.26, 0.95))
+		for k: Vector2 in [Vector2(26, 5), Vector2(30, 8), Vector2(-26, 9), Vector2(-22, 6)]:
+			draw_rect(Rect2(k, Vector2(2, 2)), Color(0.95, 0.82, 0.38, 0.9))
+
+
 func _build_boss_room(r: DungeonLayout.Room, c: Vector2) -> void:
-	# Boss odasında sığınak/kapak için 4 köşe sütunu
-	for s: Vector2 in [Vector2(-96, -56), Vector2(96, -56), Vector2(-96, 56), Vector2(96, 56)]:
-		_spawn_block(TestBlock.Kind.WALL, c + s, Vector2(16, 24))
+	var boss_scene: PackedScene = _pick_boss_scene()
+	if boss_scene == SCN_BOSS_ARDOR:
+		_build_ardor_arena(c)
+	else:
+		_build_unsevered_arena(c)
 	# Boss'un ardındaki Tüccar odası kapısını boss yenilene kadar mühürle
 	if layout.has_merchant and r.is_connected_to(layout.merchant_pos):
 		_boss_merchant_gate = _create_door_gate(r, layout.merchant_pos, true)
-	var boss: UnseveredBoss = SCN_BOSS_UNSEVERED.instantiate() as UnseveredBoss
+	var boss: Enemy = boss_scene.instantiate() as Enemy
 	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
-	boss.defeated.connect(func() -> void:
+	boss.connect("defeated", func() -> void:
 		_mark_room_cleared(r.grid_pos)
 		if _boss_merchant_gate != null and is_instance_valid(_boss_merchant_gate):
 			_boss_merchant_gate.unlock_and_free(true)
 			_boss_merchant_gate = null
 		game_completed.emit()
 		_spawn_severing_portal(c + Vector2(0, -20)))
+
+
+## Bespoke Weeping Sanctum arena for The Unsevered:
+## - Ruined colonnade of 4 inner sanctum pillars + 4 outer aisle pillars (all casting clean shockwave shadows!)
+## - Cracked moonlit-cyan stone dais, concentric severing seal rings, radial fractures, and corner crates
+func _build_unsevered_arena(c: Vector2) -> void:
+	var decor: _UnseveredArenaDecor = _UnseveredArenaDecor.new()
+	decor.position = c
+	content.add_child(decor)
+
+	# 4 inner sanctum pillars around the weeping statue (prime cover against Shockwaves & Soul Barrage)
+	for s: Vector2 in [Vector2(-82, -50), Vector2(82, -50), Vector2(-82, 50), Vector2(82, 50)]:
+		_spawn_block(TestBlock.Kind.WALL, c + s, Vector2(18, 24))
+
+	# 4 outer nave colonnade pillars (keeps all 4 door approaches completely wide open!)
+	for s: Vector2 in [Vector2(-142, -50), Vector2(142, -50), Vector2(-142, 50), Vector2(142, 50)]:
+		_spawn_block(TestBlock.Kind.WALL, c + s, Vector2(16, 24))
+
+	# Corner crates tucked neatly into the ruined sanctum corners
+	for v: Vector2 in [Vector2(-164, -96), Vector2(164, -96), Vector2(-164, 96), Vector2(164, 96)]:
+		_spawn_block(TestBlock.Kind.CRATE, c + v, Vector2(14, 14))
+
+	# Cold moonlit-slate floor decals around the sanctum nave
+	var decal_offsets: Array[Vector2] = [
+		Vector2(-112, -82), Vector2(112, -82), Vector2(-112, 82), Vector2(112, 82),
+		Vector2(-46, -86), Vector2(46, 86),
+	]
+	for i: int in decal_offsets.size():
+		var dec: Sprite2D = Sprite2D.new()
+		dec.texture = DECALS_TEX
+		dec.region_enabled = true
+		dec.region_rect = Rect2(float((i % 3) * 32), 0.0, 32.0, 32.0)
+		dec.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dec.position = c + decal_offsets[i]
+		dec.z_index = -2
+		dec.modulate = Color(0.74, 0.88, 0.96, 0.72)
+		content.add_child(dec)
+
+
+class _UnseveredArenaDecor extends Node2D:
+	func _ready() -> void:
+		z_index = -3
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		# Moonlit stone sanctum dais beneath the fused weeping statue
+		draw_circle(Vector2(0, 4), 56.0, Color(0.08, 0.14, 0.20, 0.34))
+		draw_circle(Vector2(0, 4), 34.0, Color(0.14, 0.24, 0.32, 0.42))
+		# Concentric pale-cyan severing seal rings
+		draw_arc(Vector2(0, 4), 56.0, 0.0, TAU, 40, Color(0.42, 0.82, 0.92, 0.34), 2.0)
+		draw_arc(Vector2(0, 4), 48.0, 0.0, TAU, 36, Color(0.58, 0.92, 1.0, 0.18), 1.0)
+		draw_arc(Vector2(0, 4), 34.0, 0.0, TAU, 28, Color(0.52, 0.90, 0.98, 0.42), 1.5)
+		# Subtle ruined cathedral floor runner lines along N/S & E/W axes
+		draw_line(Vector2(-150, 4), Vector2(-62, 4), Color(0.40, 0.76, 0.88, 0.18), 2.0)
+		draw_line(Vector2(62, 4), Vector2(150, 4), Color(0.40, 0.76, 0.88, 0.18), 2.0)
+		draw_line(Vector2(0, -104), Vector2(0, -56), Color(0.40, 0.76, 0.88, 0.18), 2.0)
+		draw_line(Vector2(0, 64), Vector2(0, 108), Color(0.40, 0.76, 0.88, 0.18), 2.0)
+		# Radial stone fractures radiating from the cracked statue pedestal toward the 4 inner pillars
+		var cracks: Array = [
+			[Vector2(-24, -12), Vector2(-68, -40)],
+			[Vector2(24, -12), Vector2(68, -40)],
+			[Vector2(-24, 20), Vector2(-68, 44)],
+			[Vector2(24, 20), Vector2(68, 44)],
+		]
+		for cr: Array in cracks:
+			var a: Vector2 = cr[0] as Vector2
+			var b: Vector2 = cr[1] as Vector2
+			var mid: Vector2 = a.lerp(b, 0.5) + Vector2(3.0, -4.0)
+			draw_line(a, mid, Color(0.05, 0.06, 0.09, 0.72), 2.0)
+			draw_line(mid, b, Color(0.05, 0.06, 0.09, 0.58), 1.5)
+			draw_line(a, mid, Color(0.48, 0.90, 1.0, 0.28), 1.0)
+
+
+## Bespoke Hunting Pit arena for The Ardor:
+## - Two mid-arena stone cover barricades built for dodging claws & baiting thrown Hollows into WALL SLAMs
+## - Four outer pillars for Phase 2/3 thorn volley cover (keeping all 4 door lanes wide open)
+## - Floor claw gouges, dried crimson hunting ring, embedded pale thorns, and corner breakables
+func _build_ardor_arena(c: Vector2) -> void:
+	# Floor claw-scarred hunting pit decor (drawn beneath entities, above floor tiles)
+	var decor: _ArdorArenaDecor = _ArdorArenaDecor.new()
+	decor.position = c
+	content.add_child(decor)
+
+	# 2 solid mid-arena cover walls (ideal for blocking claws & triggering WALL SLAM on thrown Hollows)
+	_spawn_block(TestBlock.Kind.WALL, c + Vector2(-86, 0), Vector2(20, 44))
+	_spawn_block(TestBlock.Kind.WALL, c + Vector2(86, 0), Vector2(20, 44))
+
+	# 4 outer corner pillars (wide kiting lanes & thorn cover, far from all 4 doors)
+	for s: Vector2 in [Vector2(-132, -72), Vector2(132, -72), Vector2(-132, 72), Vector2(132, 72)]:
+		_spawn_block(TestBlock.Kind.WALL, c + s, Vector2(16, 24))
+
+	# Corner crates/vases tucked into alcoves (gold + atmosphere, zero obstruction)
+	for v: Vector2 in [Vector2(-162, -96), Vector2(162, -96), Vector2(-162, 96), Vector2(162, 96)]:
+		_spawn_block(TestBlock.Kind.CRATE, c + v, Vector2(14, 14))
+
+	# Grim-dark floor decals (bones/stains/cracks) around the hunting pit
+	var decal_offsets: Array[Vector2] = [
+		Vector2(-52, -62), Vector2(54, -58), Vector2(-56, 62), Vector2(48, 66),
+		Vector2(-118, -16), Vector2(118, 18), Vector2(0, -82), Vector2(0, 82),
+	]
+	for i: int in decal_offsets.size():
+		var dec: Sprite2D = Sprite2D.new()
+		dec.texture = DECALS_TEX
+		dec.region_enabled = true
+		dec.region_rect = Rect2(float((i % 3) * 32), 0.0, 32.0, 32.0)
+		dec.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dec.position = c + decal_offsets[i]
+		dec.z_index = -2
+		dec.modulate = Color(0.95, 0.72, 0.74, 0.78)
+		content.add_child(dec)
+
+
+class _ArdorArenaDecor extends Node2D:
+	func _ready() -> void:
+		z_index = -3
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		# Subtle dark crimson hunting pit ring around the center
+		draw_circle(Vector2.ZERO, 64.0, Color(0.28, 0.05, 0.08, 0.22))
+		draw_arc(Vector2.ZERO, 64.0, 0.0, TAU, 36, Color(0.55, 0.12, 0.16, 0.34), 2.0)
+		draw_arc(Vector2.ZERO, 44.0, 0.0, TAU, 28, Color(0.45, 0.10, 0.14, 0.22), 1.0)
+		# Deep 3-claw gouges scratched into the stone floor (foreshadowing The Ardor's long claws)
+		var gouges: Array = [
+			[Vector2(-38, -28), Vector2(-10, -8)],
+			[Vector2(14, -36), Vector2(42, -14)],
+			[Vector2(-46, 22), Vector2(-18, 42)],
+			[Vector2(18, 28), Vector2(48, 12)],
+			[Vector2(-68, -4), Vector2(-52, 16)],
+			[Vector2(54, -14), Vector2(70, 8)],
+		]
+		for g: Array in gouges:
+			var a: Vector2 = g[0] as Vector2
+			var b: Vector2 = g[1] as Vector2
+			var perp: Vector2 = (b - a).normalized().orthogonal()
+			for k: int in [-1, 0, 1]:
+				var off: Vector2 = perp * float(k) * 3.5
+				draw_line(a + off, b + off, Color(0.06, 0.04, 0.06, 0.65), 1.5)
+				draw_line(a + off + Vector2(0, 1), b + off + Vector2(0, 1), Color(0.62, 0.14, 0.18, 0.42), 1.0)
+		# Embedded pale broken neck-thorns near the barricades & hunting circle
+		var thorns: Array[Vector2] = [
+			Vector2(-62, -32), Vector2(-66, 28), Vector2(62, -26), Vector2(64, 30),
+			Vector2(-26, -54), Vector2(28, 52), Vector2(-108, -42), Vector2(106, 44),
+		]
+		for tp: Vector2 in thorns:
+			draw_line(tp, tp + Vector2(4.0, -5.0), Color(0.86, 0.88, 0.92, 0.72), 1.6)
+			draw_rect(Rect2(tp - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), Color(0.75, 0.16, 0.22, 0.75))
+
+
+func _pick_boss_scene() -> PackedScene:
+	match GameConfig.boss_choice:
+		GameConfig.BossChoice.UNSEVERED:
+			return SCN_BOSS_UNSEVERED
+		GameConfig.BossChoice.ARDOR:
+			return SCN_BOSS_ARDOR
+		_:
+			return SCN_BOSS_ARDOR if randf() < 0.5 else SCN_BOSS_UNSEVERED
 
 
 ## After the final boss: a Severing Portal rises where it stood. The merchant room behind

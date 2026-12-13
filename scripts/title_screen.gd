@@ -120,9 +120,20 @@ func _build_horror_menu() -> void:
 	rush_btn.pressed.connect(_on_rush_pressed)
 	_play_view.add_child(rush_btn)
 
+	var boss_row: HBoxContainer = HBoxContainer.new()
+	boss_row.add_theme_constant_override("separation", 4)
+	boss_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_play_view.add_child(boss_row)
+
 	var boss_btn: Button = _make_btn("BOSS ARENA", Color(1.0, 0.48, 0.44))
+	boss_btn.custom_minimum_size = Vector2(90, 21)
 	boss_btn.pressed.connect(_on_boss_debug_pressed)
-	_play_view.add_child(boss_btn)
+	boss_row.add_child(boss_btn)
+
+	var boss_pick_btn: Button = _make_btn("RANDOM", Color(0.95, 0.78, 0.52))
+	boss_pick_btn.custom_minimum_size = Vector2(58, 21)
+	boss_pick_btn.pressed.connect(_on_boss_pick_pressed.bind(boss_pick_btn))
+	boss_row.add_child(boss_pick_btn)
 
 	var play_back_btn: Button = _make_btn("BACK", Color(0.76, 0.72, 0.72), 18)
 	play_back_btn.pressed.connect(func() -> void:
@@ -224,12 +235,14 @@ func _on_fullscreen_pressed() -> void:
 func _on_full_pressed() -> void:
 	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.FULL
+	GameConfig.boss_choice = GameConfig.BossChoice.RANDOM
 	get_tree().change_scene_to_file(START_SCENE)
 
 
 func _on_rush_pressed() -> void:
 	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.RUSH
+	GameConfig.boss_choice = GameConfig.BossChoice.RANDOM
 	get_tree().change_scene_to_file(START_SCENE)
 
 
@@ -237,6 +250,18 @@ func _on_boss_debug_pressed() -> void:
 	HorrorUI.play_ui_click(self, 0.9)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.BOSS_DEBUG
 	get_tree().change_scene_to_file(DUNGEON_SCENE)
+
+
+func _on_boss_pick_pressed(btn: Button) -> void:
+	HorrorUI.play_ui_click(self, 1.0)
+	var next_idx: int = (int(GameConfig.boss_choice) + 1) % 3
+	GameConfig.boss_choice = next_idx as GameConfig.BossChoice
+	if GameConfig.boss_choice == GameConfig.BossChoice.UNSEVERED:
+		btn.text = "UNSEVERED"
+	elif GameConfig.boss_choice == GameConfig.BossChoice.ARDOR:
+		btn.text = "ARDOR"
+	else:
+		btn.text = "RANDOM"
 
 
 func _draw_backdrop() -> void:

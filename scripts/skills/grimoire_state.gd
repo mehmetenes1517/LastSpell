@@ -12,6 +12,8 @@ signal spell_upgraded(page_id: String, new_level: int)
 signal changed()
 
 const MAX_SPELL_LEVEL: int = 5
+## Gold price multiplier for spell level upgrades (Lv1->2 = 60G, Lv2->3 = 90G, ...)
+const UPGRADE_GOLD_MULT: int = 3
 
 const PAGES: Array[Dictionary] = [
 	{
@@ -279,7 +281,7 @@ func get_upgrade_cost(page_id: String) -> Dictionary:
 	if lvl <= 0 or lvl >= MAX_SPELL_LEVEL:
 		return {}
 	var next_lvl: int = lvl + 1
-	var gold_cost: int = 10 + lvl * 10
+	var gold_cost: int = (10 + lvl * 10) * UPGRADE_GOLD_MULT
 	var shard_cost: int = 1 + lvl
 	var soul_cost: int = (lvl - 2) if next_lvl > 3 else 0
 	return {

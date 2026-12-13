@@ -46,6 +46,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_shop() -> void:
 	if player == null or player.is_dead:
 		return
+	var hud_node: Node = get_tree().get_first_node_in_group("hud")
+	if hud_node != null and hud_node is HUD:
+		var h: HUD = hud_node as HUD
+		if h.dialogue_ui != null:
+			h.dialogue_ui.visible = false
 	is_open = true
 	visible = true
 	get_tree().paused = true

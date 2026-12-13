@@ -51,6 +51,13 @@ var _avoid_dir: Vector2 = Vector2.ZERO
 var _avoid_timer: float = 0.0
 var _avoid_side: float = 1.0
 var _spawn_grace: float = 0.0
+var _grabbed_by: Node2D = null
+var _thrown_vel: Vector2 = Vector2.ZERO
+var _thrown_time: float = 0.0
+var _thrown_by: Node = null
+var _thrown_total: float = 0.7
+var _throw_lift: float = 0.0
+var _saved_mask: int = -1
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var base_sprite_offset: Vector2 = sprite.offset
@@ -78,6 +85,22 @@ func _physics_process(delta: float) -> void:
 	# Önceki karede eklenen savrulmayı çıkar: yoksa yavaşça sönen hızlara (sersemleme,
 	# toparlanma) her karede yeniden eklenip düşman olması gerekenden çok uzağa fırlıyordu.
 	velocity -= _applied_knockback
+	if _grabbed_by != null:
+		if not is_instance_valid(_grabbed_by):
+			_grabbed_by = null
+		else:
+			velocity = Vector2.ZERO
+			_knockback = Vector2.ZERO
+			_applied_knockback = Vector2.ZERO
+			_jitter = 1.1
+			_update_visuals()
+			queue_redraw()
+			return
+	if _thrown_time > 0.0:
+		_process_thrown(delta)
+		_update_visuals()
+		queue_redraw()
+		return
 	if _spawn_grace > 0.0:
 		_spawn_grace = maxf(_spawn_grace - delta, 0.0)
 		velocity = Vector2.ZERO
@@ -141,6 +164,90 @@ func _sprite_modulate() -> Color:
 
 func is_alive() -> bool:
 	return not dead and health > 0
+
+
+func is_grabbed_or_thrown() -> bool:
+	return _grabbed_by != null or _thrown_time > 0.0
+
+
+func set_grabbed(holder: Node2D) -> void:
+	_grabbed_by = holder
+	if holder != null:
+		_thrown_time = 0.0
+		_thrown_vel = Vector2.ZERO
+		velocity = Vector2.ZERO
+		_knockback = Vector2.ZERO
+		_applied_knockback = Vector2.ZERO
+		z_index = 14
+	else:
+		z_index = 0
+		_jitter = 0.0
+
+
+func launch_thrown(vel: Vector2, thrower: Node = null, duration: float = 0.72) -> void:
+	_grabbed_by = null
+	_thrown_vel = vel
+	_thrown_by = thrower
+	_thrown_time = duration
+	_thrown_total = maxf(duration, 0.05)
+	# Only collide with walls/pillars (layer 1) while flying, never with the boss or other Hollows
+	if _saved_mask < 0:
+		_saved_mask = collision_mask
+	collision_mask = 1
+	_knockback = Vector2.ZERO
+	_applied_knockback = Vector2.ZERO
+	z_index = 12
+
+
+func _process_thrown(delta: float) -> void:
+	_thrown_time = maxf(_thrown_time - delta, 0.0)
+	_jitter = 0.4
+	# Visible lob arc: rises then falls over the flight
+	var prog: float = 1.0 - _thrown_time / _thrown_total
+	_throw_lift = 8.0 + sin(prog * PI) * 16.0
+	# Check hit against Player or Frozen Mage during flight
+	if target_ok():
+		var hit_player: bool = global_position.distance_to(_target.global_position) < 15.0
+		var hit_body: bool = _target.has_frozen_mage() and global_position.distance_to(_target.get_frozen_mage_pos()) < 15.0
+		if hit_player or hit_body:
+			var impact_dmg: int = randi_range(2, 3)
+			_target.take_damage(impact_dmg, global_position, not hit_body)
+			if get_parent() != null:
+				HitSparks.spawn(get_parent(), global_position + Vector2(0, -8), Color(1.0, 0.35, 0.38), 10)
+			_end_thrown(Vector2.ZERO, true)
+			return
+	var col: KinematicCollision2D = move_and_collide(_thrown_vel * delta)
+	if col != null:
+		# Slammed into a wall or pillar! (Player dodged behind cover!)
+		var normal: Vector2 = col.get_normal()
+		if get_parent() != null:
+			HitSparks.spawn(get_parent(), global_position + Vector2(0, -8), Color(0.95, 0.88, 0.72), 9)
+			DamageNumber.spawn(get_parent(), global_position + Vector2(0, -18), "WALL SLAM!", Color(1.0, 0.85, 0.42), 8)
+		Sfx.play_at(self, global_position, DEFAULT_SFX_HIT, -1.0, 0.06, 0.72)
+		var cam: GameCamera = GameCamera.get_current(self)
+		if cam != null:
+			cam.add_trauma(0.32)
+		_end_thrown(normal * 95.0, true)
+		if not dead:
+			take_skill_damage(2, normal * 85.0, "wall_slam", _thrown_by)
+		return
+	if _thrown_time <= 0.0:
+		_end_thrown(Vector2.ZERO, false)
+
+
+func _end_thrown(bounce: Vector2, triggered_impact: bool) -> void:
+	_thrown_time = 0.0
+	_thrown_vel = Vector2.ZERO
+	_jitter = 0.0
+	_throw_lift = 0.0
+	z_index = 0
+	if _saved_mask >= 0:
+		collision_mask = _saved_mask
+		_saved_mask = -1
+	_knockback = bounce
+	_spawn_grace = 0.45 if triggered_impact else 0.12
+	if triggered_impact and has_method("_burst") and not dead:
+		call("_burst")
 
 
 ## Ruh bağı (SoulTether) çizgisinin bağlanacağı gövde merkezi
@@ -281,7 +388,7 @@ func _update_visuals() -> void:
 		sprite.play(anim)
 	var bob: float = sin(_bob_t) * 1.5 if hovers else 0.0
 	var jitter: Vector2 = Vector2(randf_range(-_jitter, _jitter), randf_range(-_jitter, _jitter) * 0.5) if _jitter > 0.0 else Vector2.ZERO
-	sprite.position = Vector2(0, bob) + jitter
+	sprite.position = Vector2(0, bob - _throw_lift) + jitter
 	sprite.modulate = Color(3.0, 3.0, 3.0) if _flash > 0.0 else _sprite_modulate()
 
 
@@ -412,6 +519,15 @@ func _reset() -> void:
 	health = max_health
 	_knockback = Vector2.ZERO
 	_applied_knockback = Vector2.ZERO
+	_grabbed_by = null
+	_thrown_vel = Vector2.ZERO
+	_thrown_time = 0.0
+	_thrown_by = null
+	_throw_lift = 0.0
+	if _saved_mask >= 0:
+		collision_mask = _saved_mask
+		_saved_mask = -1
+	z_index = 0
 	velocity = Vector2.ZERO
 	_jitter = 0.0
 	global_position = home

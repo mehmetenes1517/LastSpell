@@ -347,7 +347,9 @@ func close_dialogue() -> void:
 
 	if _slide_tween != null:
 		_slide_tween.kill()
-	_slide_tween = create_tween()
+	# The merchant opens its shop (pausing the tree) right as this closes: the fade must keep
+	# running while paused, otherwise the dialogue bar stays stuck on screen behind the shop.
+	_slide_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_slide_tween.tween_property(_bar_container, "modulate:a", 0.0, 0.11)
 	_slide_tween.tween_callback(func() -> void:
 		if not is_open:
