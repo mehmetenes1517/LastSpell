@@ -86,7 +86,7 @@ func _ready() -> void:
 		GameConfig.house_spawn_at_door = false
 		start_pos = Vector2(144, 92)
 		if _front_door != null:
-			_front_door.start_cooldown(0.85)
+			_front_door.start_cooldown(0.9, true)
 	player.global_position = start_pos
 	player.respawn_point = start_pos
 	player.facing = Vector2.DOWN

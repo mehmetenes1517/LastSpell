@@ -13,6 +13,7 @@ const PORTRAITS: Dictionary = {
 	"warrior": preload("res://Assets/Portraits/portrait_warrior.png"),
 	"overn": preload("res://Assets/Portraits/portrait_warrior.png"),
 	"merchant": preload("res://Assets/Portraits/portrait_merchant.png"),
+	"town_merchant": preload("res://Assets/Portraits/portrait_town_merchant.png"),
 	"villager": preload("res://Assets/Portraits/portrait_villager.png"),
 	"elder": preload("res://Assets/Portraits/portrait_villager.png"),
 }
@@ -23,6 +24,7 @@ const VOICE_BLIPS: Dictionary = {
 	"warrior": preload("res://Assets/SFX/Dialogue/blip_warrior.wav"),
 	"overn": preload("res://Assets/SFX/Dialogue/blip_warrior.wav"),
 	"merchant": preload("res://Assets/SFX/Dialogue/blip_merchant.wav"),
+	"town_merchant": preload("res://Assets/SFX/Dialogue/blip_merchant.wav"),
 	"villager": preload("res://Assets/SFX/Dialogue/blip_default.wav"),
 	"default": preload("res://Assets/SFX/Dialogue/blip_default.wav"),
 }
@@ -33,16 +35,19 @@ const SPEAKER_THEMES: Dictionary = {
 	"warrior": {"name": Color(1.0, 0.44, 0.38), "border": Color(0.76, 0.28, 0.26)},
 	"overn": {"name": Color(1.0, 0.44, 0.38), "border": Color(0.76, 0.28, 0.26)},
 	"merchant": {"name": Color(0.56, 0.96, 0.92), "border": Color(0.38, 0.68, 0.68)},
+	"town_merchant": {"name": Color(0.98, 0.80, 0.42), "border": Color(0.74, 0.52, 0.26)},
 	"villager": {"name": Color(0.95, 0.80, 0.48), "border": Color(0.68, 0.54, 0.32)},
 	"default": {"name": Color(0.92, 0.84, 0.62), "border": Color(0.56, 0.48, 0.34)},
 }
 
 const FONT_MAIN: Font = preload("res://Assets/Font/Evil Empire.otf")
 const DEFAULT_CHARS_PER_SEC: float = 34.0
+const DEFAULT_WALK_AWAY_DIST: float = 56.0
 
 var player: Player
 var skill_bar_ref: Control = null
 var is_open: bool = false
+var was_dismissed: bool = false
 
 var _lines: Array[Dictionary] = []
 var _line_index: int = 0
@@ -53,7 +58,10 @@ var _pause_timer: float = 0.0
 var _chars_per_sec: float = DEFAULT_CHARS_PER_SEC
 var _typing: bool = false
 var _open_guard: float = 0.0
-var _prev_controls_locked: bool = false
+var _close_guard: float = 0.0
+var _has_anchor: bool = false
+var _anchor_pos: Vector2 = Vector2.ZERO
+var _walk_away_dist: float = DEFAULT_WALK_AWAY_DIST
 var _prev_skill_bar_visible: bool = true
 var _voice_key: String = "default"
 var _voice_pitch: float = 1.0
@@ -137,7 +145,7 @@ func _build_layout() -> void:
 	_bar_container.offset_right = -18.0
 	_bar_container.offset_top = -78.0
 	_bar_container.offset_bottom = -8.0
-	_bar_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	_bar_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar_container)
 
 	var row: HBoxContainer = HBoxContainer.new()
@@ -292,6 +300,10 @@ func _make_gothic_box(bg: Color, border: Color) -> StyleBoxFlat:
 	return sb
 
 
+func blocks_interact() -> bool:
+	return is_open or _close_guard > 0.0
+
+
 ## Diyalog dizisini başlatır.
 ## Her öğe: {"speaker": String, "text": String, "portrait": String|Texture2D, "voice": String, "name_color": Color, "speed": float}
 func start_dialogue(lines: Array) -> void:
@@ -308,13 +320,17 @@ func start_dialogue(lines: Array) -> void:
 		return
 
 	if not is_open:
-		if player != null and is_instance_valid(player):
-			_prev_controls_locked = player.controls_locked
-			player.controls_locked = true
-			player.velocity = Vector2.ZERO
 		if skill_bar_ref != null and is_instance_valid(skill_bar_ref):
 			_prev_skill_bar_visible = skill_bar_ref.visible
 			skill_bar_ref.visible = false
+
+	was_dismissed = false
+	_walk_away_dist = float(_lines[0].get("walk_away_dist", DEFAULT_WALK_AWAY_DIST))
+	if player != null and is_instance_valid(player) and _walk_away_dist > 0.0:
+		_has_anchor = true
+		_anchor_pos = player.global_position
+	else:
+		_has_anchor = false
 
 	is_open = true
 	visible = true
@@ -335,13 +351,14 @@ func start_dialogue(lines: Array) -> void:
 	_slide_tween.tween_property(_bar_container, "offset_bottom", -8.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func close_dialogue() -> void:
+func close_dialogue(dismissed: bool = false) -> void:
 	if not is_open:
 		return
 	is_open = false
+	was_dismissed = dismissed
 	_typing = false
-	if player != null and is_instance_valid(player):
-		player.controls_locked = _prev_controls_locked
+	_has_anchor = false
+	_close_guard = 0.15
 	if skill_bar_ref != null and is_instance_valid(skill_bar_ref):
 		skill_bar_ref.visible = _prev_skill_bar_visible
 
@@ -389,7 +406,7 @@ func _show_line(index: int) -> void:
 	# Konuşmacı renk teması
 	var theme: Dictionary = SPEAKER_THEMES.get(theme_key, SPEAKER_THEMES["default"]) as Dictionary
 	var name_col: Color = item.get("name_color", theme["name"]) as Color
-	var border_col: Color = theme["border"] as Color
+	var border_col: Color = item.get("border_color", theme["border"]) as Color
 	_portrait_style.border_color = border_col
 	_text_style.border_color = border_col
 	_divider.color = Color(border_col.r, border_col.g, border_col.b, 0.45)
@@ -418,10 +435,18 @@ func _show_line(index: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _close_guard > 0.0:
+		_close_guard = maxf(_close_guard - delta, 0.0)
 	if not is_open:
 		return
 	_open_guard = maxf(_open_guard - delta, 0.0)
 	_prompt_t += delta
+
+	# Oyuncu yürüyerek uzaklaşınca diyalog kendiliğinden kapanır
+	if _has_anchor and _walk_away_dist > 0.0 and player != null and is_instance_valid(player):
+		if player.global_position.distance_to(_anchor_pos) > _walk_away_dist:
+			close_dialogue(true)
+			return
 
 	# Portre konuşma zıplaması yumuşakça sıfırlanır
 	if _talk_bounce > 0.0:
@@ -503,15 +528,16 @@ func _input(event: InputEvent) -> void:
 		if kev.pressed and not kev.echo:
 			if kev.keycode == KEY_ESCAPE:
 				get_viewport().set_input_as_handled()
-				close_dialogue()
+				close_dialogue(true)
 				return
-			if kev.keycode == KEY_E or kev.keycode == KEY_SPACE or kev.keycode == KEY_ENTER or kev.keycode == KEY_KP_ENTER:
+			if kev.keycode == KEY_E or kev.keycode == KEY_ENTER or kev.keycode == KEY_KP_ENTER:
 				get_viewport().set_input_as_handled()
 				_advance_or_skip()
 				return
 	elif event is InputEventMouseButton:
 		var mev: InputEventMouseButton = event as InputEventMouseButton
 		if mev.pressed and mev.button_index == MOUSE_BUTTON_LEFT:
-			get_viewport().set_input_as_handled()
-			_advance_or_skip()
-			return
+			if _bar_container != null and _bar_container.get_global_rect().has_point(mev.position):
+				get_viewport().set_input_as_handled()
+				_advance_or_skip()
+				return

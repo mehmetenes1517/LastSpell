@@ -8,6 +8,8 @@ extends Node2D
 ## Lights for streetlamps and building windows are generated automatically from painted tiles!
 
 const TITLE_SCENE: String = "res://scenes/title_screen.tscn"
+const KANZI_POS: Vector2 = Vector2(304.0, 140.0)
+const TOWN_MERCHANT_POS: Vector2 = Vector2(560.0, 296.0)
 const WARM_LAMP: Color = Color(1.0, 0.72, 0.30, 0.44)
 const WARM_WIN: Color = Color(1.0, 0.76, 0.36, 0.36)
 const FORGE_WIN: Color = Color(1.0, 0.54, 0.20, 0.40)
@@ -35,11 +37,22 @@ func _ready() -> void:
 	_index_npc_markers()
 	_connect_building_doors()
 	_build_tile_lights()
+	_spawn_kanzi()
+	_spawn_town_merchant()
 
-	if hud != null and hud.minimap != null:
-		hud.minimap.visible = false
+	# Evden köye çıkarken ileri (W) basılı tutulduğunda kapıya yanlışlıkla geri girmesin
+	var wiz_door: Node = get_node_or_null("World/Doors/WizardCottageDoor")
+	if wiz_door != null and wiz_door.has_method("start_cooldown"):
+		wiz_door.call("start_cooldown", 0.9, true)
+
+	if hud != null:
+		if hud.minimap != null:
+			hud.minimap.visible = false
+		if hud.skill_bar != null:
+			hud.skill_bar.visible = false
 
 	if player != null:
+		player.peaceful_zone = true
 		player.respawn_point = player.global_position
 		player.facing = Vector2.DOWN
 		player.reset_physics_interpolation()
@@ -60,6 +73,26 @@ func _process(delta: float) -> void:
 	if _light_overlay != null and not _lights.is_empty():
 		_light_t += delta
 		_light_overlay.queue_redraw()
+
+
+func _spawn_kanzi() -> void:
+	var world: Node = get_node_or_null("World")
+	if world == null:
+		return
+	var kanzi: KanziNpc = KanziNpc.new()
+	kanzi.name = "Kanzi"
+	kanzi.position = KANZI_POS
+	world.add_child(kanzi)
+
+
+func _spawn_town_merchant() -> void:
+	var world: Node = get_node_or_null("World")
+	if world == null:
+		return
+	var merchant: TownMerchant = TownMerchant.new()
+	merchant.name = "TownMerchant"
+	merchant.position = TOWN_MERCHANT_POS
+	world.add_child(merchant)
 
 
 func get_npc_spawn(npc_id: String) -> Marker2D:

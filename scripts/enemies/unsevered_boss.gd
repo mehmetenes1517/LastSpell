@@ -288,17 +288,25 @@ func _summon_hollows(requested: int = 2) -> void:
 	var to_spawn: int = mini(requested, max_active_summons - _summons.size())
 	if to_spawn <= 0:
 		return
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
 	for i: int in to_spawn:
 		var angle: float = TAU * float(i) / float(maxi(to_spawn, 1)) + randf_range(-0.35, 0.35)
-		var offset: Vector2 = Vector2.from_angle(angle) * randf_range(50.0, 74.0)
+		var target_p: Vector2 = global_position + Vector2.from_angle(angle) * randf_range(50.0, 74.0)
+		if space != null:
+			var q_ray: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(global_position + Vector2(0, -8), target_p + Vector2(0, -8), 1)
+			var hit: Dictionary = space.intersect_ray(q_ray)
+			if not hit.is_empty():
+				var hp: Vector2 = hit.get("position") as Vector2
+				target_p = global_position.lerp(hp + Vector2(0, 8), 0.65)
 		var scene: PackedScene = PALE_SCENE
 		if phase >= 2 and i == 1:
 			scene = WOE_SCENE
 		elif phase >= 2 and i == 2:
 			scene = CAJOLER_SCENE
 		var mob: Enemy = scene.instantiate() as Enemy
-		mob.position = position + offset
+		mob.global_position = target_p
 		get_parent().add_child(mob)
+		mob.reset_physics_interpolation()
 		_summons.append(mob)
 		CascadePopFx.spawn(get_parent(), mob.global_position + Vector2(0, -10), false, 0.85)
 	var cam: GameCamera = GameCamera.get_current(self)

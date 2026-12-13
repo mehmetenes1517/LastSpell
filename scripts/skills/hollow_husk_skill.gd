@@ -18,7 +18,9 @@ func _on_setup() -> void:
 func can_activate() -> bool:
 	if not super.can_activate():
 		return false
-	return owner_player.get_stamina() >= stamina_cost
+	if owner_player.has_enemies_nearby() and owner_player.get_stamina() < stamina_cost:
+		return false
+	return true
 
 
 func _execute() -> bool:

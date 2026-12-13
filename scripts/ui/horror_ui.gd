@@ -171,6 +171,23 @@ static func set_music_volume_percent(pct: float) -> void:
 	set_bus_volume_percent("Music", pct)
 
 
+static func is_music_muted() -> bool:
+	var idx: int = _bus_idx("Music")
+	return AudioServer.is_bus_mute(idx) or AudioServer.get_bus_volume_db(idx) <= -40.0
+
+
+static func toggle_music_mute() -> bool:
+	var idx: int = _bus_idx("Music")
+	var now_muted: bool = not is_music_muted()
+	if now_muted:
+		AudioServer.set_bus_mute(idx, true)
+	else:
+		AudioServer.set_bus_mute(idx, false)
+		if AudioServer.get_bus_volume_db(idx) <= -40.0:
+			AudioServer.set_bus_volume_db(idx, linear_to_db(0.75))
+	return now_muted
+
+
 static func _make_slider_grabber(fill_col: Color, rim_col: Color) -> ImageTexture:
 	var img: Image = Image.create(7, 11, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))

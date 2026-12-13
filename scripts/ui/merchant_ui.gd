@@ -8,6 +8,7 @@ const PANEL_TEX: Texture2D = preload("res://Assets/HUD/merchant_shop_panel_192x1
 var player: Player
 var is_open: bool = false
 
+var _title_label: Label
 var _wallet_label: Label
 var _cores_label: Label
 var _list_box: VBoxContainer
@@ -43,9 +44,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-func open_shop() -> void:
+func open_shop(shop_title: String = "DUNGEON MERCHANT") -> void:
 	if player == null or player.is_dead:
 		return
+	if _title_label != null:
+		_title_label.text = shop_title
 	var hud_node: Node = get_tree().get_first_node_in_group("hud")
 	if hud_node != null and hud_node is HUD:
 		var h: HUD = hud_node as HUD
@@ -113,12 +116,12 @@ func _build_layout() -> void:
 	var header: HBoxContainer = HBoxContainer.new()
 	root_v.add_child(header)
 
-	var title: Label = Label.new()
-	title.text = "DUNGEON MERCHANT"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 11)
-	title.add_theme_color_override("font_color", Color(0.68, 0.96, 0.98))
-	header.add_child(title)
+	_title_label = Label.new()
+	_title_label.text = "DUNGEON MERCHANT"
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.add_theme_font_size_override("font_size", 11)
+	_title_label.add_theme_color_override("font_color", Color(0.68, 0.96, 0.98))
+	header.add_child(_title_label)
 
 	var close_btn: Button = Button.new()
 	close_btn.text = "Close [ESC]"

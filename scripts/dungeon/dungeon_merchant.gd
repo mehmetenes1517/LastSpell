@@ -83,7 +83,7 @@ func interact(_player: Node) -> void:
 		if not _greeted and h.dialogue_ui != null:
 			_greeted = true
 			h.dialogue_ui.dialogue_finished.connect(func() -> void:
-				if is_instance_valid(self) and not _vanishing and h.merchant_ui != null:
+				if is_instance_valid(self) and not _vanishing and not h.dialogue_ui.was_dismissed and h.merchant_ui != null:
 					h.merchant_ui.open_shop(), CONNECT_ONE_SHOT)
 			h.show_dialogue([{
 				"speaker": "DUNGEON MERCHANT",

@@ -1,22 +1,6 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://mka1nor8gi6a"]
 
-[ext_resource type="Texture2D" path="res://Assets/Animations/unsevered_boss_sheet.png" id="1_tex"]
-
-[sub_resource type="AtlasTexture" id="Atlas_idle_0"]
-atlas = ExtResource("1_tex")
-region = Rect2(0, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="Atlas_idle_1"]
-atlas = ExtResource("1_tex")
-region = Rect2(64, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="Atlas_idle_2"]
-atlas = ExtResource("1_tex")
-region = Rect2(128, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="Atlas_idle_3"]
-atlas = ExtResource("1_tex")
-region = Rect2(192, 0, 64, 64)
+[ext_resource type="Texture2D" uid="uid://btwy5vv5l042m" path="res://Assets/Animations/unsevered_boss_sheet.png" id="1_tex"]
 
 [sub_resource type="AtlasTexture" id="Atlas_death_0"]
 atlas = ExtResource("1_tex")
@@ -34,6 +18,22 @@ region = Rect2(128, 64, 64, 64)
 atlas = ExtResource("1_tex")
 region = Rect2(192, 64, 64, 64)
 
+[sub_resource type="AtlasTexture" id="Atlas_idle_0"]
+atlas = ExtResource("1_tex")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="Atlas_idle_1"]
+atlas = ExtResource("1_tex")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="Atlas_idle_2"]
+atlas = ExtResource("1_tex")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="Atlas_idle_3"]
+atlas = ExtResource("1_tex")
+region = Rect2(192, 0, 64, 64)
+
 [resource]
 animations = [{
 "frames": [{
@@ -49,7 +49,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("Atlas_death_3")
 }],
-"loop": false,
+"loop": 0,
 "name": &"death",
 "speed": 6.0
 }, {
@@ -66,7 +66,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("Atlas_idle_3")
 }],
-"loop": true,
+"loop": 1,
 "name": &"idle",
 "speed": 5.0
 }]

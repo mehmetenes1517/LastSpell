@@ -152,7 +152,7 @@ func _draw() -> void:
 			corr_ratio = clampf(p.darkness / maxf(p.darkness_max, 1.0), 0.0, 1.0)
 	if tension > 0.0:
 		var lim_col: Color = Color(0.7, 0.45, 1.0, 0.35 * tension).lerp(Color(1.0, 0.2, 0.25, 0.55 * tension), corr_ratio)
-		draw_arc(Vector2.ZERO, max_range, 0.0, TAU, 96, lim_col, 1.0)
+		draw_arc(Vector2(0, -14), max_range + 24.0, 0.0, TAU, 96, lim_col, 1.0)
 	# Ruh bağı: %50+ Yozlaşmada alevli kızıl-mor şeride döner!
 	if link_target == null or not is_instance_valid(link_target):
 		return

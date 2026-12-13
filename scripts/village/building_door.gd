@@ -15,6 +15,9 @@ signal door_entered(target_scene: String, spawn_at_house_door: bool)
 @export var sets_house_spawn_at_door: bool = false
 @export_multiline var locked_message: String = "Locked."
 
+var _cooldown: float = 0.0
+var _wait_up_release: bool = false
+
 
 func _ready() -> void:
 	queue_redraw()
@@ -27,15 +30,39 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 
 
+func start_cooldown(sec: float = 0.85, require_up_release: bool = false) -> void:
+	_cooldown = maxf(_cooldown, sec)
+	if require_up_release:
+		_wait_up_release = true
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
+	if _cooldown > 0.0:
+		_cooldown = maxf(_cooldown - delta, 0.0)
+	if _wait_up_release:
+		if not Input.is_action_pressed("move_up"):
+			_wait_up_release = false
+		return
+	if enter_on_touch and target_scene != "" and _cooldown <= 0.0 and Input.is_action_just_pressed("move_up"):
+		for body: Node2D in get_overlapping_bodies():
+			if body != null and body.is_in_group("player"):
+				door_entered.emit(target_scene, sets_house_spawn_at_door)
+				return
+
+
 func _on_body_entered(body: Node2D) -> void:
 	if Engine.is_editor_hint() or not enter_on_touch or target_scene == "":
+		return
+	if _cooldown > 0.0 or _wait_up_release:
 		return
 	if body != null and body.is_in_group("player"):
 		door_entered.emit(target_scene, sets_house_spawn_at_door)
 
 
 func interact(p: Node) -> void:
-	if Engine.is_editor_hint():
+	if Engine.is_editor_hint() or _cooldown > 0.0:
 		return
 	if target_scene != "":
 		door_entered.emit(target_scene, sets_house_spawn_at_door)
