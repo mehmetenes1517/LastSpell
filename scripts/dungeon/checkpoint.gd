@@ -6,6 +6,7 @@ extends StaticBody2D
 signal lit(checkpoint: Checkpoint)
 
 const FRAMES: SpriteFrames = preload("res://Assets/Animations/checkpoint_frames.tres")
+const SFX_IGNITE: AudioStream = preload("res://Assets/SFX/Spell/MainSpell/Firebuff 1.wav")
 const FEET_OFFSET: float = -19.0   ## 24x40 karede ayaklar alt kenardan 1 px yukarıda
 
 @export var spawn_offset: Vector2 = Vector2(0, 18)
@@ -47,6 +48,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_flare = maxf(_flare - delta, 0.0)
+	if not is_lit:
+		var p: Player = get_tree().get_first_node_in_group("player") as Player
+		if p != null and is_instance_valid(p) and not p.is_dead and _is_player_in_my_room(p):
+			ignite_for(p)
 	if _sprite != null and is_lit and not _sprite.animation == &"ignite":
 		# Aktif olmayan eski noktalar biraz sönük
 		var target: Color = Color.WHITE if is_active else Color(0.72, 0.8, 0.9)
@@ -55,24 +60,48 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Her kontrol noktası yalnızca bir kez yakılabilir.
+func _is_player_in_my_room(p: Player) -> bool:
+	var d: Dungeon = get_tree().get_first_node_in_group("dungeon") as Dungeon
+	if d != null and d.layout != null:
+		var my_cell: Vector2i = d.world_to_cell(global_position)
+		if d.world_to_cell(p.global_position) != my_cell:
+			return false
+		var r: DungeonLayout.Room = d.layout.get_room(my_cell)
+		if r != null:
+			var room_px: Rect2 = Rect2(
+				Vector2(r.rect.position * Dungeon.TILE),
+				Vector2(r.rect.size * Dungeon.TILE)
+			)
+			return room_px.has_point(p.global_position)
+		return true
+	return global_position.distance_to(p.global_position) <= 110.0
+
+
+## Her kontrol noktası yalnızca bir kez yakılabilir (odaya girince otomatik veya E ile).
 func interact(player: Node) -> void:
 	var p: Player = player as Player
-	if p == null:
-		return
-	if is_lit:
+	if p != null:
+		ignite_for(p)
+
+
+func ignite_for(p: Player) -> void:
+	if p == null or is_lit:
 		return
 	is_lit = true
-	_flare = 0.6
+	_flare = 0.65
 	_sprite.play("ignite")
 	for c: Node in get_tree().get_nodes_in_group("checkpoint"):
 		if c is Checkpoint:
 			(c as Checkpoint).is_active = (c == self)
 	p.set_checkpoint(global_position + spawn_offset)
+	Sfx.play_at(self, global_position, SFX_IGNITE, -4.0, 0.05, 1.1)
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), global_position + Vector2(0, -18), Color(0.50, 0.92, 1.0), 10)
+		DamageNumber.spawn(get_parent(), global_position + Vector2(0, -24), "CHECKPOINT", Color(0.58, 0.96, 1.0), 8)
 	lit.emit(self)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
-		cam.add_trauma(0.35)
+		cam.add_trauma(0.30)
 
 
 func _on_animation_finished() -> void:
