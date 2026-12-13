@@ -90,6 +90,7 @@ func _execute() -> bool:
 	_travelled = 0.0
 	_throw_hit_ids.clear()
 	owner_player.play_attack_animation()
+	owner_player.play_sword_attack_sfx(1.12, -3.0)
 	var cam: GameCamera = GameCamera.get_current(owner_player)
 	if cam != null:
 		cam.add_trauma(0.2)
@@ -137,12 +138,15 @@ func _step_flying(delta: float) -> void:
 	var wall_hit: Dictionary = space.intersect_ray(wall_q)
 	if not wall_hit.is_empty():
 		var hit_point: Vector2 = wall_hit.get("position") as Vector2
-		_damage_enemies_along(blade_pos, hit_point, throw_damage, "blade_bound_throw", true, false)
+		if _damage_enemies_along(blade_pos, hit_point, throw_damage, "blade_bound_throw", true, false) > 0:
+			owner_player.play_sword_hit_sfx(1.08, -2.5)
 		blade_pos = hit_point - blade_dir * 8.0
+		owner_player.play_sword_blocked_sfx(-4.0, 0.92)
 		_enter_embedded()
 		return
 
-	_damage_enemies_along(blade_pos, next_pos, throw_damage, "blade_bound_throw", true, false)
+	if _damage_enemies_along(blade_pos, next_pos, throw_damage, "blade_bound_throw", true, false) > 0:
+		owner_player.play_sword_hit_sfx(1.08, -2.5)
 	blade_pos = next_pos
 	_travelled += step
 	if _travelled >= max_throw_distance:
@@ -171,8 +175,11 @@ func _perform_zip() -> void:
 	owner_player.perform_zip_to(target_feet)
 	# Arkasına geçince yüzünü geriye çevirebilmesi için kargı yönünde saldırı oynat
 	owner_player.play_attack_animation()
+	owner_player.play_sword_attack_sfx(0.88, -2.5)
 
 	var hit_count: int = _damage_enemies_along(start_pos + Vector2(0, -8), blade_pos, zip_damage, "blade_bound", false, true)
+	if hit_count > 0:
+		owner_player.play_sword_hit_sfx(0.92, -1.5)
 
 	var cam: GameCamera = GameCamera.get_current(owner_player)
 	if cam != null:

@@ -93,6 +93,75 @@ signal soul_orb_blocked(reason: String)
 const SFX_RIPOUT: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
 const SFX_YANK: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
 
+## Savaşçı (Overn) kılıç sesleri
+const SFX_SWORD_ATTACK: Array[AudioStream] = [
+	preload("res://Assets/SFX/SwordSounds/Sword Attack 1.wav"),
+	preload("res://Assets/SFX/SwordSounds/Sword Attack 2.wav"),
+	preload("res://Assets/SFX/SwordSounds/Sword Attack 3.wav"),
+]
+const SFX_SWORD_HIT: Array[AudioStream] = [
+	preload("res://Assets/SFX/SwordSounds/Sword Impact Hit 1.wav"),
+	preload("res://Assets/SFX/SwordSounds/Sword Impact Hit 2.wav"),
+	preload("res://Assets/SFX/SwordSounds/Sword Impact Hit 3.wav"),
+]
+const SFX_SWORD_BLOCKED: Array[AudioStream] = [
+	preload("res://Assets/SFX/SwordSounds/Sword Blocked 1.wav"),
+	preload("res://Assets/SFX/SwordSounds/Sword Blocked 2.wav"),
+	preload("res://Assets/SFX/SwordSounds/Sword Blocked 3.wav"),
+]
+
+## Adım sesleri (zemin: stone / wood / dirt). Zincirli (Chain) dosyalar eklenirse Savaşçı onları otomatik kullanır.
+const SFX_FOOTSTEPS: Dictionary = {
+	"stone": {
+		"walk": [
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Walk 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Walk 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Walk 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Walk 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Walk 5.wav"),
+		],
+		"run": [
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Run 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Run 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Run 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Run 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Stone/Stone Run 5.wav"),
+		],
+	},
+	"wood": {
+		"walk": [
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Walk 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Walk 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Walk 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Walk 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Walk 5.wav"),
+		],
+		"run": [
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Run 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Run 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Run 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Run 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Wood/Wood Run 5.wav"),
+		],
+	},
+	"dirt": {
+		"walk": [
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Walk 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Walk 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Walk 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Walk 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Walk 5.wav"),
+		],
+		"run": [
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 1.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 2.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 3.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 4.wav"),
+			preload("res://Assets/SFX/Footsteps/Dirt/Dirt Run 5.wav"),
+		],
+	},
+}
+
 ## Karakterlerin karanlık zindan zemininde net okunması için temiz parlaklık yükseltici (atlas taşması yok)
 const RIM_SHADER_CODE: String = """
 shader_type canvas_item;
@@ -192,6 +261,9 @@ var _dash_timer: float = 0.0
 var _dash_cd: float = 0.0
 var _dash_dir: Vector2 = Vector2.DOWN
 var _fx_timer: float = 0.0
+var _footstep_timer: float = 0.0
+var _melee_blocked_this_swing: bool = false
+var _chain_footsteps: Dictionary = {}   ## opsiyonel Chain adım sesleri (varsa yüklenir)
 var _last_stamina_emit: float = -1.0
 
 
@@ -215,6 +287,28 @@ func _ready() -> void:
 	_setup_contrast_rims()
 	if ResourceLoader.exists("res://Assets/Animations/wizard_orb_sheet_64x16.png"):
 		_orb_sheet = load("res://Assets/Animations/wizard_orb_sheet_64x16.png") as Texture2D
+	_load_optional_chain_footsteps()
+
+
+func _load_optional_chain_footsteps() -> void:
+	var dirs: Dictionary = {"stone": "Stone", "wood": "Wood", "dirt": "Dirt"}
+	for surf: String in dirs:
+		var folder: String = dirs[surf]
+		var walk_arr: Array[AudioStream] = []
+		var run_arr: Array[AudioStream] = []
+		for i: int in range(1, 6):
+			var wp: String = "res://Assets/SFX/Footsteps/%s/%s Chain Walk %d.wav" % [folder, folder, i]
+			if ResourceLoader.exists(wp):
+				var ws: AudioStream = load(wp) as AudioStream
+				if ws != null:
+					walk_arr.append(ws)
+			var rp: String = "res://Assets/SFX/Footsteps/%s/%s Chain Run %d.wav" % [folder, folder, i]
+			if ResourceLoader.exists(rp):
+				var rs: AudioStream = load(rp) as AudioStream
+				if rs != null:
+					run_arr.append(rs)
+		if not walk_arr.is_empty() or not run_arr.is_empty():
+			_chain_footsteps[surf] = {"walk": walk_arr, "run": run_arr}
 
 
 func _setup_contrast_rims() -> void:
@@ -321,6 +415,7 @@ func _physics_process(delta: float) -> void:
 		_apply_leash(delta)
 	move_and_slide()
 	_update_movement_fx(delta)
+	_update_footsteps(delta)
 	_update_sprites()
 	# Dokunulmazlıkta yanıp sönme
 	modulate.a = 0.35 if _invuln_timer > 0.0 and int(_invuln_timer * 20.0) % 2 == 0 else 1.0
@@ -412,11 +507,25 @@ func apply_pull(toward: Vector2, duration: float = 0.35) -> void:
 
 ## Kalkana çarpan kargı geri seker
 func bounce_back(dir: Vector2, strength: float = 230.0) -> void:
+	_melee_blocked_this_swing = true
 	_knockback = dir.normalized() * strength
+	play_sword_blocked_sfx(-2.0)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(0.3)
 		cam.kick(dir, 120.0)
+
+
+func play_sword_attack_sfx(pitch: float = 1.0, volume_db: float = -3.5) -> void:
+	Sfx.play_random_at(self, global_position, SFX_SWORD_ATTACK, volume_db, 0.06, pitch, "sword_attack")
+
+
+func play_sword_hit_sfx(pitch: float = 1.0, volume_db: float = -2.0) -> void:
+	Sfx.play_random_at(self, global_position, SFX_SWORD_HIT, volume_db, 0.06, pitch, "sword_hit")
+
+
+func play_sword_blocked_sfx(volume_db: float = -2.5, pitch: float = 1.0) -> void:
+	Sfx.play_random_at(self, global_position, SFX_SWORD_BLOCKED, volume_db, 0.06, pitch, "sword_blocked")
 
 
 func _apply_hold_and_pull(delta: float) -> void:
@@ -822,6 +931,7 @@ func _try_dash() -> void:
 	_dash_cd = _dash_duration() + dash_cooldown
 	_fx_timer = 0.0
 	_spawn_dust(3)
+	_play_footstep_sfx(true)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.kick(_dash_dir, 55.0)
@@ -844,6 +954,57 @@ func _update_movement_fx(delta: float) -> void:
 	elif _sprinting and velocity.length() > 1.0:
 		_fx_timer = 0.09
 		_spawn_dust(1)
+
+
+func _update_footsteps(delta: float) -> void:
+	var moving_on_ground: bool = not is_soul_orb and _dash_timer <= 0.0 and not (held_by != null and is_instance_valid(held_by) and form == Form.WIZARD)
+	if not moving_on_ground or get_real_velocity().length() < 12.0:
+		# Durunca bir sonraki hareket başlangıcında adım gecikmeden gelsin
+		_footstep_timer = minf(_footstep_timer, 0.06)
+		return
+	_footstep_timer -= delta
+	if _footstep_timer > 0.0:
+		return
+	_play_footstep_sfx(_sprinting)
+	if form == Form.WARRIOR:
+		var base_step: float = 0.23 if _sprinting else 0.32
+		_footstep_timer = base_step * (0.86 if is_overdrive() else 1.0)
+	else:
+		_footstep_timer = 0.30 if _sprinting else 0.42
+
+
+func _get_footstep_surface() -> String:
+	var scene: Node = get_tree().current_scene
+	if scene != null:
+		if scene.has_method("get_footstep_surface"):
+			return String(scene.call("get_footstep_surface", global_position))
+		if scene.get_node_or_null("Ground") != null and not scene.is_in_group("dungeon"):
+			return "dirt"
+	return "stone"
+
+
+func _play_footstep_sfx(running: bool) -> void:
+	var surface: String = _get_footstep_surface()
+	var mode_key: String = "run" if running else "walk"
+	var surface_bank: Dictionary = SFX_FOOTSTEPS.get(surface, SFX_FOOTSTEPS["stone"]) as Dictionary
+	var streams: Array = surface_bank.get(mode_key, []) as Array
+	var vol: float
+	var pitch: float = 1.0
+	var group_tag: String
+	if form == Form.WARRIOR:
+		vol = -6.5 if running else -8.5
+		group_tag = "step_warrior_" + surface + "_" + mode_key
+		var chain_bank: Dictionary = _chain_footsteps.get(surface, {}) as Dictionary
+		var chain_streams: Array = chain_bank.get(mode_key, []) as Array
+		if not chain_streams.is_empty():
+			streams = chain_streams
+		else:
+			# Chain ses dosyaları yoksa normal adımı daha ağır ve tok tonda çal
+			pitch = 0.82
+	else:
+		vol = -8.0 if running else -10.0
+		group_tag = "step_mage_" + surface + "_" + mode_key
+	Sfx.play_random_at(self, global_position, streams, vol, 0.05, pitch, group_tag)
 
 
 func _spawn_dust(count: int) -> void:
@@ -1187,8 +1348,10 @@ func _do_melee() -> void:
 	_slash_flip = -_slash_flip
 	_attack_flash = melee_active_time
 	_is_attacking = true
+	_melee_blocked_this_swing = false
 	warrior_sprite.play("attack_" + _facing_name())
 	warrior_sprite.frame = 0
+	play_sword_attack_sfx(0.92 if is_overdrive() else 1.0)
 	# Anlık fizik sorgusu: vuruş aynı karede çözülür
 	var query: PhysicsShapeQueryParameters2D = PhysicsShapeQueryParameters2D.new()
 	query.shape = melee_shape.shape
@@ -1196,19 +1359,27 @@ func _do_melee() -> void:
 	query.collision_mask = melee_hitbox.collision_mask
 	query.exclude = [get_rid()]
 	var results: Array[Dictionary] = get_world_2d().direct_space_state.intersect_shape(query, 16)
-	# 0 = boşa, 1 = duvar/kırılmaz, 2 = gerçek hedef (kırılan obje / boss)
+	# 0 = boşa, 1 = duvar/kırılmaz/kalkan, 2 = gerçek hedef (kırılan obje / düşman / boss)
 	var impact: int = 0
 	for hit: Dictionary in results:
 		var body: Object = hit.get("collider")
 		if body == null:
 			continue
+		var was_blocked: bool = _melee_blocked_this_swing
 		if body.has_method("hit_by_melee"):
 			body.hit_by_melee(self)
-			var n: Node = body as Node
-			var real_target: bool = n.is_queued_for_deletion() or body is BossPlaceholder or n.is_in_group("enemy")
-			impact = maxi(impact, 2 if real_target else 1)
+			if _melee_blocked_this_swing and not was_blocked:
+				impact = maxi(impact, 1)
+			else:
+				var n: Node = body as Node
+				var real_target: bool = n.is_queued_for_deletion() or body is BossPlaceholder or n.is_in_group("enemy")
+				impact = maxi(impact, 2 if real_target else 1)
 		else:
 			impact = maxi(impact, 1)
+	if impact == 2:
+		play_sword_hit_sfx(0.92 if is_overdrive() else 1.0)
+	elif impact == 1 and not _melee_blocked_this_swing:
+		play_sword_blocked_sfx(-5.5, 0.92)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam == null:
 		return

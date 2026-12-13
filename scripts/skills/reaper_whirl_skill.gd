@@ -48,6 +48,7 @@ func _execute() -> bool:
 	_spin_alpha = 1.0
 	_spin_angle = randf() * TAU
 	owner_player.play_attack_animation()
+	owner_player.play_sword_attack_sfx(0.82, -2.0)
 	owner_player.grant_invulnerability(0.18)
 	PvfxBurst.spawn_spin_slash(owner_player.get_world_container(), _spin_center, 0.88)
 
@@ -69,6 +70,8 @@ func _execute() -> bool:
 				enemy.hit_by_melee(owner_player)
 				hit_count += 1
 
+	if hit_count > 0:
+		owner_player.play_sword_hit_sfx(0.9, -1.5)
 	var cam: GameCamera = GameCamera.get_current(owner_player)
 	if cam != null:
 		cam.add_trauma(0.75 if hit_count > 0 else 0.3)

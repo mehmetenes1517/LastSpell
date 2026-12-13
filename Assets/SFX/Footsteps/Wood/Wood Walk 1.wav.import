@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://mn75sit2wg4"
+path="res://.godot/imported/Wood Walk 1.wav-b56f2f45725ef895bc7291fa5284f82c.sample"
+
+[deps]
+
+source_file="res://Assets/SFX/Footsteps/Wood/Wood Walk 1.wav"
+dest_files=["res://.godot/imported/Wood Walk 1.wav-b56f2f45725ef895bc7291fa5284f82c.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

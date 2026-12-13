@@ -26,7 +26,7 @@ func _on_body_entered(body: Node2D) -> void:
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		# Hedef yok olduysa (ör. büyülü engel) daha güçlü patlama hissi
-		var destroyed: bool = body.is_queued_for_deletion()
+		var destroyed: bool = body.is_queued_for_deletion() or (body.has_method("is_dissolving") and body.is_dissolving())
 		cam.add_trauma(0.5 if destroyed else 0.25)
 		cam.kick(direction, 140.0 if destroyed else 70.0)
 		if destroyed:

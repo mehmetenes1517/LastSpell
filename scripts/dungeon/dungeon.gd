@@ -315,6 +315,14 @@ func _on_player_respawned() -> void:
 		_active_room_enemies.clear()
 		if _encounter_templates.has(failed_cell):
 			_pending_encounters[failed_cell] = (_encounter_templates[failed_cell] as Array).duplicate(true)
+		if hud != null and hud.minimap != null:
+			hud.minimap.set_room_cleared(failed_cell, false)
+
+
+func _mark_room_cleared(cell: Vector2i) -> void:
+	_cleared_rooms[cell] = true
+	if hud != null and hud.minimap != null:
+		hud.minimap.set_room_cleared(cell, true)
 
 
 func _count_living_enemies_in_cell(cell: Vector2i) -> int:
@@ -343,7 +351,7 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 	if _is_room_locked:
 		_enforce_locked_room_bounds()
 		if not _has_living_locked_enemies():
-			_cleared_rooms[_locked_cell] = true
+			_mark_room_cleared(_locked_cell)
 			_active_room_enemies.clear()
 			_unlock_current_room(true)
 		return
@@ -353,7 +361,7 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 	if r == null:
 		return
 	if r.type == DungeonLayout.RoomType.START or r.type == DungeonLayout.RoomType.CHECKPOINT or r.type == DungeonLayout.RoomType.MERCHANT:
-		_cleared_rooms[cell] = true
+		_mark_room_cleared(cell)
 		return
 	# Oyuncu kapı eşiğini güvenle geçip odanın içine girince kapıları kilitle ve düşmanları doğur
 	var inner_world: Rect2 = Rect2(
@@ -373,7 +381,7 @@ func _update_room_lockdown(cell: Vector2i) -> void:
 		if has_pending:
 			_spawn_room_encounter(r)
 	else:
-		_cleared_rooms[cell] = true
+		_mark_room_cleared(cell)
 
 
 ## Kilitli odadaki düşmanların savrulma/köşe itmesiyle oda dışına kaçıp softlock yapmasını engeller!
@@ -849,6 +857,7 @@ func _build_boss_room(r: DungeonLayout.Room, c: Vector2) -> void:
 	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
 	boss.defeated.connect(func() -> void:
+		_mark_room_cleared(r.grid_pos)
 		if _boss_merchant_gate != null and is_instance_valid(_boss_merchant_gate):
 			_boss_merchant_gate.unlock_and_free(true)
 			_boss_merchant_gate = null

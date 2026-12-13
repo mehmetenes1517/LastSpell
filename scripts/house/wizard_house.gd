@@ -111,6 +111,11 @@ func _tile_center(tx: int, ty: int) -> Vector2:
 	return Vector2((float(tx) + 0.5) * TILE, (float(ty) + 0.5) * TILE)
 
 
+## 1. Kat ahşap, Bodrum taş zemin adım sesleri için yüzey döndürür
+func get_footstep_surface(world_pos: Vector2) -> String:
+	return "stone" if world_pos.x >= float(BASEMENT_OX * TILE) else "wood"
+
+
 func _setup_tileset() -> void:
 	var ts: TileSet = TileSet.new()
 	ts.tile_size = Vector2i(TILE, TILE)

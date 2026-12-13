@@ -201,7 +201,7 @@ func _execute() -> bool:
 		if collider != null and collider.has_method("hit_by_spell"):
 			collider.hit_by_spell(owner_player)
 			if cam != null:
-				var destroyed: bool = (collider as Node).is_queued_for_deletion()
+				var destroyed: bool = (collider as Node).is_queued_for_deletion() or (collider.has_method("is_dissolving") and collider.is_dissolving())
 				cam.add_trauma(0.35 if destroyed else 0.15)
 				cam.kick(aim, 100.0 if destroyed else 50.0)
 				if destroyed:

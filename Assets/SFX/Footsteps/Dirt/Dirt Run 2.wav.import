@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://gsu64x0ilmrx"
+path="res://.godot/imported/Dirt Run 2.wav-7069b7d8429f20fe7db9d26e06cb10ae.sample"
+
+[deps]
+
+source_file="res://Assets/SFX/Footsteps/Dirt/Dirt Run 2.wav"
+dest_files=["res://.godot/imported/Dirt Run 2.wav-7069b7d8429f20fe7db9d26e06cb10ae.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

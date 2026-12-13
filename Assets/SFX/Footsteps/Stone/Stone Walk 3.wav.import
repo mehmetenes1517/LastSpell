@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://b2olhccgkb3gl"
+path="res://.godot/imported/Stone Walk 3.wav-36b623355f3fe1ce9f2f094c1d69caf2.sample"
+
+[deps]
+
+source_file="res://Assets/SFX/Footsteps/Stone/Stone Walk 3.wav"
+dest_files=["res://.godot/imported/Stone Walk 3.wav-36b623355f3fe1ce9f2f094c1d69caf2.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

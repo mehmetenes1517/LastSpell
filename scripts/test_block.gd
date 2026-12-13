@@ -9,19 +9,29 @@ enum Kind { WALL, MAGIC_BARRIER, CRATE, SIGN }
 @export var kind: Kind = Kind.WALL:
 	set(value):
 		kind = value
+		_sync_barrier_visual()
 		queue_redraw()
 @export var size: Vector2 = Vector2(16, 16):
 	set(value):
 		size = value
 		_update_shape()
+		_sync_barrier_visual()
 		queue_redraw()
 @export_multiline var message: String = "Greetings, old wizard."
+@export var dissolve_duration: float = 0.95
+
+const BARRIER_SHADER: Shader = preload("res://shaders/magic_barrier.gdshader")
+const SFX_BARRIER_DISSOLVE: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
 
 var _hit_flash: float = 0.0
+var _dissolving: bool = false
+var _barrier_rect: ColorRect = null
+var _barrier_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
 	_update_shape()
+	_sync_barrier_visual()
 	if kind == Kind.CRATE and not is_in_group("breakable_crates"):
 		add_to_group("breakable_crates")
 
@@ -29,7 +39,39 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _hit_flash > 0.0:
 		_hit_flash = maxf(_hit_flash - delta, 0.0)
-		queue_redraw()
+		if _barrier_mat != null:
+			_barrier_mat.set_shader_parameter("hit_flash", clampf(_hit_flash / 0.15, 0.0, 1.0))
+		else:
+			queue_redraw()
+
+
+func is_dissolving() -> bool:
+	return _dissolving
+
+
+func _sync_barrier_visual() -> void:
+	if kind != Kind.MAGIC_BARRIER:
+		if _barrier_rect != null and is_instance_valid(_barrier_rect):
+			_barrier_rect.visible = false
+		return
+	if _barrier_rect == null or not is_instance_valid(_barrier_rect):
+		_barrier_rect = ColorRect.new()
+		_barrier_rect.name = "MagicBarrierShader"
+		_barrier_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_barrier_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_barrier_mat = ShaderMaterial.new()
+		_barrier_mat.shader = BARRIER_SHADER
+		var seed_val: float = fmod(absf(position.x * 0.17 + position.y * 0.31), 50.0)
+		_barrier_mat.set_shader_parameter("seed_offset", seed_val)
+		_barrier_mat.set_shader_parameter("dissolve", 0.0)
+		_barrier_mat.set_shader_parameter("hit_flash", 0.0)
+		_barrier_rect.material = _barrier_mat
+		add_child(_barrier_rect)
+	_barrier_rect.visible = true
+	_barrier_rect.position = Vector2(-size.x * 0.5, -size.y)
+	_barrier_rect.size = size
+	if _barrier_mat != null:
+		_barrier_mat.set_shader_parameter("rect_size", size)
 
 
 func _update_shape() -> void:
@@ -47,17 +89,49 @@ func _update_shape() -> void:
 
 func hit_by_spell(_spell: Node) -> void:
 	if kind == Kind.MAGIC_BARRIER:
-		print("Büyülü engel çözüldü!")
-		queue_free()
+		_start_barrier_dissolve()
 	elif kind == Kind.CRATE:
 		_break_container()
+
+
+func _start_barrier_dissolve() -> void:
+	if _dissolving:
+		return
+	_dissolving = true
+	collision_layer = 0
+	var cs: CollisionShape2D = get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if cs != null:
+		cs.set_deferred("disabled", true)
+	var center: Vector2 = global_position + Vector2(0.0, -size.y * 0.5)
+	Sfx.play_at(self, center, SFX_BARRIER_DISSOLVE, -3.5, 0.05, 1.25)
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), center, Color(0.45, 0.92, 1.0), 8)
+	_sync_barrier_visual()
+	if _barrier_mat == null:
+		queue_free()
+		return
+	var dur: float = maxf(dissolve_duration, 0.25)
+	var tw: Tween = create_tween()
+	tw.tween_method(
+		func(v: float) -> void:
+			if _barrier_mat != null:
+				_barrier_mat.set_shader_parameter("dissolve", v),
+		0.0, 1.0, dur
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_callback(func() -> void:
+		if get_parent() != null and is_inside_tree():
+			HitSparks.spawn(get_parent(), center + Vector2(randf_range(-size.x * 0.25, size.x * 0.25), randf_range(-size.y * 0.25, size.y * 0.25)), Color(0.75, 0.98, 1.0), 5)
+	).set_delay(dur * 0.42)
+	tw.tween_callback(queue_free)
 
 
 func hit_by_melee(_attacker: Node) -> void:
 	if kind == Kind.CRATE:
 		_break_container()
-	elif kind == Kind.MAGIC_BARRIER:
+	elif kind == Kind.MAGIC_BARRIER and not _dissolving:
 		_hit_flash = 0.15
+		if _barrier_mat != null:
+			_barrier_mat.set_shader_parameter("hit_flash", 1.0)
 
 
 func take_skill_damage(_amount: int, _knockback: Vector2, _source: String = "skill", _attacker: Node = null) -> bool:
@@ -131,12 +205,8 @@ func _draw() -> void:
 		Kind.WALL:
 			_draw_stone_wall(rect, tint)
 		Kind.MAGIC_BARRIER:
-			var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
-			draw_rect(rect, Color(0.35, 0.5, 1.0, 0.35 + 0.15 * pulse) * tint)
-			draw_rect(rect, Color(0.6, 0.75, 1.0, 0.9), false, 1.0)
-			draw_line(rect.position, rect.end, Color(0.7, 0.85, 1.0, 0.6))
-			draw_line(Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y), Color(0.7, 0.85, 1.0, 0.6))
-			queue_redraw()
+			# Görsel efekt _barrier_rect üzerindeki shaders/magic_barrier.gdshader ile çizilir.
+			pass
 		Kind.SIGN:
 			var wood: Color = Color(0.55, 0.38, 0.22) * tint
 			draw_rect(Rect2(-1, -size.y, 2, size.y), Color(0.35, 0.24, 0.14))

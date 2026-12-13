@@ -15,6 +15,7 @@ const CYAN_WARD: Color = Color(0.28, 0.90, 1.0, 0.46)
 
 @export var map_size_pixels: Vector2i = Vector2i(1024, 704)
 
+@onready var ground_layer: TileMapLayer = get_node_or_null("GroundLayer") as TileMapLayer
 @onready var buildings_layer: TileMapLayer = get_node_or_null("World/BuildingsLayer") as TileMapLayer
 @onready var objects_layer: TileMapLayer = get_node_or_null("World/ObjectsLayer") as TileMapLayer
 @onready var player: Player = $World/Player
@@ -71,6 +72,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func get_npc_spawn(npc_id: String) -> Marker2D:
 	return _npc_spawns.get(npc_id, null) as Marker2D
+
+
+## Arnavut kaldırımı (terrain 2) üstünde taş, çim/toprak yolda toprak adım sesi döndürür
+func get_footstep_surface(world_pos: Vector2) -> String:
+	if ground_layer != null:
+		var cell: Vector2i = ground_layer.local_to_map(ground_layer.to_local(world_pos))
+		var td: TileData = ground_layer.get_cell_tile_data(cell)
+		if td != null and td.terrain == 2:
+			return "stone"
+	return "dirt"
 
 
 func get_route(route: String) -> Array[Vector2]:
