@@ -446,7 +446,11 @@ func _physics_process(delta: float) -> void:
 	_update_stamina(delta)
 	if form == Form.WARRIOR:
 		_apply_leash(delta)
+	if is_soul_orb:
+		_break_crates_as_orb()
 	move_and_slide()
+	if is_soul_orb:
+		_break_orb_slide_collisions()
 	_update_movement_fx(delta)
 	_update_footsteps(delta)
 	_update_sprites()
@@ -1169,6 +1173,43 @@ func _update_soul_orb(delta: float) -> void:
 		})
 		if _orb_trail.size() > 10:
 			_orb_trail.pop_front()
+
+
+## Ruh Küresi (uçuş) halindeyken kırılabilir sandık/vazoların içinden geçerek anında kırar
+func _break_crates_as_orb() -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var orb_pos: Vector2 = global_position + Vector2(0.0, -6.0)
+	for n: Node in tree.get_nodes_in_group("breakable_crates"):
+		var tb: TestBlock = n as TestBlock
+		if tb == null or not is_instance_valid(tb) or tb.is_queued_for_deletion():
+			continue
+		if tb.kind != TestBlock.Kind.CRATE:
+			continue
+		var crate_center: Vector2 = tb.global_position + Vector2(0.0, -tb.size.y * 0.5)
+		if orb_pos.distance_to(crate_center) <= 18.0:
+			_smash_orb_crate(tb, crate_center)
+
+
+func _break_orb_slide_collisions() -> void:
+	for k: int in get_slide_collision_count():
+		var col: KinematicCollision2D = get_slide_collision(k)
+		if col == null:
+			continue
+		var tb: TestBlock = col.get_collider() as TestBlock
+		if tb != null and is_instance_valid(tb) and not tb.is_queued_for_deletion() and tb.kind == TestBlock.Kind.CRATE:
+			_smash_orb_crate(tb, tb.global_position + Vector2(0.0, -tb.size.y * 0.5))
+
+
+func _smash_orb_crate(tb: TestBlock, crate_center: Vector2) -> void:
+	tb.hit_by_spell(self)
+	if get_parent() != null:
+		HitSparks.spawn(get_parent(), crate_center, Color(0.55, 0.96, 1.0), 6)
+	Sfx.play_random_at(self, crate_center, SoulTetherSkill.SFX_SPELL_IMPACT, -5.5, 0.06, 1.12, "spell_impact")
+	var cam: GameCamera = GameCamera.get_current(self)
+	if cam != null:
+		cam.add_trauma(0.16)
 
 
 ## 4 yönlü bakış: baskın eksene göre.

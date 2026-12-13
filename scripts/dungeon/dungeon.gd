@@ -43,6 +43,23 @@ const BANNERS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_banner
 const SCONCES_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_broken_sconces_48x16.png")
 const DECALS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_decals_sheet_96x32.png")
 
+## Meşale sprite'ındaki gömülü donuk haleden sadece net alev/meşale gövdesini bırakır;
+## gerçek ışık parıltısı en dış katmanda (z_index = 30, additive glow) çizilir.
+const TORCH_FLAME_ONLY_SHADER: String = """
+shader_type canvas_item;
+varying vec4 v_modulate;
+
+void vertex() {
+	v_modulate = COLOR;
+}
+
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float keep = smoothstep(0.45, 0.72, c.a);
+	COLOR = vec4(c.rgb, c.a * keep) * v_modulate;
+}
+"""
+
 const MAX_LEVELS: int = 5
 
 const SCN_PALE: PackedScene = preload("res://scenes/enemies/pale.tscn")
@@ -127,6 +144,11 @@ var _last_portal_hint_ms: int = 0
 var _cleared_rooms: Dictionary = {}         ## Vector2i -> true
 var _pending_encounters: Dictionary = {}    ## Vector2i -> Array[Dictionary] (odaya girince doğacak düşmanlar)
 var _encounter_templates: Dictionary = {}   ## Vector2i -> Array[Dictionary] (ölüp doğunca oda sıfırlama yedeği)
+var _pending_waves: Dictionary = {}         ## Vector2i -> Array[Array] (Waystone/Hall odaları için 2. ve 3. dalgalar)
+var _wave_templates: Dictionary = {}        ## Vector2i -> Array[Array] (ölüp doğunca dalga yedeği)
+var _active_wave_idx: int = 0
+var _active_wave_total: int = 1
+var _wave_delay_timer: float = 0.0
 var _active_room_enemies: Array[Enemy] = [] ## Şu an kilitli odada aktif olan düşmanlar
 var _locked_cell: Vector2i = Vector2i(9999, 9999)
 var _is_room_locked: bool = false
@@ -181,7 +203,7 @@ func _play_arrival() -> void:
 	player.arrive()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("regenerate_dungeon"):
 		if player.hollow_skills != null:
 			player.hollow_skills.reset_progression()
@@ -195,7 +217,7 @@ func _process(_delta: float) -> void:
 		_current_cell = cell
 		if hud != null and hud.minimap != null:
 			hud.minimap.set_current(cell)
-	_update_room_lockdown(cell)
+	_update_room_lockdown(cell, delta)
 
 
 func generate(p_seed: int, p_level: int = 1) -> void:
@@ -285,6 +307,11 @@ func _clear() -> void:
 	_cleared_rooms.clear()
 	_pending_encounters.clear()
 	_encounter_templates.clear()
+	_pending_waves.clear()
+	_wave_templates.clear()
+	_active_wave_idx = 0
+	_active_wave_total = 1
+	_wave_delay_timer = 0.0
 	_active_room_enemies.clear()
 	_locked_cell = Vector2i(9999, 9999)
 	_is_room_locked = false
@@ -305,6 +332,11 @@ func _on_player_respawned() -> void:
 		_active_room_enemies.clear()
 		if _encounter_templates.has(failed_cell):
 			_pending_encounters[failed_cell] = (_encounter_templates[failed_cell] as Array).duplicate(true)
+		if _wave_templates.has(failed_cell):
+			_pending_waves[failed_cell] = (_wave_templates[failed_cell] as Array).duplicate(true)
+		_active_wave_idx = 0
+		_active_wave_total = 1
+		_wave_delay_timer = 0.0
 		if hud != null and hud.minimap != null:
 			hud.minimap.set_room_cleared(failed_cell, false)
 
@@ -335,14 +367,39 @@ func _has_living_locked_enemies() -> bool:
 	return _count_living_enemies_in_cell(_locked_cell) > 0
 
 
-func _update_room_lockdown(cell: Vector2i) -> void:
+func _update_room_lockdown(cell: Vector2i, delta: float = 0.0) -> void:
 	if layout == null or player == null or player.is_dead or _transitioning:
 		return
 	if _is_room_locked:
 		_enforce_locked_room_bounds()
 		if not _has_living_locked_enemies():
+			var rem_waves: Array = _pending_waves.get(_locked_cell, []) as Array
+			if not rem_waves.is_empty():
+				if _wave_delay_timer <= 0.0:
+					_wave_delay_timer = 0.65
+					if hud != null:
+						var next_num: int = _active_wave_idx + 1
+						var msg: String = "FINAL WAVE  (%d / %d)" % [next_num, _active_wave_total] if next_num >= _active_wave_total else "WAVE %d / %d" % [next_num, _active_wave_total]
+						hud.show_message(msg, 1.4)
+				else:
+					_wave_delay_timer -= delta
+					if _wave_delay_timer <= 0.0:
+						var next_entries: Array = rem_waves.pop_front() as Array
+						if rem_waves.is_empty():
+							_pending_waves.erase(_locked_cell)
+						_active_wave_idx += 1
+						var locked_r: DungeonLayout.Room = layout.get_room(_locked_cell)
+						if locked_r != null:
+							_spawn_wave_entries(locked_r, next_entries)
+							var cam_w: GameCamera = GameCamera.get_current(player)
+							if cam_w != null:
+								cam_w.add_trauma(0.24)
+				return
 			_mark_room_cleared(_locked_cell)
 			_active_room_enemies.clear()
+			_active_wave_idx = 0
+			_active_wave_total = 1
+			_wave_delay_timer = 0.0
 			_unlock_current_room(true)
 		return
 	if _cleared_rooms.has(cell):
@@ -402,8 +459,18 @@ func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
 	var entries: Array = _pending_encounters.get(cell, [])
 	_pending_encounters.erase(cell)
 	_active_room_enemies.clear()
+	_wave_delay_timer = 0.0
+	var extra_waves: Array = _pending_waves.get(cell, []) as Array
+	_active_wave_idx = 1
+	_active_wave_total = 1 + extra_waves.size()
+	if _active_wave_total > 1 and hud != null:
+		hud.show_message("WAVE 1 / %d" % _active_wave_total, 1.4)
 	if r.type == DungeonLayout.RoomType.PORTAL:
 		_guards_left = entries.size()
+	_spawn_wave_entries(r, entries)
+
+
+func _spawn_wave_entries(r: DungeonLayout.Room, entries: Array) -> void:
 	var safe_min: Vector2 = Vector2((r.rect.position + Vector2i(2, 2)) * TILE)
 	var safe_max: Vector2 = Vector2((r.rect.end - Vector2i(2, 2)) * TILE)
 	var room_mid: Vector2 = tile_to_world(_room_center(r))
@@ -418,14 +485,14 @@ func _spawn_room_encounter(r: DungeonLayout.Room) -> void:
 		var pos: Vector2 = (item["pos"] as Vector2).clamp(safe_min, safe_max)
 		var is_guard: bool = bool(item.get("is_guard", false))
 		# Oyuncunun tam üstünde doğmasın: çok yakınsa odanın karşı tarafına doğru kaydır
-		if player != null and pos.distance_to(player.global_position) < 52.0:
+		if player != null and pos.distance_to(player.global_position) < 56.0:
 			var away: Vector2 = (room_mid - player.global_position)
 			if away.length_squared() < 4.0:
 				away = Vector2.UP
-			pos = (player.global_position + away.normalized() * 68.0).clamp(safe_min, safe_max)
+			pos = (player.global_position + away.normalized() * 72.0).clamp(safe_min, safe_max)
 		var enemy: Enemy = scene.instantiate() as Enemy
 		enemy.position = pos
-		enemy._spawn_grace = 0.32
+		enemy._spawn_grace = 0.36
 		content.add_child(enemy)
 		enemy.home = enemy.global_position
 		enemy.reset_physics_interpolation()
@@ -501,6 +568,10 @@ func _has_remaining_stage_enemies() -> bool:
 	for cell: Vector2i in _pending_encounters:
 		var arr: Array = _pending_encounters[cell] as Array
 		if arr != null and not arr.is_empty():
+			return true
+	for cell: Vector2i in _pending_waves:
+		var warr: Array = _pending_waves[cell] as Array
+		if warr != null and not warr.is_empty():
 			return true
 	for node: Node in get_tree().get_nodes_in_group("enemy"):
 		var e: Node2D = node as Node2D
@@ -693,6 +764,22 @@ func _is_side_wall(c: Vector2i, side: Vector2i) -> bool:
 	return not _floor.has(c + Vector2i.DOWN) and not _floor.has(c + Vector2i.UP)
 
 
+func _is_clean_front_wall(w: Vector2i, walls: Dictionary) -> bool:
+	if not _floor.has(w + Vector2i.DOWN):
+		return false
+	# Sol ve sağ komşular da düz ön yüz duvarı olmalı (köşe / yan duvar / kapı ağzı değil)
+	if not (walls.has(w + Vector2i.LEFT) and _floor.has(w + Vector2i(-1, 1))):
+		return false
+	if not (walls.has(w + Vector2i.RIGHT) and _floor.has(w + Vector2i(1, 1))):
+		return false
+	# Üstünde başka bir WallLayer duvarı veya zemin olmamalı (aksi halde y-sort ile sancak/meşale duvarın arkasına düşer)
+	if walls.has(w + Vector2i.UP) or _floor.has(w + Vector2i.UP):
+		return false
+	if walls.has(w + Vector2i(-1, -1)) or walls.has(w + Vector2i(1, -1)):
+		return false
+	return true
+
+
 ## Ön yüz duvarlarına çeşitli dekorlar: hayalet meşaleler, tüten sönük meşaleler, kırık şamdanlar,
 ## yırtık sancaklar ve çatlak/parmaklıklı duvar taş varyasyonları!
 func _place_torches(walls: Dictionary) -> void:
@@ -710,11 +797,32 @@ func _place_torches(walls: Dictionary) -> void:
 		st.region = Rect2(0, i * 48, 32, 48)
 		smolder_frames.add_frame("default", st)
 
+	var torch_sh: Shader = Shader.new()
+	torch_sh.code = TORCH_FLAME_ONLY_SHADER
+	var torch_mat: ShaderMaterial = ShaderMaterial.new()
+	torch_mat.shader = torch_sh
+
+	var glow_grad: Gradient = Gradient.new()
+	glow_grad.offsets = PackedFloat32Array([0.0, 0.35, 0.72, 1.0])
+	glow_grad.colors = PackedColorArray([
+		Color(0.55, 0.94, 1.0, 0.32),
+		Color(0.28, 0.78, 0.95, 0.16),
+		Color(0.14, 0.45, 0.72, 0.05),
+		Color(0.0, 0.0, 0.0, 0.0),
+	])
+	var glow_tex: GradientTexture2D = GradientTexture2D.new()
+	glow_tex.gradient = glow_grad
+	glow_tex.width = 48
+	glow_tex.height = 48
+	glow_tex.fill = GradientTexture2D.FILL_RADIAL
+	glow_tex.fill_from = Vector2(0.5, 0.5)
+	glow_tex.fill_to = Vector2(0.5, 0.0)
+	var glow_mat: CanvasItemMaterial = CanvasItemMaterial.new()
+	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
 	var placed_x: Dictionary = {}
 	for w: Vector2i in walls:
-		if not _floor.has(w + Vector2i.DOWN):
-			continue
-		if not (_floor.has(w + Vector2i(-1, 1)) and _floor.has(w + Vector2i(1, 1))):
+		if not _is_clean_front_wall(w, walls):
 			continue
 		var base_pos: Vector2 = Vector2(w * TILE) + Vector2(TILE * 0.5, TILE)
 
@@ -727,8 +835,8 @@ func _place_torches(walls: Dictionary) -> void:
 			var col_i: int = rng.randi_range(1, 7)
 			wv.region_rect = Rect2(float(col_i * 16), 48.0, 16.0, 16.0)
 			wv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			wv.position = base_pos + Vector2(0, 0.5)
-			wv.offset = Vector2(0, -8)
+			wv.position = base_pos + Vector2(0, -1)
+			wv.offset = Vector2(0, -7)
 			content.add_child(wv)
 
 		var row_key: int = w.y
@@ -740,25 +848,45 @@ func _place_torches(walls: Dictionary) -> void:
 			continue
 		placed_x[row_key] = w.x
 		if roll < 0.14:
-			# Yanmakta olan hayalet meşale
+			# Yanmakta olan hayalet meşale + en dış katmanda (z_index = 30) additive glow
 			var torch: AnimatedSprite2D = AnimatedSprite2D.new()
 			torch.sprite_frames = lit_frames
 			torch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			torch.position = base_pos + Vector2(0, 1)
-			torch.offset = Vector2(0, -12)
+			torch.material = torch_mat
+			torch.position = base_pos + Vector2(0, -1)
+			torch.offset = Vector2(0, -9)
 			torch.frame = rng.randi_range(0, 5)
 			torch.play()
 			content.add_child(torch)
+			var glow: Sprite2D = Sprite2D.new()
+			glow.name = "TorchGlow"
+			glow.texture = glow_tex
+			glow.material = glow_mat
+			glow.z_as_relative = false
+			glow.z_index = 30
+			glow.position = Vector2(0, -8)
+			torch.add_child(glow)
 		elif roll < 0.25:
-			# Tüten, sönmeye yüz tutmuş dumanlı meşale (fire_smoldering_animation)
+			# Tüten, sönmeye yüz tutmuş dumanlı meşale + en dış katmanda yumuşak kısık glow
 			var sm: AnimatedSprite2D = AnimatedSprite2D.new()
 			sm.sprite_frames = smolder_frames
 			sm.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			sm.position = base_pos + Vector2(0, 1)
-			sm.offset = Vector2(0, -12)
+			sm.material = torch_mat
+			sm.position = base_pos + Vector2(0, -1)
+			sm.offset = Vector2(0, -9)
 			sm.frame = rng.randi_range(0, 5)
 			sm.play()
 			content.add_child(sm)
+			var sm_glow: Sprite2D = Sprite2D.new()
+			sm_glow.name = "TorchGlow"
+			sm_glow.texture = glow_tex
+			sm_glow.material = glow_mat
+			sm_glow.z_as_relative = false
+			sm_glow.z_index = 30
+			sm_glow.position = Vector2(0, -7)
+			sm_glow.scale = Vector2(0.62, 0.62)
+			sm_glow.modulate = Color(1.0, 1.0, 1.0, 0.45)
+			sm.add_child(sm_glow)
 		elif roll < 0.36:
 			# Sönük, kırık veya boş duvar meşale varyantı (dungeon_wall_torch_variants_96x32)
 			var tv: Sprite2D = Sprite2D.new()
@@ -767,18 +895,19 @@ func _place_torches(walls: Dictionary) -> void:
 			var v_idx: int = rng.randi_range(1, 5)
 			tv.region_rect = Rect2(float(v_idx * 16), 0.0, 16.0, 32.0)
 			tv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			tv.position = base_pos + Vector2(0, 1)
-			tv.offset = Vector2(0, -14)
+			tv.position = base_pos + Vector2(0, -1)
+			tv.offset = Vector2(0, -11)
 			content.add_child(tv)
 		elif roll < 0.45:
-			# Yırtık krallık / hollow duvar sancağı (4 varyant)
+			# Yırtık krallık / hollow duvar sancağı (16px duvar ön yüzüne tam oturur)
 			var banner: Sprite2D = Sprite2D.new()
 			banner.texture = BANNERS_TEX
 			banner.region_enabled = true
 			banner.region_rect = Rect2(float((rng.randi() % 4) * 24), 0.0, 24.0, 32.0)
 			banner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			banner.position = base_pos + Vector2(0, 1)
-			banner.offset = Vector2(0, -10)
+			banner.scale = Vector2(0.58, 0.54)
+			banner.position = base_pos + Vector2(0, -1)
+			banner.offset = Vector2(0, -13.5)
 			content.add_child(banner)
 		else:
 			# Kırık şamdan veya asılı paslı zincir (3 varyant)
@@ -787,8 +916,8 @@ func _place_torches(walls: Dictionary) -> void:
 			sconce.region_enabled = true
 			sconce.region_rect = Rect2(float((rng.randi() % 3) * 16), 0.0, 16.0, 16.0)
 			sconce.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			sconce.position = base_pos + Vector2(0, 1)
-			sconce.offset = Vector2(0, -12)
+			sconce.position = base_pos + Vector2(0, -1)
+			sconce.offset = Vector2(0, -9)
 			content.add_child(sconce)
 
 
@@ -1200,14 +1329,23 @@ func _populate_typed_room(r: DungeonLayout.Room) -> void:
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
 			count = rng.randi_range(4, 7) + bonus
 		DungeonLayout.RoomType.HALL:
-			# Sütunlu salon: iki sıra sütun, ortadaki şerit açık + güvenli kenar tuzakları
+			# Sütunlu salon (minimap waystone ikonu): 3 dalgalı yoğun pusulu oda!
 			for dy: int in [-4, 4]:
 				for dx: int in [-8, -4, 4, 8]:
 					_try_spawn_at(center + Vector2i(dx, dy), inner, used, TestBlock.Kind.WALL, Vector2(16, 24))
 			_try_spawn_traps(inner, center, used, 2)
 			for i: int in rng.randi_range(1, 2):
 				_try_spawn_random(inner, center, used, TestBlock.Kind.CRATE, Vector2(14, 14))
-			count = rng.randi_range(3, 5) + bonus
+			var w1_cnt: int = _scaled_count(3 if r.distance <= 1 else rng.randi_range(4, 6) + bonus)
+			var w2_cnt: int = _scaled_count(4 if r.distance <= 1 else rng.randi_range(5, 7) + bonus)
+			var w3_cnt: int = _scaled_count(4 if r.distance <= 1 else rng.randi_range(5, 7) + bonus)
+			var w3_forced: Array = [] if r.distance <= 1 else [_pick_elite(depth)]
+			_queue_room_wave_encounter(r.grid_pos, inner, used, [
+				{"count": w1_cnt, "forced": []},
+				{"count": w2_cnt, "forced": []},
+				{"count": w3_cnt, "forced": w3_forced},
+			], depth)
+			return
 		DungeonLayout.RoomType.STOREROOM:
 			# Depo: yalnızca sandıklar ve eski vazolar kırılabilir (Altın düşürür)
 			for i: int in rng.randi_range(8, 13):
@@ -1264,8 +1402,9 @@ func _pick_elite(depth: int) -> PackedScene:
 
 
 ## Odaya girildiğinde doğacak düşmanları planlar (oda kilitlenmeden önce dışarı taşamazlar!).
-func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false) -> int:
+func _plan_enemy_wave(inner: Rect2i, base_used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false) -> Array[Dictionary]:
 	var planned: Array[Dictionary] = []
+	var used: Dictionary = base_used.duplicate()
 	var type_counts: Dictionary = {}
 	var queue: Array = forced.duplicate()
 	for i: int in count + forced.size():
@@ -1285,7 +1424,6 @@ func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count:
 				spot = t
 				break
 		if spot.x == -99999:
-			# Crowded room (puzzle + crates): fall back to scanning every free tile
 			var free_tiles: Array[Vector2i] = []
 			for y: int in range(inner.position.y + 1, inner.end.y - 1):
 				for x: int in range(inner.position.x + 1, inner.end.x - 1):
@@ -1294,7 +1432,6 @@ func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count:
 			if free_tiles.is_empty():
 				continue
 			spot = free_tiles[rng.randi() % free_tiles.size()]
-		# Düşmanlar üst üste binmesin
 		for dx: int in range(-1, 2):
 			for dy: int in range(-1, 2):
 				used[spot + Vector2i(dx, dy)] = true
@@ -1303,10 +1440,31 @@ func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count:
 			"pos": Vector2(spot * TILE) + Vector2(TILE * 0.5, TILE),
 			"is_guard": is_guard,
 		})
+	return planned
+
+
+func _queue_room_enemies(cell: Vector2i, inner: Rect2i, used: Dictionary, count: int, depth: int, forced: Array = [], is_guard: bool = false) -> int:
+	var planned: Array[Dictionary] = _plan_enemy_wave(inner, used, count, depth, forced, is_guard)
 	if not planned.is_empty():
 		_pending_encounters[cell] = planned
 		_encounter_templates[cell] = planned.duplicate(true)
 	return planned.size()
+
+
+func _queue_room_wave_encounter(cell: Vector2i, inner: Rect2i, base_used: Dictionary, wave_specs: Array[Dictionary], depth: int) -> void:
+	var waves: Array = []
+	for spec: Dictionary in wave_specs:
+		var w_entries: Array[Dictionary] = _plan_enemy_wave(inner, base_used, int(spec.get("count", 4)), depth, spec.get("forced", []) as Array, false)
+		if not w_entries.is_empty():
+			waves.append(w_entries)
+	if waves.is_empty():
+		return
+	var first_wave: Array = waves.pop_front() as Array
+	_pending_encounters[cell] = first_wave
+	_encounter_templates[cell] = first_wave.duplicate(true)
+	if not waves.is_empty():
+		_pending_waves[cell] = waves
+		_wave_templates[cell] = waves.duplicate(true)
 
 
 ## Kapı şeritlerini (oda merkezinden geçen 5 tile'lık artı) boş bırakır.

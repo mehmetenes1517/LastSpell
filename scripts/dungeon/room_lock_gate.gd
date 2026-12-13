@@ -21,7 +21,7 @@ func configure(p_size: Vector2, boss: bool = false) -> void:
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
-	z_index = 4
+	z_index = -1
 	_col = CollisionShape2D.new()
 	var rect: RectangleShape2D = RectangleShape2D.new()
 	rect.size = gate_size

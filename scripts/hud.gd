@@ -179,10 +179,12 @@ func _process(delta: float) -> void:
 		status_panel.set_combat_state(player.has_enemies_nearby())
 
 	if warrior_timer_bar != null:
-		var show_bar: bool = is_war and not in_dialogue
+		var is_decreasing: bool = (not is_war) and player.darkness > 0.2
+		var show_bar: bool = (is_war or is_decreasing) and not in_dialogue
 		warrior_timer_bar.set_warrior_active(show_bar)
 		if show_bar:
-			warrior_timer_bar.set_time_state(1.0 - d_ratio, player.get_warrior_time_left(), player.is_overdrive())
+			var secs: float = player.get_warrior_time_left() if is_war else (d_ratio * player.darkness_recover_time)
+			warrior_timer_bar.set_time_state(1.0 - d_ratio, secs, player.is_overdrive(), is_decreasing, player.darkness_locked)
 
 
 func bind_player(p: Player) -> void:
@@ -218,9 +220,11 @@ func bind_player(p: Player) -> void:
 		status_panel.set_combat_state(player.has_enemies_nearby(), true)
 	if warrior_timer_bar != null:
 		var is_war: bool = player.form == Player.Form.WARRIOR
-		warrior_timer_bar.set_warrior_active(is_war, true)
+		var is_decreasing: bool = (not is_war) and player.darkness > 0.2
 		var d_ratio: float = clampf(player.darkness / maxf(player.darkness_max, 1.0), 0.0, 1.0)
-		warrior_timer_bar.set_time_state(1.0 - d_ratio, player.get_warrior_time_left(), player.is_overdrive())
+		warrior_timer_bar.set_warrior_active(is_war or is_decreasing, true)
+		var secs: float = player.get_warrior_time_left() if is_war else (d_ratio * player.darkness_recover_time)
+		warrior_timer_bar.set_time_state(1.0 - d_ratio, secs, player.is_overdrive(), is_decreasing, player.darkness_locked)
 	_on_darkness_changed(player.darkness, player.darkness_max)
 	_update_skill_slots()
 
@@ -385,12 +389,15 @@ func _on_form_changed(form: Player.Form) -> void:
 	var is_war: bool = form == Player.Form.WARRIOR
 	if status_panel != null:
 		status_panel.set_form(is_war, true)
-	if warrior_timer_bar != null:
+	if warrior_timer_bar != null and player != null:
 		var in_dialogue: bool = dialogue_ui != null and dialogue_ui.is_open
-		warrior_timer_bar.set_warrior_active(is_war and not in_dialogue)
-		if is_war and player != null:
+		var is_decreasing: bool = (not is_war) and player.darkness > 0.2
+		var show_bar: bool = (is_war or is_decreasing) and not in_dialogue
+		warrior_timer_bar.set_warrior_active(show_bar)
+		if show_bar:
 			var d_ratio: float = clampf(player.darkness / maxf(player.darkness_max, 1.0), 0.0, 1.0)
-			warrior_timer_bar.set_time_state(1.0 - d_ratio, player.get_warrior_time_left(), player.is_overdrive())
+			var secs: float = player.get_warrior_time_left() if is_war else (d_ratio * player.darkness_recover_time)
+			warrior_timer_bar.set_time_state(1.0 - d_ratio, secs, player.is_overdrive(), is_decreasing, player.darkness_locked)
 	_update_skill_slots()
 
 
@@ -435,8 +442,12 @@ func _on_darkness_changed(value: float, max_value: float) -> void:
 	var ratio: float = clampf(value / maxf(max_value, 1.0), 0.0, 1.0)
 	if dread_vignette != null and max_value > 0.0:
 		dread_vignette.set_darkness_ratio(ratio)
-	if warrior_timer_bar != null and player != null and player.form == Player.Form.WARRIOR:
-		warrior_timer_bar.set_time_state(1.0 - ratio, player.get_warrior_time_left(), player.is_overdrive())
+	if warrior_timer_bar != null and player != null:
+		var is_war: bool = player.form == Player.Form.WARRIOR
+		var is_decreasing: bool = (not is_war) and value > 0.2
+		if is_war or is_decreasing:
+			var secs: float = player.get_warrior_time_left() if is_war else (ratio * player.darkness_recover_time)
+			warrior_timer_bar.set_time_state(1.0 - ratio, secs, player.is_overdrive(), is_decreasing, player.darkness_locked)
 
 
 func show_dialogue(lines: Array) -> void:

@@ -1,10 +1,11 @@
 class_name HudStatusPanel
 extends Control
 ## Sol üst minimal HUD:
-## - Normalde yalnızca Can Barı (Büyücüde mavi, Savaşçıda kırmızı çerçeve) görünür.
-## - Stamina barı yalnızca savaşta (yakında düşman varken veya dolarken) yumuşakça açılır.
-## - Altın / Shard / Soul / Core yerden envantere eklendiğinde aşağı doğru açılan
-##   bildirim şeritleri olarak eklenen miktarı gösterir ve bir süre sonra kaybolur.
+## - Can Barı her zaman görünür (Büyücüde mavi, Savaşçıda kırmızı çerçeve).
+## - Stamina / Enerji barı yalnızca savaşta görünür.
+## - Savaş dışındayken Soul sayacı 7/24 görünür (Ruh Küresi [C] için).
+## - Altın / Shard / Soul / Core toplandığında (savaşta veya sonrasında) aşağı doğru
+##   açılan bildirim şeritleri olarak eklenen miktarı gösterir ve kaybolur.
 
 const ICON_HP: Texture2D = preload("res://Assets/HUD/icon_health_16x16.png")
 const ICON_STA: Texture2D = preload("res://Assets/HUD/icon_stamina_16x16.png")
@@ -38,6 +39,7 @@ var max_stamina: float = 40.0
 var _sta_trail: float = 40.0
 var _in_combat: bool = false
 var _stamina_vis: float = 0.0
+var _soul_badge_vis: float = 1.0
 
 var gold: int = 0
 var shards: int = 0
@@ -53,6 +55,7 @@ var _t: float = 0.0
 var _hurt_flash: float = 0.0
 var _form_flash: float = 0.0
 var _reject_flash: float = 0.0
+var _soul_flash: float = 0.0
 
 ## Aşağı doğru sıralanan envanter ekleme bildirimleri:
 ## { "kind": String, "amount": int, "total": int, "timer": float, "enter": float, "flash": float }
@@ -114,8 +117,8 @@ func set_stamina(val: float, max_val: float, animate: bool = true) -> void:
 func set_combat_state(in_combat: bool, instant: bool = false) -> void:
 	_in_combat = in_combat
 	if instant:
-		var want: bool = _in_combat or (stamina < max_stamina - 0.5)
-		_stamina_vis = 1.0 if want else 0.0
+		_stamina_vis = 1.0 if _in_combat else 0.0
+		_soul_badge_vis = 0.0 if _in_combat else 1.0
 		queue_redraw()
 
 
@@ -138,7 +141,10 @@ func set_drops(p_shards: int, p_souls: int, p_cores: int, animate_gain: bool = t
 		if d_shards > 0:
 			_push_pickup_toast("shard", d_shards, shards)
 		if d_souls > 0:
+			_soul_flash = 1.0
 			_push_pickup_toast("soul", d_souls, souls)
+		elif d_souls < 0:
+			_soul_flash = 0.7
 		if d_cores > 0:
 			_push_pickup_toast("core", d_cores, cores)
 	queue_redraw()
@@ -166,6 +172,10 @@ func _push_pickup_toast(kind: String, delta: int, total: int) -> void:
 
 func is_stamina_visible() -> bool:
 	return _stamina_vis > 0.02
+
+
+func is_soul_badge_visible() -> bool:
+	return _soul_badge_vis > 0.02
 
 
 func get_active_toast_count() -> int:
@@ -203,12 +213,17 @@ func _process(delta: float) -> void:
 	_t += delta
 	var dirty: bool = false
 
-	# Stamina barı yalnızca savaşta (veya eksikken dolana kadar) görünür
-	var want_stamina: bool = _in_combat or (stamina < max_stamina - 0.5)
-	var target_vis: float = 1.0 if want_stamina else 0.0
-	if absf(_stamina_vis - target_vis) > 0.001:
-		var spd: float = 7.0 if want_stamina else 4.5
-		_stamina_vis = move_toward(_stamina_vis, target_vis, delta * spd)
+	# Stamina yalnızca savaşta, Soul sayacı yalnızca savaş dışında 7/24 görünür
+	var target_sta: float = 1.0 if _in_combat else 0.0
+	if absf(_stamina_vis - target_sta) > 0.001:
+		var spd_s: float = 7.5 if _in_combat else 5.5
+		_stamina_vis = move_toward(_stamina_vis, target_sta, delta * spd_s)
+		dirty = true
+
+	var target_soul: float = 0.0 if _in_combat else 1.0
+	if absf(_soul_badge_vis - target_soul) > 0.001:
+		var spd_b: float = 5.5 if not _in_combat else 7.5
+		_soul_badge_vis = move_toward(_soul_badge_vis, target_soul, delta * spd_b)
 		dirty = true
 
 	if _hp_trail > hp:
@@ -237,8 +252,10 @@ func _process(delta: float) -> void:
 	if _reject_flash > 0.0:
 		_reject_flash = maxf(_reject_flash - delta * 3.4, 0.0)
 		dirty = true
+	if _soul_flash > 0.0:
+		_soul_flash = maxf(_soul_flash - delta * 3.5, 0.0)
+		dirty = true
 
-	# Aşağı doğru envanter bildirimlerinin zamanlayıcıları
 	if not _toasts.is_empty():
 		var i: int = _toasts.size() - 1
 		while i >= 0:
@@ -267,11 +284,12 @@ func _draw() -> void:
 		shake = Vector2(roundf(sin(_t * 72.0) * _reject_flash * 1.5), 0.0)
 
 	var ease_sta: float = _stamina_vis * _stamina_vis * (3.0 - 2.0 * _stamina_vis)
+	var ease_soul: float = _soul_badge_vis * _soul_badge_vis * (3.0 - 2.0 * _soul_badge_vis)
 	var panel_w: float = 122.0
 	var panel_h: float = roundf(20.0 + 11.0 * ease_sta)
 	var panel_rect: Rect2 = Rect2(0.0, 0.0, panel_w, panel_h)
 
-	# --- 1. KOMPAKT GOTİK ARKA PLAN PANELİ (sadece Can; savaşta Stamina kadar uzar) ---
+	# --- 1. KOMPAKT GOTİK ARKA PLAN PANELİ (Can; savaşta Stamina kadar genişler) ---
 	draw_rect(Rect2(panel_rect.position + Vector2(1, 2), panel_rect.size), Color(0.0, 0.0, 0.0, 0.44))
 	draw_rect(panel_rect, COL_BG)
 	_draw_bevel_frame(panel_rect, COL_OUTLINE, COL_IRON_HI, COL_IRON_LO)
@@ -280,7 +298,7 @@ func _draw() -> void:
 	draw_rect(Rect2(2.0, panel_h - 3.0, 1.0, 1.0), COL_RIVET)
 	draw_rect(Rect2(panel_w - 3.0, panel_h - 3.0, 1.0, 1.0), COL_RIVET)
 
-	# --- 2. CAN BARI (ETRAFI BÜYÜCÜDE MAVİ, SAVAŞÇIDA KIRMIZI) ---
+	# --- 2. CAN BARI (HER ZAMAN GÖRÜNÜR — BÜYÜCÜDE MAVİ, SAVAŞÇIDA KIRMIZI ÇERÇEVE) ---
 	var low_hp: bool = hp > 0.0 and hp <= 2.0
 	var hp_pulse: float = (0.5 + 0.5 * sin(_t * 8.5)) if low_hp else 0.0
 	var heart_tint: Color = Color(1.0 + hp_pulse * 0.35 + _hurt_flash * 0.5, 1.0 - hp_pulse * 0.15, 1.0 - hp_pulse * 0.15, 1.0)
@@ -338,12 +356,7 @@ func _draw() -> void:
 	draw_rect(Rect2(hp_rim.position.x, hp_rim.end.y - 1.0, 2.0, 1.0), border_hi)
 	draw_rect(Rect2(hp_rim.end.x - 2.0, hp_rim.position.y, 2.0, 1.0), border_hi)
 
-	var hp_txt: String = "%d/%d" % [int(roundf(hp)), units]
-	var hp_txt_sz: Vector2 = FONT_MAIN.get_string_size(hp_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
-	var hp_txt_pos: Vector2 = Vector2(hp_inner.end.x - hp_txt_sz.x - 2.0, hp_inner.position.y + 7.0)
-	_draw_outlined_text(hp_txt, hp_txt_pos, 8, Color(0.98, 0.94, 0.90, 0.96))
-
-	# --- 3. STAMİNA BARI (YALNIZCA SAVAŞTA GÖRÜNÜR) ---
+	# --- 3. STAMİNA / ENERJİ BARI (YALNIZCA SAVAŞTA GÖRÜNÜR) ---
 	if ease_sta > 0.02:
 		var sa: float = ease_sta
 		var sta_slide: float = roundf((1.0 - ease_sta) * -4.0)
@@ -377,8 +390,27 @@ func _draw() -> void:
 
 		_draw_bar_rim(sta_outer, Color(0.38, 0.42, 0.52, 0.88 * sa), Color(0.15, 0.17, 0.22, 0.95 * sa))
 
-	# --- 4. AŞAĞI DOĞRU ENVANTER EKLEME BİLDİRİMLERİ (Gold / Shard / Soul / Core) ---
+	# --- 4. SAVAŞ DIŞI 7/24 SOUL SAYACI (yalnızca savaş dışındayken sürekli görünür) ---
 	var ty: float = panel_h + 3.0
+	if ease_soul > 0.02:
+		var ba: float = ease_soul
+		var badge_slide: float = roundf((1.0 - ease_soul) * -4.0)
+		var by: float = ty + badge_slide
+		var soul_str: String = str(souls)
+		var sw: float = FONT_MAIN.get_string_size(soul_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+		var bw: float = roundf(18.0 + sw + 6.0)
+		var b_rect: Rect2 = Rect2(0.0, by, bw, 13.0)
+
+		draw_rect(Rect2(b_rect.position + Vector2(1, 1), b_rect.size), Color(0.0, 0.0, 0.0, 0.36 * ba))
+		draw_rect(b_rect, Color(0.055, 0.06, 0.09, 0.82 * ba))
+		draw_rect(b_rect, Color(0.03, 0.03, 0.05, 0.95 * ba), false, 1.0)
+		draw_rect(Rect2(1.0, by + 1.0, 2.0, 11.0), Color(0.66, 0.82, 0.98, 0.92 * ba))
+		draw_texture_rect(_soul_tex, Rect2(5.0, by + 2.0, 9.0, 9.0), false, Color(1.0, 1.0, 1.0, ba))
+		var scol: Color = Color(0.90, 0.96, 1.0, ba).lerp(Color(1.0, 1.0, 1.0, ba), _soul_flash * 0.7)
+		_draw_outlined_text(soul_str, Vector2(17.0, by + 10.0), 9, scol)
+		ty += roundf(15.0 * ease_soul)
+
+	# --- 5. AŞAĞI DOĞRU ENVANTER EKLEME BİLDİRİMLERİ (Gold / Shard / Soul / Core) ---
 	for entry: Dictionary in _toasts:
 		var kind: String = String(entry["kind"])
 		var amt: int = int(entry["amount"])
@@ -432,7 +464,6 @@ func _draw() -> void:
 		draw_rect(Rect2(pill_rect.position + Vector2(1, 1), pill_rect.size), Color(0.0, 0.0, 0.0, 0.36 * alpha))
 		draw_rect(pill_rect, Color(0.055, 0.06, 0.09, 0.82 * alpha))
 		draw_rect(pill_rect, Color(0.03, 0.03, 0.05, 0.95 * alpha), false, 1.0)
-		# Sol kenar renkli vurgu çizgisi
 		draw_rect(Rect2(1.0, row_y + 1.0, 2.0, 11.0), accent_col)
 
 		draw_texture_rect(icon_tex, Rect2(5.0, row_y + 2.0, 9.0, 9.0), false, Color(1.0, 1.0, 1.0, alpha))

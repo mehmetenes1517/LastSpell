@@ -12,6 +12,7 @@ var _panel: PanelContainer
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
 var _resume_btn: Button
+var _exit_btn: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
 var _fs_btn: Button
@@ -86,11 +87,11 @@ func _build_layout() -> void:
 	menu_btn.pressed.connect(_on_main_menu_pressed)
 	_main_box.add_child(menu_btn)
 
-	var exit_btn: Button = _make_menu_btn("EXIT", Color(0.96, 0.45, 0.42))
-	exit_btn.pressed.connect(func() -> void:
+	_exit_btn = _make_menu_btn("EXIT", Color(0.96, 0.45, 0.42))
+	_exit_btn.pressed.connect(func() -> void:
 		HorrorUI.play_ui_click(self, 0.8)
 		get_tree().quit())
-	_main_box.add_child(exit_btn)
+	_main_box.add_child(_exit_btn)
 
 	# --- AYARLAR ALT MENÜSÜ ---
 	_settings_box = VBoxContainer.new()
@@ -166,6 +167,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_open and kev.keycode == KEY_TAB:
 		get_viewport().set_input_as_handled()
 		return
+	if is_open:
+		var vp: Viewport = get_viewport()
+		if vp != null and vp.gui_get_focus_owner() == null:
+			var is_down: bool = event.is_action_pressed("ui_down") or kev.keycode == KEY_DOWN or kev.keycode == KEY_S
+			var is_up: bool = event.is_action_pressed("ui_up") or kev.keycode == KEY_UP or kev.keycode == KEY_W
+			if is_down or is_up:
+				var target: Control = (_back_btn if is_up else _vol_slider) if _in_settings else (_exit_btn if is_up else _resume_btn)
+				if target != null:
+					target.grab_focus()
+					vp.set_input_as_handled()
+					return
 	if kev.keycode != KEY_ESCAPE:
 		return
 	if is_open:
@@ -188,8 +200,6 @@ func open_pause() -> void:
 	visible = true
 	_show_settings(false)
 	get_tree().paused = true
-	if _resume_btn != null:
-		_resume_btn.grab_focus()
 
 
 func close_pause() -> void:
@@ -205,13 +215,13 @@ func _show_settings(show_flag: bool) -> void:
 	_in_settings = show_flag
 	_main_box.visible = not show_flag
 	_settings_box.visible = show_flag
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var fo: Control = vp.gui_get_focus_owner()
+		if fo != null:
+			fo.release_focus()
 	if show_flag:
 		_refresh_settings_ui()
-		if _back_btn != null:
-			_back_btn.grab_focus()
-	else:
-		if _resume_btn != null:
-			_resume_btn.grab_focus()
 
 
 func _refresh_settings_ui() -> void:

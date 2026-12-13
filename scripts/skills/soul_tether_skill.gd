@@ -476,14 +476,17 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 	var cam: GameCamera = GameCamera.get_current(owner_player) if owner_player != null else null
 	var hud: HUD = get_tree().get_first_node_in_group("hud") as HUD
 
+	var origin_pos: Vector2 = _anchor_pos(origin_enemy) if (origin_enemy != null and is_instance_valid(origin_enemy)) else owner_player.global_position
 	if origin_enemy != null and is_instance_valid(origin_enemy):
-		CascadePopFx.spawn(world, _anchor_pos(origin_enemy), false, 0.95)
+		CascadePopFx.spawn(world, origin_pos, false, 0.95)
 	_pulse_flash = 1.0
+
+	# Büyük kombo (3+ bağlı düşman): tüm Spell Impact seslerini vuruş anında gecikmesiz aynı anda patlat
+	if wave.size() >= 2:
+		_play_all_spell_impacts(origin_pos)
 
 	var chain_hits: int = 1
 	var step_delay: float = clampf(0.072 - float(wave.size()) * 0.0018, 0.036, 0.072)
-	var played_mega_impact: bool = false
-	var last_tgt_pos: Vector2 = _anchor_pos(origin_enemy) if (origin_enemy != null and is_instance_valid(origin_enemy)) else owner_player.global_position
 
 	for i: int in wave.size():
 		if not is_inside_tree():
@@ -503,7 +506,6 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 		var from_node: Node2D = (raw_from as Node2D) if is_instance_valid(raw_from) else null
 		var from_pos: Vector2 = _anchor_pos(from_node) if from_node != null else (entry.get("from_fallback") as Vector2)
 		var tgt_pos: Vector2 = _anchor_pos(target)
-		last_tgt_pos = tgt_pos
 
 		chain_hits += 1
 		var is_last: bool = (i == wave.size() - 1) and chain_hits >= 3
@@ -532,16 +534,11 @@ func _run_domino_cascade(origin_enemy: Node2D, wave: Array[Dictionary], mirror_d
 			if dir_k.length_squared() > 0.01:
 				cam.kick(dir_k, 160.0 if is_last else 65.0)
 		if is_last:
-			played_mega_impact = true
-			_play_all_spell_impacts(tgt_pos)
 			Sfx.play_at(owner_player, tgt_pos, SFX_FINALE, -1.0, 0.02, 0.54)
 			if cam != null:
 				cam.hitstop(0.16, 0.16)
 			if echo_sever_enabled:
 				_echo_sever(world, tgt_pos)
-
-	if not played_mega_impact and chain_hits >= 3 and owner_player != null and is_instance_valid(owner_player):
-		_play_all_spell_impacts(last_tgt_pos)
 
 	_cascading = false
 	_validate_anchors()

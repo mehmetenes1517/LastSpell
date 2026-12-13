@@ -18,7 +18,9 @@ var _main_view: VBoxContainer
 var _play_view: VBoxContainer
 var _settings_view: VBoxContainer
 var _play_btn: TextureButton
+var _exit_btn: TextureButton
 var _full_btn: Button
+var _play_back_btn: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
 var _fs_btn: Button
@@ -44,12 +46,37 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey:
-		var kev: InputEventKey = event as InputEventKey
-		if kev.pressed and not kev.echo and kev.keycode == KEY_ESCAPE and _page != "main":
-			get_viewport().set_input_as_handled()
-			HorrorUI.play_ui_click(self, 0.9)
-			_switch_page("main")
+	if not (event is InputEventKey):
+		return
+	var kev: InputEventKey = event as InputEventKey
+	if not kev.pressed or kev.echo:
+		return
+	if kev.keycode == KEY_ESCAPE and _page != "main":
+		get_viewport().set_input_as_handled()
+		HorrorUI.play_ui_click(self, 0.9)
+		_switch_page("main")
+		return
+	# Hiçbir buton odakta değilken yukarı/aşağı tuşuna basılınca klavye seçimini başlat
+	var vp: Viewport = get_viewport()
+	if vp != null and vp.gui_get_focus_owner() == null:
+		var is_down: bool = event.is_action_pressed("ui_down") or kev.keycode == KEY_DOWN or kev.keycode == KEY_S
+		var is_up: bool = event.is_action_pressed("ui_up") or kev.keycode == KEY_UP or kev.keycode == KEY_W
+		if is_down or is_up:
+			var target: Control = _get_page_edge_focus(is_up)
+			if target != null:
+				target.grab_focus()
+				vp.set_input_as_handled()
+
+
+func _get_page_edge_focus(pick_last: bool) -> Control:
+	match _page:
+		"main":
+			return _exit_btn if pick_last else _play_btn
+		"play":
+			return _play_back_btn if pick_last else _full_btn
+		"settings":
+			return _settings_back_btn if pick_last else _vol_slider
+	return null
 
 
 func _build_horror_menu() -> void:
@@ -81,11 +108,11 @@ func _build_horror_menu() -> void:
 		_switch_page("settings"))
 	_main_view.add_child(settings_btn)
 
-	var exit_btn: TextureButton = HorrorUI.make_sprite_button(HorrorUI.REG_BTN_EXIT_NORMAL, HorrorUI.REG_BTN_EXIT_HOVER, Vector2(104, 30))
-	exit_btn.pressed.connect(func() -> void:
+	_exit_btn = HorrorUI.make_sprite_button(HorrorUI.REG_BTN_EXIT_NORMAL, HorrorUI.REG_BTN_EXIT_HOVER, Vector2(104, 30))
+	_exit_btn.pressed.connect(func() -> void:
 		HorrorUI.play_ui_click(self, 0.8)
 		get_tree().quit())
-	_main_view.add_child(exit_btn)
+	_main_view.add_child(_exit_btn)
 
 	# --- 2) MOD SEÇİMİ ---
 	_play_view = VBoxContainer.new()
@@ -135,11 +162,11 @@ func _build_horror_menu() -> void:
 	boss_pick_btn.pressed.connect(_on_boss_pick_pressed.bind(boss_pick_btn))
 	boss_row.add_child(boss_pick_btn)
 
-	var play_back_btn: Button = _make_btn("BACK", Color(0.76, 0.72, 0.72), 18)
-	play_back_btn.pressed.connect(func() -> void:
+	_play_back_btn = _make_btn("BACK", Color(0.76, 0.72, 0.72), 18)
+	_play_back_btn.pressed.connect(func() -> void:
 		HorrorUI.play_ui_click(self, 0.9)
 		_switch_page("main"))
-	_play_view.add_child(play_back_btn)
+	_play_view.add_child(_play_back_btn)
 
 	# --- 3) AYARLAR ---
 	_settings_view = VBoxContainer.new()
@@ -205,20 +232,16 @@ func _switch_page(target: String) -> void:
 	_main_view.visible = target == "main"
 	_play_view.visible = target == "play"
 	_settings_view.visible = target == "settings"
-	match target:
-		"main":
-			if _play_btn != null:
-				_play_btn.grab_focus()
-		"play":
-			if _full_btn != null:
-				_full_btn.grab_focus()
-		"settings":
-			var pct: float = HorrorUI.get_master_volume_percent()
-			_vol_slider.set_value_no_signal(pct)
-			_vol_value_lbl.text = "%d%%" % int(roundf(pct))
-			_fs_btn.text = "FULLSCREEN: ON" if HorrorUI.is_fullscreen() else "FULLSCREEN: OFF"
-			if _settings_back_btn != null:
-				_settings_back_btn.grab_focus()
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var fo: Control = vp.gui_get_focus_owner()
+		if fo != null:
+			fo.release_focus()
+	if target == "settings":
+		var pct: float = HorrorUI.get_master_volume_percent()
+		_vol_slider.set_value_no_signal(pct)
+		_vol_value_lbl.text = "%d%%" % int(roundf(pct))
+		_fs_btn.text = "FULLSCREEN: ON" if HorrorUI.is_fullscreen() else "FULLSCREEN: OFF"
 
 
 func _on_volume_changed(val: float) -> void:

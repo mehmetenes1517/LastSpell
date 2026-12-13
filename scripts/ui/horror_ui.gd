@@ -61,8 +61,22 @@ static func make_button_style(hover: bool = false, pressed: bool = false) -> Sty
 	return sb
 
 
+static func _bind_hover_focus_cleanup(ctrl: BaseButton) -> void:
+	ctrl.focus_mode = Control.FOCUS_ALL
+	ctrl.mouse_entered.connect(func() -> void:
+		var vp: Viewport = ctrl.get_viewport()
+		if vp != null:
+			var fo: Control = vp.gui_get_focus_owner()
+			if fo != null:
+				fo.release_focus())
+	ctrl.mouse_exited.connect(func() -> void:
+		if ctrl.has_focus():
+			ctrl.release_focus())
+
+
 static func style_text_button(btn: Button, font_size: int = 10, text_color: Color = Color(0.92, 0.87, 0.84)) -> void:
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bind_hover_focus_cleanup(btn)
 	btn.add_theme_font_override("font", FONT_TITLE)
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.add_theme_color_override("font_color", text_color)
@@ -83,6 +97,7 @@ static func style_text_button(btn: Button, font_size: int = 10, text_color: Colo
 static func make_sprite_button(region_normal: Rect2, region_hover: Rect2, min_size: Vector2 = Vector2(104, 30)) -> TextureButton:
 	var tb: TextureButton = TextureButton.new()
 	tb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bind_hover_focus_cleanup(tb)
 	tb.ignore_texture_size = true
 	tb.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	tb.custom_minimum_size = min_size
