@@ -162,6 +162,16 @@ func _draw_eyes() -> void:
 
 func _draw() -> void:
 	super._draw()
+	# Pale-bone / blood-edged floor slash-arc telegraph during windup so attacks are readable
+	if not dead and state == State.WINDUP and target_ok():
+		var k: float = 1.0 - clampf(_state_timer / maxf(windup_time, 0.05), 0.0, 1.0)
+		var base_w: float = to_target().angle()
+		var half_w: float = deg_to_rad(slash_arc_deg) * 0.5
+		var c_w: Vector2 = Vector2(0.0, -6.0)
+		var col_w: Color = Color(0.96, 0.32, 0.36, 0.28 + 0.55 * k)
+		draw_arc(c_w, slash_reach * (0.72 + 0.22 * k), base_w - half_w, base_w + half_w, 16, col_w, 1.4)
+		draw_line(c_w, c_w + Vector2.from_angle(base_w - half_w) * slash_reach * 0.85, Color(col_w.r, col_w.g, col_w.b, col_w.a * 0.55), 1.0)
+		draw_line(c_w, c_w + Vector2.from_angle(base_w + half_w) * slash_reach * 0.85, Color(col_w.r, col_w.g, col_w.b, col_w.a * 0.55), 1.0)
 	# Uzun kolların kesme izi
 	if _slash_fx > 0.0:
 		var a: float = _slash_fx / 0.18

@@ -76,7 +76,7 @@ func _enemy_process(delta: float) -> void:
 			_hug_timer -= delta
 			if _hug_timer <= 0.0:
 				_hug_timer = hug_tick
-				_target.take_damage(hug_damage, global_position, false)
+				_target.take_damage(hug_damage, global_position, false, "GRAB")
 		State.STAGGER:
 			velocity = Vector2.ZERO   # sadece savrulma hareket ettirir
 			if _state_timer <= 0.0:

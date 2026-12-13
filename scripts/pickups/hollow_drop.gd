@@ -37,6 +37,8 @@ static var _tex_cache: Dictionary = {}
 @export var boss_core_name: String = "Unsevered Core"
 @export var magnet_radius: float = 52.0
 @export var magnet_delay: float = 0.42
+## When true, the drop still bounces and hovers visually but cannot be magnetized or picked up yet.
+@export var pickup_locked: bool = false
 
 var _vel: Vector2 = Vector2.ZERO
 var _z: float = 0.0
@@ -116,10 +118,10 @@ func _physics_process(delta: float) -> void:
 			else:
 				_grounded = true
 				_vel = Vector2.ZERO
-	elif _age > magnet_delay:
+	elif not pickup_locked and _age > magnet_delay:
 		_try_magnet(delta)
 
-	if not _collected and _age > magnet_delay:
+	if not _collected and not pickup_locked and _age > magnet_delay:
 		if _player == null or not is_instance_valid(_player):
 			_player = get_tree().get_first_node_in_group("player") as Player
 		if _player != null and is_instance_valid(_player) and not _player.is_dead:

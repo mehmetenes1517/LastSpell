@@ -5,6 +5,8 @@ extends Area2D
 
 signal triggered(stairs: HouseStairs)
 
+const FONT_MAIN: Font = preload("res://Assets/Font/Evil Empire.otf")
+
 var target_position: Vector2 = Vector2.ZERO
 var target_floor_label: String = ""
 var seeping_hollow_mist: bool = false
@@ -70,3 +72,21 @@ func _draw() -> void:
 		var py: float = 4.0 - phase * 22.0
 		var a: float = sin(phase * PI) * 0.55
 		draw_rect(Rect2(px - 1.0, py - 1.0, 2.0, 2.0), Color(0.6, 0.96, 1.0, a))
+	# Crisp floating wayfinding label above the basement trapdoor
+	if target_floor_label != "":
+		var bob: float = roundf(sin(_t * 4.5) * 1.8)
+		var txt: String = target_floor_label
+		var tw: float = FONT_MAIN.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+		var p: Vector2 = Vector2(roundf(-tw * 0.5), -16.0 + bob)
+		var out: Color = Color(0.02, 0.03, 0.05, 0.92)
+		var col: Color = Color(0.62, 0.96, 1.0, 0.86 + 0.14 * sin(_t * 5.0))
+		draw_string(FONT_MAIN, p + Vector2(-1, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, out)
+		draw_string(FONT_MAIN, p + Vector2(1, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, out)
+		draw_string(FONT_MAIN, p + Vector2(0, -1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, out)
+		draw_string(FONT_MAIN, p + Vector2(0, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, out)
+		draw_string(FONT_MAIN, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, col)
+		var ty: float = -12.0 + bob
+		var tri: PackedVector2Array = PackedVector2Array([
+			Vector2(-2.5, ty), Vector2(2.5, ty), Vector2(0.0, ty + 3.0)
+		])
+		draw_colored_polygon(tri, col)

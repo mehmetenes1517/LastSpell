@@ -69,7 +69,7 @@ func _burst() -> void:
 	_exploded = true
 	Sfx.play_at(self, global_position, SFX_BURST, -1.0, 0.05, 0.88)
 	if target_ok() and global_position.distance_to(_target.global_position) < burst_radius:
-		_target.take_damage(burst_damage, global_position)
+		_target.take_damage(burst_damage, global_position, true, "BURST")
 	var cloud: MistCloud = MistCloud.new()
 	cloud.radius = burst_radius
 	cloud.lifetime = cloud_time
@@ -111,12 +111,31 @@ func _update_visuals() -> void:
 
 func _on_hurt() -> void:
 	# Doğrudan yakın vuruş yerse hemen hızlı şişmeye başlar — zincirle uzaktan patlatmak daha güvenli!
-	if state != State.SWELL:
-		_set_state(State.SWELL, swell_time * 0.58)
-		Sfx.play_at(self, global_position, SFX_SWELL, -5.0, 0.06, 1.55)
-		sprite.play("explode")
-		sprite.pause()
+	force_swell(swell_time * 0.58, 1.55)
+
+
+func force_swell(duration: float = -1.0, pitch: float = 1.35) -> void:
+	if dead or _exploded or state == State.SWELL:
+		return
+	var d: float = duration if duration > 0.0 else swell_time
+	_set_state(State.SWELL, d)
+	Sfx.play_at(self, global_position, SFX_SWELL, -5.0, 0.06, pitch)
+	sprite.play("explode")
+	sprite.pause()
 
 
 func _on_reset() -> void:
 	_set_state(State.IDLE)
+
+
+func _draw() -> void:
+	super._draw()
+	if dead or state != State.SWELL:
+		return
+	# Eerie expanding pale-crimson tension ring showing the exact burst_radius before detonation
+	var k: float = 1.0 - clampf(_state_timer / maxf(swell_time, 0.05), 0.0, 1.0)
+	var center: Vector2 = Vector2(0.0, -4.0)
+	var inner_r: float = maxf(4.0, burst_radius * k)
+	draw_circle(center, inner_r, Color(0.95, 0.24, 0.28, 0.08 + 0.16 * k))
+	draw_arc(center, burst_radius, 0.0, TAU, 28, Color(0.95, 0.86, 0.88, 0.35 + 0.55 * k), 1.0 + k * 0.8)
+	draw_arc(center, inner_r, 0.0, TAU, 24, Color(1.0, 0.32, 0.36, 0.55 + 0.40 * k), 1.2)

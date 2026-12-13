@@ -31,6 +31,7 @@ var _material: ShaderMaterial
 var _sprite: AnimatedSprite2D
 var _t: float = 0.0
 var _freeze_flash: float = 0.35
+var _hurt_flash: float = 0.0
 var _heartbeat_timer: float = 0.0
 var _alert_timer: float = 0.0
 
@@ -58,19 +59,25 @@ func set_body_hidden(is_hidden: bool) -> void:
 		_sprite.visible = not is_hidden
 
 
+func trigger_hurt_flash() -> void:
+	_hurt_flash = 1.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	_freeze_flash = maxf(_freeze_flash - delta, 0.0)
+	_hurt_flash = maxf(_hurt_flash - delta * 3.2, 0.0)
 	_update_danger(delta)
 	if _material != null:
 		# Donma anında beyaz parlama, ardından renk hızla çekilip griye döner
 		var k: float = clampf(1.0 - _freeze_flash / 0.35, 0.0, 1.0)
 		_material.set_shader_parameter("amount", k)
-		_material.set_shader_parameter("flash", _freeze_flash / 0.35 * 0.8)
+		_material.set_shader_parameter("flash", maxf(_freeze_flash / 0.35 * 0.8, _hurt_flash * 0.65))
 		_material.set_shader_parameter("brightness", 0.82 + 0.04 * sin(_t * 3.0))
 	if _sprite != null:
-		if danger_intensity > 0.15:
-			var j: float = danger_intensity * 1.4
+		_sprite.modulate = Color.WHITE.lerp(Color(1.0, 0.32, 0.34), _hurt_flash)
+		if danger_intensity > 0.15 or _hurt_flash > 0.1:
+			var j: float = maxf(danger_intensity * 1.4, _hurt_flash * 2.2)
 			_sprite.position = Vector2(randf_range(-j, j), randf_range(-j * 0.5, j * 0.5))
 		else:
 			_sprite.position = Vector2.ZERO

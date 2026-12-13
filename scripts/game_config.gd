@@ -18,3 +18,9 @@ static var dungeon_mode: DungeonMode = DungeonMode.FULL
 static var boss_choice: BossChoice = BossChoice.RANDOM
 ## True when returning from the Outer Village into the Wizard's House front door
 static var house_spawn_at_door: bool = false
+## True once the player finishes or skips the interactive tutorial
+static var tutorial_completed: bool = false
+## True once the player pulls off their first domino chain detonation in combat
+static var first_chain_shown: bool = false
+## True while running inside the dedicated TutorialArena scene
+static var in_tutorial: bool = false

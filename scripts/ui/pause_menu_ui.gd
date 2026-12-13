@@ -3,6 +3,7 @@ extends Control
 ## Oyun içi Duraklatma Menüsü ([ESC]): FreeHorrorUi.png çerçeve, kurukafa ve butonlarıyla.
 
 const TITLE_SCENE: String = "res://scenes/title_screen.tscn"
+const TUTORIAL_SCENE: String = "res://scenes/tutorial.tscn"
 
 var hud_ref: HUD = null
 var is_open: bool = false
@@ -12,6 +13,7 @@ var _panel: PanelContainer
 var _main_box: VBoxContainer
 var _settings_box: VBoxContainer
 var _resume_btn: Button
+var _tutorial_btn: Button
 var _exit_btn: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
@@ -42,7 +44,7 @@ func _build_layout() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "PausePanel"
 	_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_panel.custom_minimum_size = Vector2(188, 194)
+	_panel.custom_minimum_size = Vector2(188, 214)
 	_panel.add_theme_stylebox_override("panel", HorrorUI.make_panel_style(false))
 	center.add_child(_panel)
 
@@ -78,6 +80,10 @@ func _build_layout() -> void:
 		HorrorUI.play_ui_click(self, 1.05)
 		close_pause())
 	_main_box.add_child(_resume_btn)
+
+	_tutorial_btn = _make_menu_btn("TUTORIAL", Color(0.56, 0.96, 0.94))
+	_tutorial_btn.pressed.connect(_on_tutorial_pressed)
+	_main_box.add_child(_tutorial_btn)
 
 	var settings_btn: Button = _make_menu_btn("SETTINGS", Color(0.88, 0.84, 0.78))
 	settings_btn.pressed.connect(func() -> void:
@@ -228,6 +234,8 @@ func open_pause() -> void:
 		return
 	is_open = true
 	visible = true
+	if _tutorial_btn != null:
+		_tutorial_btn.visible = not GameConfig.in_tutorial
 	_show_settings(false)
 	get_tree().paused = true
 
@@ -278,6 +286,14 @@ func _on_fullscreen_pressed() -> void:
 	HorrorUI.play_ui_click(self, 1.0)
 	var fs: bool = HorrorUI.toggle_fullscreen()
 	_fs_btn.text = "FULLSCREEN: ON" if fs else "FULLSCREEN: OFF"
+
+
+func _on_tutorial_pressed() -> void:
+	HorrorUI.play_ui_click(self, 1.0)
+	is_open = false
+	visible = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file(TUTORIAL_SCENE)
 
 
 func _on_main_menu_pressed() -> void:

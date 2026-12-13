@@ -5,6 +5,7 @@ extends Control
 
 const START_SCENE: String = "res://scenes/wizard_house.tscn"
 const DUNGEON_SCENE: String = "res://scenes/dungeon.tscn"
+const TUTORIAL_SCENE: String = "res://scenes/tutorial.tscn"
 const MENU_MUSIC: AudioStream = preload("res://Assets/Music/Menu.mp3")
 
 @onready var menu_slot: CenterContainer = $Center/VBox/MenuSlot
@@ -20,6 +21,7 @@ var _play_view: VBoxContainer
 var _settings_view: VBoxContainer
 var _play_btn: TextureButton
 var _exit_btn: TextureButton
+var _tutorial_btn: Button
 var _full_btn: Button
 var _play_back_btn: Button
 var _vol_slider: HSlider
@@ -92,7 +94,7 @@ func _get_page_edge_focus(pick_last: bool) -> Control:
 		"main":
 			return _exit_btn if pick_last else _play_btn
 		"play":
-			return _play_back_btn if pick_last else _full_btn
+			return _play_back_btn if pick_last else _tutorial_btn
 		"settings":
 			return _settings_back_btn if pick_last else _vol_slider
 	return null
@@ -102,7 +104,7 @@ func _build_horror_menu() -> void:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.name = "HorrorMenuPanel"
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	panel.custom_minimum_size = Vector2(196, 146)
+	panel.custom_minimum_size = Vector2(204, 158)
 	panel.add_theme_stylebox_override("panel", HorrorUI.make_panel_style(false))
 	menu_slot.add_child(panel)
 
@@ -135,7 +137,7 @@ func _build_horror_menu() -> void:
 
 	# --- 2) MOD SEÇİMİ ---
 	_play_view = VBoxContainer.new()
-	_play_view.add_theme_constant_override("separation", 4)
+	_play_view.add_theme_constant_override("separation", 3)
 	_play_view.alignment = BoxContainer.ALIGNMENT_CENTER
 	_play_view.visible = false
 	stack.add_child(_play_view)
@@ -158,11 +160,15 @@ func _build_horror_menu() -> void:
 	HorrorUI.style_title_label(mode_title, 12, Color(0.92, 0.26, 0.26))
 	play_header.add_child(mode_title)
 
-	_full_btn = _make_btn("FULL DUNGEON", Color(0.95, 0.92, 0.88))
+	_tutorial_btn = _make_btn("TUTORIAL  (1 MIN)", Color(0.55, 0.98, 0.96), 19)
+	_tutorial_btn.pressed.connect(_on_tutorial_pressed)
+	_play_view.add_child(_tutorial_btn)
+
+	_full_btn = _make_btn("FULL DUNGEON", Color(0.95, 0.92, 0.88), 19)
 	_full_btn.pressed.connect(_on_full_pressed)
 	_play_view.add_child(_full_btn)
 
-	var rush_btn: Button = _make_btn("RUSH MODE  (1 ROOM)", Color(0.68, 0.96, 0.90))
+	var rush_btn: Button = _make_btn("RUSH MODE  (1 ROOM)", Color(0.68, 0.96, 0.90), 19)
 	rush_btn.pressed.connect(_on_rush_pressed)
 	_play_view.add_child(rush_btn)
 
@@ -171,17 +177,17 @@ func _build_horror_menu() -> void:
 	boss_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_play_view.add_child(boss_row)
 
-	var boss_btn: Button = _make_btn("BOSS ARENA", Color(1.0, 0.48, 0.44))
-	boss_btn.custom_minimum_size = Vector2(90, 21)
+	var boss_btn: Button = _make_btn("BOSS ARENA", Color(1.0, 0.48, 0.44), 19)
+	boss_btn.custom_minimum_size = Vector2(90, 19)
 	boss_btn.pressed.connect(_on_boss_debug_pressed)
 	boss_row.add_child(boss_btn)
 
-	var boss_pick_btn: Button = _make_btn("RANDOM", Color(0.95, 0.78, 0.52))
-	boss_pick_btn.custom_minimum_size = Vector2(58, 21)
+	var boss_pick_btn: Button = _make_btn("RANDOM", Color(0.95, 0.78, 0.52), 19)
+	boss_pick_btn.custom_minimum_size = Vector2(58, 19)
 	boss_pick_btn.pressed.connect(_on_boss_pick_pressed.bind(boss_pick_btn))
 	boss_row.add_child(boss_pick_btn)
 
-	_play_back_btn = _make_btn("BACK", Color(0.76, 0.72, 0.72), 18)
+	_play_back_btn = _make_btn("BACK", Color(0.76, 0.72, 0.72), 17)
 	_play_back_btn.pressed.connect(func() -> void:
 		HorrorUI.play_ui_click(self, 0.9)
 		_switch_page("main"))
@@ -310,6 +316,13 @@ func _on_fullscreen_pressed() -> void:
 	_fs_btn.text = "FULLSCREEN: ON" if fs else "FULLSCREEN: OFF"
 
 
+func _on_tutorial_pressed() -> void:
+	HorrorUI.play_ui_click(self, 1.08)
+	GameConfig.dungeon_mode = GameConfig.DungeonMode.FULL
+	GameConfig.boss_choice = GameConfig.BossChoice.RANDOM
+	get_tree().change_scene_to_file(TUTORIAL_SCENE)
+
+
 func _on_full_pressed() -> void:
 	HorrorUI.play_ui_click(self, 1.05)
 	GameConfig.dungeon_mode = GameConfig.DungeonMode.FULL
@@ -350,3 +363,26 @@ func _draw_backdrop() -> void:
 	var pb: Vector2 = warrior_anim.position + Vector2(-18, -4)
 	var pulse: float = 0.72 + 0.28 * sin(_t * 4.0)
 	ChainDrawer.draw_chain(backdrop, ChainDrawer.WIZARD_OVERN_BOND, pa, pb, Color(1.0, 0.85, 0.85, 0.72 * pulse), 26.0, 8.5, 4.5, _t * 3.2)
+
+	# Instant 3-second premise labels directly beneath Wizard & Overn
+	_draw_role_caption(mage_anim.position + Vector2(0, 44), "OLD WIZARD", "[LMB] Links Souls", Color(0.45, 0.94, 1.0), Color(0.80, 0.92, 0.96))
+	_draw_role_caption(warrior_anim.position + Vector2(0, 44), "OVERN  (CURSE)", "[SPACE] Detonates", Color(1.0, 0.38, 0.40), Color(0.96, 0.80, 0.80))
+
+
+func _draw_role_caption(center_pos: Vector2, title_txt: String, sub_txt: String, title_col: Color, sub_col: Color) -> void:
+	var f: Font = HorrorUI.FONT_TITLE
+	var tw: float = f.get_string_size(title_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+	var sw: float = f.get_string_size(sub_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
+	_draw_outlined_caption(title_txt, Vector2(center_pos.x - tw * 0.5, center_pos.y), 9, title_col)
+	_draw_outlined_caption(sub_txt, Vector2(center_pos.x - sw * 0.5, center_pos.y + 10.0), 7, sub_col)
+
+
+func _draw_outlined_caption(txt: String, pos: Vector2, sz: int, col: Color) -> void:
+	var f: Font = HorrorUI.FONT_TITLE
+	var p: Vector2 = pos.floor()
+	var out: Color = Color(0.02, 0.015, 0.03, col.a)
+	backdrop.draw_string(f, p + Vector2(-1, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, out)
+	backdrop.draw_string(f, p + Vector2(1, 0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, out)
+	backdrop.draw_string(f, p + Vector2(0, -1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, out)
+	backdrop.draw_string(f, p + Vector2(0, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, out)
+	backdrop.draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)

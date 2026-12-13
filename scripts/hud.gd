@@ -21,9 +21,13 @@ extends CanvasLayer
 @onready var boss_bar: Range = get_node_or_null("BossBarBox/BossBar") as Range
 
 const SOUL_SHEET_TEX: Texture2D = preload("res://Assets/Pickups/hollow_soul_sheet_64x16.png")
+const CombatCueStripScript := preload("res://scripts/ui/combat_cue_strip.gd")
 
 var _orb_slot: PanelContainer = null
 var _orb_reject_flash: float = 0.0
+var _space_badge: PanelContainer = null
+var _space_badge_label: Label = null
+var _space_badge_style: StyleBoxFlat = null
 var _message_tween: Tween
 var _slot_styles: Dictionary = {}
 var _grimoire_style: StyleBoxFlat
@@ -35,6 +39,7 @@ var pause_menu_ui: PauseMenuUI
 var dread_vignette: DreadVignette
 var aim_reticle: AimReticle
 var chain_combo_ui: ChainComboUI
+var combat_cue_strip: CombatCueStripScript
 
 
 func _ready() -> void:
@@ -63,10 +68,16 @@ func _ready() -> void:
 	chain_combo_ui.name = "ChainComboUI"
 	add_child(chain_combo_ui)
 
+	combat_cue_strip = CombatCueStripScript.new()
+	combat_cue_strip.name = "CombatCueStrip"
+	combat_cue_strip.boss_bar_box_ref = boss_bar_box
+	add_child(combat_cue_strip)
+
 	dialogue_ui = DialogueUI.new()
 	dialogue_ui.name = "DialogueUI"
 	add_child(dialogue_ui)
 	dialogue_ui.skill_bar_ref = bottom_chrome if bottom_chrome != null else skill_bar
+	combat_cue_strip.dialogue_ui_ref = dialogue_ui
 
 	pause_menu_ui = PauseMenuUI.new()
 	pause_menu_ui.name = "PauseMenuUI"
@@ -74,6 +85,7 @@ func _ready() -> void:
 	add_child(pause_menu_ui)
 
 	_build_orb_slot()
+	_build_space_badge()
 	_init_slot_styles()
 	if warrior_timer_bar != null:
 		warrior_timer_bar.set_warrior_active(false, true)
@@ -158,10 +170,51 @@ func _build_orb_slot() -> void:
 	_orb_slot = slot
 
 
+func _build_space_badge() -> void:
+	if bottom_chrome == null:
+		return
+	var badge: PanelContainer = PanelContainer.new()
+	badge.name = "SpaceBadge"
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.anchor_top = 1.0
+	badge.anchor_bottom = 1.0
+	badge.offset_left = -152.0
+	badge.offset_top = -22.0
+	badge.offset_right = -78.0
+	badge.offset_bottom = -6.0
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_space_badge_style = _make_slot_style(Color(0.76, 0.28, 0.34, 0.90))
+	_space_badge_style.content_margin_left = 4.0
+	_space_badge_style.content_margin_right = 4.0
+	_space_badge_style.content_margin_top = 2.0
+	_space_badge_style.content_margin_bottom = 2.0
+	badge.add_theme_stylebox_override("panel", _space_badge_style)
+
+	var lbl: Label = Label.new()
+	lbl.text = "[SPACE] OVERN"
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", HorrorUI.FONT_TITLE)
+	lbl.add_theme_font_size_override("font_size", 7)
+	lbl.add_theme_color_override("font_color", Color(0.96, 0.78, 0.78, 0.95))
+	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl.add_theme_constant_override("outline_size", 2)
+	badge.add_child(lbl)
+
+	bottom_chrome.add_child(badge)
+	_space_badge = badge
+	_space_badge_label = lbl
+
+
 func _process(delta: float) -> void:
 	_orb_reject_flash = maxf(_orb_reject_flash - delta * 3.5, 0.0)
 	_update_skill_slots()
 	_update_grimoire_badge()
+	_update_space_badge()
 
 	if player == null:
 		return
@@ -209,6 +262,8 @@ func bind_player(p: Player) -> void:
 		dialogue_ui.bind_player(player, bottom_chrome if bottom_chrome != null else skill_bar)
 	if aim_reticle != null:
 		aim_reticle.player = player
+	if combat_cue_strip != null:
+		combat_cue_strip.player = player
 
 	if status_panel != null:
 		var smax: float = player.warrior_stamina_max if player.form == Player.Form.WARRIOR else player.mage_stamina_max
@@ -259,6 +314,8 @@ func hide_boss_bar() -> void:
 func push_chain_combo(chain_count: int, finale: bool = false) -> void:
 	if chain_combo_ui != null:
 		chain_combo_ui.push_hit(chain_count, finale)
+	if combat_cue_strip != null and chain_count >= 2:
+		combat_cue_strip.mark_chain_completed()
 
 
 func _update_grimoire_badge() -> void:
@@ -273,6 +330,43 @@ func _update_grimoire_badge() -> void:
 		_grimoire_style.border_color = Color(0.32, 0.36, 0.46, 0.86)
 		if grimoire_badge_label != null:
 			grimoire_badge_label.add_theme_color_override("font_color", Color(0.74, 0.80, 0.88, 0.88))
+
+
+func _update_space_badge() -> void:
+	if _space_badge == null or _space_badge_label == null or _space_badge_style == null or player == null:
+		return
+	var p: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.009)
+	if player.darkness_locked:
+		_space_badge_label.text = "PURGING..."
+		_space_badge_style.bg_color = Color(0.08, 0.05, 0.11, 0.88)
+		_space_badge_style.border_color = Color(0.56, 0.24, 0.50, 0.85)
+		_space_badge_label.add_theme_color_override("font_color", Color(0.86, 0.62, 0.84, 0.90))
+		return
+	if player.form == Player.Form.WARRIOR:
+		var urgent: bool = player.get_warrior_time_left() <= 2.5
+		_space_badge_label.text = "[SPACE] RECALL!" if urgent else "[SPACE] RECALL"
+		if urgent:
+			_space_badge_style.bg_color = Color(0.22 + 0.10 * p, 0.05, 0.09, 0.95)
+			_space_badge_style.border_color = Color(1.0, 0.30 + 0.30 * p, 0.42, 1.0)
+			_space_badge_label.add_theme_color_override("font_color", Color(1.0, 0.82 + 0.18 * p, 0.84, 1.0))
+		else:
+			_space_badge_style.bg_color = Color(0.07, 0.06, 0.12, 0.88)
+			_space_badge_style.border_color = Color(0.58, 0.46, 0.88, 0.90)
+			_space_badge_label.add_theme_color_override("font_color", Color(0.84, 0.80, 1.0, 0.95))
+	else:
+		var chain_n: int = 0
+		if player.hollow_skills != null and player.hollow_skills.soul_tether != null:
+			chain_n = player.hollow_skills.soul_tether.get_chain_count()
+		if chain_n >= 2:
+			_space_badge_label.text = "[SPACE] UNLEASH!"
+			_space_badge_style.bg_color = Color(0.20 + 0.08 * p, 0.06, 0.08, 0.95)
+			_space_badge_style.border_color = Color(1.0, 0.42 + 0.32 * p, 0.36, 1.0)
+			_space_badge_label.add_theme_color_override("font_color", Color(1.0, 0.90 + 0.10 * p, 0.72, 1.0))
+		else:
+			_space_badge_label.text = "[SPACE] OVERN"
+			_space_badge_style.bg_color = Color(0.055, 0.06, 0.09, 0.86)
+			_space_badge_style.border_color = Color(0.68, 0.28, 0.34, 0.86)
+			_space_badge_label.add_theme_color_override("font_color", Color(0.92, 0.76, 0.78, 0.90))
 
 
 func _update_skill_slots() -> void:

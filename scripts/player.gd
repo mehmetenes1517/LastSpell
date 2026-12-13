@@ -92,6 +92,7 @@ signal soul_orb_blocked(reason: String)
 
 const SFX_RIPOUT: AudioStream = preload("res://Assets/Animations/SUP_LongArm_Slash.wav")
 const SFX_YANK: AudioStream = preload("res://Assets/Animations/SUP_Dissolve_IntoMist.wav")
+const SFX_HURT: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
 
 ## Savaşçı (Overn) kılıç sesleri
 const SFX_SWORD_ATTACK: Array[AudioStream] = [
@@ -288,6 +289,9 @@ var _betrayal_start: Vector2 = Vector2.ZERO
 var _betrayal_target: Vector2 = Vector2.ZERO
 var _overdrive_aura: PvfxBurst = null
 var _attack_flash: float = 0.0
+var _hurt_flash: float = 0.0
+var _hurt_arc_dir: Vector2 = Vector2.DOWN
+var _hurt_arc_timer: float = 0.0
 
 ## Ölünce / R'ye basınca dönülecek nokta (seviyenin başlangıcı veya son yakılan kontrol noktası)
 var respawn_point: Vector2 = Vector2.ZERO
@@ -407,6 +411,8 @@ func _physics_process(delta: float) -> void:
 	_attack_buffer = maxf(_attack_buffer - delta, 0.0)
 	_skill_buffer = maxf(_skill_buffer - delta, 0.0)
 	_attack_flash = maxf(_attack_flash - delta, 0.0)
+	_hurt_flash = maxf(_hurt_flash - delta * 4.5, 0.0)
+	_hurt_arc_timer = maxf(_hurt_arc_timer - delta, 0.0)
 	_invuln_timer = maxf(_invuln_timer - delta, 0.0)
 	_dash_timer = maxf(_dash_timer - delta, 0.0)
 	_vessel_shield = maxf(_vessel_shield - delta, 0.0)
@@ -461,18 +467,27 @@ func _physics_process(delta: float) -> void:
 
 ## Düşmanlar çağırır. from_pos: vuranın konumu (geri savrulma yönü için).
 ## knockback=false: savrulma yok (ör. sis bulutu, donmuş bedene sarılma)
-func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void:
+## hit_tag: opsiyonel kısa kaynak etiketi (ör. "MIST", "BODY") — oyuncunun hasar kaynağını anında görmesi için.
+func take_damage(amount: int, from_pos: Vector2, knockback: bool = true, hit_tag: String = "") -> void:
 	# Dash, şiddetli Yank-Back veya İhanet atılışı sırasında dokunulmazsın
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0 or _yanking_back or _betrayal_active:
 		return
 	if is_soul_orb:
 		exit_soul_orb(false)
-	if vessel_enabled and _is_body_hit(from_pos):
+	var body_hit: bool = _is_body_hit(from_pos)
+	if vessel_enabled and body_hit:
 		amount = _vessel_filter(amount)
 		if amount <= 0:
 			return
 	health = maxi(health - amount, 0)
 	_invuln_timer = invulnerable_time
+	_hurt_flash = 1.0
+	var hit_origin: Vector2 = _frozen_mage.global_position if (body_hit and _frozen_mage != null and is_instance_valid(_frozen_mage)) else global_position
+	var to_src: Vector2 = (from_pos - hit_origin).normalized()
+	if to_src == Vector2.ZERO:
+		to_src = facing
+	_hurt_arc_dir = to_src
+	_hurt_arc_timer = 0.36
 	var dir: Vector2 = (global_position - from_pos).normalized()
 	if dir == Vector2.ZERO:
 		dir = -facing
@@ -480,9 +495,14 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void
 		_knockback = dir * hurt_knockback
 	health_changed.emit(health, max_health)
 	damaged.emit(amount)
+	# Crisp audible hurt feedback (distinct lower thud on body hit / mist sting)
+	Sfx.play_at(self, hit_origin, SFX_HURT, -1.5, 0.04, 0.56 if body_hit else 0.72)
+	if body_hit and _frozen_mage != null and is_instance_valid(_frozen_mage):
+		_frozen_mage.trigger_hurt_flash()
 	if get_parent() != null:
-		# Biz hasar alınca kırmızıdan beyaza yavaşça dönen -N sayısı
-		DamageNumber.spawn(get_parent(), global_position, "-%d" % amount, Color(1.0, 0.18, 0.22), 12, Color(1.0, 1.0, 1.0))
+		var dmg_txt: String = "-%d %s" % [amount, hit_tag] if hit_tag != "" else ("-%d BODY" % amount if body_hit else "-%d" % amount)
+		DamageNumber.spawn(get_parent(), hit_origin + Vector2(0, -14), dmg_txt, Color(1.0, 0.22, 0.26), 11, Color(1.0, 1.0, 1.0))
+		HitSparks.spawn(get_parent(), hit_origin + Vector2(0, -10), Color(1.0, 0.28, 0.32), 7)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
 		cam.add_trauma(0.55)
@@ -1746,6 +1766,19 @@ func _draw() -> void:
 		draw_arc(center, 13.0, -PI * 0.5, -PI * 0.5 + TAU * ratio, 20, Color(0.65, 0.98, 1.0, 0.52), 1.0)
 		return
 	draw_rect(Rect2(-6, -2, 12, 4), Color(0, 0, 0, 0.25))
+	# Crisp directional crimson arc pointing toward the damage source so hits are never mysterious
+	if _hurt_arc_timer > 0.0:
+		var ha: float = clampf(_hurt_arc_timer / 0.36, 0.0, 1.0)
+		var ang: float = _hurt_arc_dir.angle()
+		draw_arc(Vector2(0, -10), 15.0 + (1.0 - ha) * 4.0, ang - 0.55, ang + 0.55, 12, Color(1.0, 0.22, 0.28, 0.90 * ha), 2.2)
+		var tip: Vector2 = Vector2(0, -10) + _hurt_arc_dir * (19.0 + (1.0 - ha) * 4.0)
+		var orth: Vector2 = _hurt_arc_dir.orthogonal()
+		var tri: PackedVector2Array = PackedVector2Array([
+			tip,
+			tip - _hurt_arc_dir * 4.0 + orth * 2.8,
+			tip - _hurt_arc_dir * 4.0 - orth * 2.8,
+		])
+		draw_colored_polygon(tri, Color(1.0, 0.32, 0.36, 0.92 * ha))
 	if _orb_exit_t >= 0.0 and _orb_sheet != null:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var ef: int = clampi(int(floor(_orb_exit_t / 0.06)), 0, 3)
