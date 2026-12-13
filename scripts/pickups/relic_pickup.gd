@@ -24,7 +24,7 @@ var _player: Player = null
 
 
 ## Kırılan sandık/vazodan henüz bulunmamış 3 yadigârdan birini şansa bağlı düşürür.
-static func try_spawn_from_breakable(parent: Node, origin: Vector2, drop_chance: float = 0.10) -> RelicPickup:
+static func try_spawn_from_breakable(parent: Node, origin: Vector2, drop_chance: float = 0.25) -> RelicPickup:
 	if parent == null or randf() > drop_chance:
 		return null
 	var tree: SceneTree = parent.get_tree()
