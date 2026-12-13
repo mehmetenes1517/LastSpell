@@ -5,6 +5,7 @@ extends Control
 ## yozlaşma 0'a indiğinde Büyücü formunda tamamen gizlenir.
 
 const ICON_CORRUPTION: Texture2D = preload("res://Assets/HUD/icon_corruption_16x16.png")
+const ICON_RELIC_WARD: Texture2D = preload("res://Assets/Pickups/relic_ward_16x16.png")
 const FONT_MAIN: Font = preload("res://Assets/Font/Evil Empire.otf")
 
 const COL_OUTLINE: Color = Color(0.03, 0.015, 0.05, 0.98)
@@ -25,14 +26,31 @@ var _active: bool = false
 var _vis: float = 0.0
 var _enter_flash: float = 0.0
 var _t: float = 0.0
+var has_corruption_relic: bool = false
+var _relic_flash: float = 0.0
+var _relic_peek_timer: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	clip_contents = false
 	custom_minimum_size = Vector2(168, 28)
 	visible = false
 	modulate.a = 0.0
+
+
+func set_corruption_relic(active: bool, animate: bool = true) -> void:
+	if active and not has_corruption_relic and animate:
+		_relic_flash = 1.0
+		_relic_peek_timer = 3.5
+		visible = true
+	has_corruption_relic = active
+	queue_redraw()
+
+
+func is_peeking() -> bool:
+	return _relic_peek_timer > 0.0
 
 
 func set_warrior_active(active: bool, instant: bool = false) -> void:
@@ -64,14 +82,18 @@ func set_time_state(p_remaining_ratio: float, p_seconds_left: float, p_overdrive
 
 
 func _process(delta: float) -> void:
-	if not _active and _vis <= 0.001:
+	if _relic_peek_timer > 0.0:
+		_relic_peek_timer = maxf(_relic_peek_timer - delta, 0.0)
+	if _relic_flash > 0.0:
+		_relic_flash = maxf(_relic_flash - delta * 2.5, 0.0)
+	if not _active and _relic_peek_timer <= 0.0 and _vis <= 0.001:
 		if visible:
 			visible = false
 			modulate.a = 0.0
 		return
 
 	_t += delta
-	if _active:
+	if _active or _relic_peek_timer > 0.0:
 		_vis = minf(_vis + delta * 7.5, 1.0)
 	else:
 		_vis = maxf(_vis - delta * 7.0, 0.0)
@@ -227,6 +249,16 @@ func _draw() -> void:
 	elif critical or is_locked:
 		icon_tint = Color(1.3, 0.55 + 0.25 * pulse, 0.82, 1.0)
 	draw_texture_rect(ICON_CORRUPTION, Rect2(base + Vector2(2.0, 11.0), Vector2(14.0, 14.0)), false, icon_tint)
+
+	if has_corruption_relic:
+		var sr: Rect2 = Rect2((base + Vector2(167.0, 12.0)).floor(), Vector2(12.0, 12.0))
+		draw_rect(Rect2(sr.position + Vector2(1, 1), sr.size), Color(0.0, 0.0, 0.0, 0.45))
+		draw_rect(sr, Color(0.055, 0.04, 0.095, 0.94))
+		var rim_col: Color = Color(0.76, 0.48, 1.0, 1.0).lerp(Color.WHITE, _relic_flash * 0.7)
+		draw_rect(sr, rim_col, false, 1.0)
+		if _relic_flash > 0.02:
+			draw_rect(Rect2(sr.position + Vector2(1, 1), sr.size - Vector2(2, 2)), Color(0.76, 0.48, 1.0, _relic_flash * 0.45))
+		draw_texture_rect(ICON_RELIC_WARD, Rect2(sr.position + Vector2(1.0, 1.0), Vector2(10.0, 10.0)), false, Color.WHITE)
 
 
 func _draw_outlined_text(txt: String, pos: Vector2, sz: int, col: Color) -> void:

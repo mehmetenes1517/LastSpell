@@ -233,7 +233,7 @@ func _process(delta: float) -> void:
 
 	if warrior_timer_bar != null:
 		var is_decreasing: bool = (not is_war) and player.darkness > 0.2
-		var show_bar: bool = (is_war or is_decreasing) and not in_dialogue
+		var show_bar: bool = (is_war or is_decreasing or warrior_timer_bar.is_peeking()) and not in_dialogue
 		warrior_timer_bar.set_warrior_active(show_bar)
 		if show_bar:
 			var secs: float = player.get_warrior_time_left() if is_war else (d_ratio * player.darkness_recover_time)
@@ -252,6 +252,7 @@ func bind_player(p: Player) -> void:
 	player.darkness_lock_changed.connect(_on_darkness_lock_changed)
 	player.warrior_summon_blocked.connect(_on_warrior_summon_blocked)
 	player.soul_orb_blocked.connect(func(_reason: String) -> void: _orb_reject_flash = 1.0)
+	player.relic_buffs_changed.connect(_on_relic_buffs_changed)
 	player.interacted.connect(_on_player_interacted)
 
 	if grimoire_ui != null:
@@ -273,7 +274,9 @@ func bind_player(p: Player) -> void:
 		status_panel.set_drops(player.hollow_shards, player.hollow_souls, player.core_charges, false)
 		status_panel.set_form(player.form == Player.Form.WARRIOR, false)
 		status_panel.set_combat_state(player.has_enemies_nearby(), true)
+		status_panel.set_relic_buffs(player.relic_health, player.relic_stamina, false)
 	if warrior_timer_bar != null:
+		warrior_timer_bar.set_corruption_relic(player.relic_corruption, false)
 		var is_war: bool = player.form == Player.Form.WARRIOR
 		var is_decreasing: bool = (not is_war) and player.darkness > 0.2
 		var d_ratio: float = clampf(player.darkness / maxf(player.darkness_max, 1.0), 0.0, 1.0)
@@ -530,6 +533,13 @@ func _on_stamina_changed(value: float, max_value: float) -> void:
 func _on_health_changed(value: int, max_value: int) -> void:
 	if status_panel != null:
 		status_panel.set_health(value, max_value, true)
+
+
+func _on_relic_buffs_changed(has_hp: bool, has_sta: bool, has_corr: bool) -> void:
+	if status_panel != null:
+		status_panel.set_relic_buffs(has_hp, has_sta, true)
+	if warrior_timer_bar != null:
+		warrior_timer_bar.set_corruption_relic(has_corr, true)
 
 
 func _on_darkness_changed(value: float, max_value: float) -> void:

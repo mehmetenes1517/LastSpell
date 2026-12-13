@@ -13,6 +13,8 @@ const ICON_GOLD: Texture2D = preload("res://Assets/HUD/icon_gold_16x16.png")
 const SHARD_SHEET: Texture2D = preload("res://Assets/Pickups/hollow_shard_sheet_64x16.png")
 const SOUL_SHEET: Texture2D = preload("res://Assets/Pickups/hollow_soul_sheet_64x16.png")
 const CORE_SHEET: Texture2D = preload("res://Assets/Pickups/unsevered_core_sheet_96x24.png")
+const ICON_RELIC_HP: Texture2D = preload("res://Assets/Pickups/relic_vitality_16x16.png")
+const ICON_RELIC_STA: Texture2D = preload("res://Assets/Pickups/relic_vigor_16x16.png")
 const FONT_MAIN: Font = preload("res://Assets/Font/Evil Empire.otf")
 
 const COL_OUTLINE: Color = Color(0.03, 0.03, 0.05, 0.96)
@@ -56,6 +58,12 @@ var _hurt_flash: float = 0.0
 var _form_flash: float = 0.0
 var _reject_flash: float = 0.0
 var _soul_flash: float = 0.0
+
+var has_health_relic: bool = false
+var has_stamina_relic: bool = false
+var _hp_relic_flash: float = 0.0
+var _sta_relic_flash: float = 0.0
+var _sta_peek_timer: float = 0.0
 
 ## Aşağı doğru sıralanan envanter ekleme bildirimleri:
 ## { "kind": String, "amount": int, "total": int, "timer": float, "enter": float, "flash": float }
@@ -117,9 +125,20 @@ func set_stamina(val: float, max_val: float, animate: bool = true) -> void:
 func set_combat_state(in_combat: bool, instant: bool = false) -> void:
 	_in_combat = in_combat
 	if instant:
-		_stamina_vis = 1.0 if _in_combat else 0.0
+		_stamina_vis = 1.0 if (_in_combat or _sta_peek_timer > 0.0) else 0.0
 		_soul_badge_vis = 0.0 if _in_combat else 1.0
 		queue_redraw()
+
+
+func set_relic_buffs(p_health: bool, p_stamina: bool, animate: bool = true) -> void:
+	if p_health and not has_health_relic and animate:
+		_hp_relic_flash = 1.0
+	if p_stamina and not has_stamina_relic and animate:
+		_sta_relic_flash = 1.0
+		_sta_peek_timer = 3.5
+	has_health_relic = p_health
+	has_stamina_relic = p_stamina
+	queue_redraw()
 
 
 func set_gold(val: int, animate_gain: bool = true) -> void:
@@ -213,10 +232,14 @@ func _process(delta: float) -> void:
 	_t += delta
 	var dirty: bool = false
 
-	# Stamina yalnızca savaşta, Soul sayacı yalnızca savaş dışında 7/24 görünür
-	var target_sta: float = 1.0 if _in_combat else 0.0
+	# Stamina yalnızca savaşta (veya Stamina yadigârı yeni alındığında kısa süre) görünür
+	if _sta_peek_timer > 0.0:
+		_sta_peek_timer = maxf(_sta_peek_timer - delta, 0.0)
+		dirty = true
+	var show_sta: bool = _in_combat or _sta_peek_timer > 0.0
+	var target_sta: float = 1.0 if show_sta else 0.0
 	if absf(_stamina_vis - target_sta) > 0.001:
-		var spd_s: float = 7.5 if _in_combat else 5.5
+		var spd_s: float = 7.5 if show_sta else 5.5
 		_stamina_vis = move_toward(_stamina_vis, target_sta, delta * spd_s)
 		dirty = true
 
@@ -254,6 +277,12 @@ func _process(delta: float) -> void:
 		dirty = true
 	if _soul_flash > 0.0:
 		_soul_flash = maxf(_soul_flash - delta * 3.5, 0.0)
+		dirty = true
+	if _hp_relic_flash > 0.0:
+		_hp_relic_flash = maxf(_hp_relic_flash - delta * 2.5, 0.0)
+		dirty = true
+	if _sta_relic_flash > 0.0:
+		_sta_relic_flash = maxf(_sta_relic_flash - delta * 2.5, 0.0)
 		dirty = true
 
 	if not _toasts.is_empty():
@@ -390,6 +419,12 @@ func _draw() -> void:
 
 		_draw_bar_rim(sta_outer, Color(0.38, 0.42, 0.52, 0.88 * sa), Color(0.15, 0.17, 0.22, 0.95 * sa))
 
+		if has_stamina_relic:
+			_draw_relic_socket(Vector2(panel_w + 3.0, 18.0 + sta_slide), 10.0, ICON_RELIC_STA, Color(1.0, 0.84, 0.34, sa), _sta_relic_flash, sa)
+
+	if has_health_relic:
+		_draw_relic_socket(Vector2(panel_w + 3.0, 4.0) + shake, 12.0, ICON_RELIC_HP, Color(0.96, 0.28, 0.34, 1.0), _hp_relic_flash, 1.0)
+
 	# --- 4. SAVAŞ DIŞI 7/24 SOUL SAYACI (yalnızca savaş dışındayken sürekli görünür) ---
 	var ty: float = panel_h + 3.0
 	if ease_soul > 0.02:
@@ -472,6 +507,18 @@ func _draw() -> void:
 			_draw_outlined_text(tot_txt, Vector2(17.0 + dw + 4.0, row_y + 9.5), 7, sub_col)
 
 		ty += 15.0
+
+
+func _draw_relic_socket(pos: Vector2, box_sz: float, tex: Texture2D, accent: Color, flash: float, alpha: float) -> void:
+	var r: Rect2 = Rect2(pos.floor(), Vector2(box_sz, box_sz))
+	draw_rect(Rect2(r.position + Vector2(1, 1), r.size), Color(0.0, 0.0, 0.0, 0.45 * alpha))
+	draw_rect(r, Color(0.055, 0.06, 0.09, 0.92 * alpha))
+	var rim: Color = accent.lerp(Color(1.0, 1.0, 1.0, alpha), flash * 0.7)
+	draw_rect(r, rim, false, 1.0)
+	if flash > 0.02:
+		draw_rect(Rect2(r.position + Vector2(1, 1), r.size - Vector2(2, 2)), Color(accent.r, accent.g, accent.b, flash * 0.45 * alpha))
+	var ic_sz: float = box_sz - 2.0
+	draw_texture_rect(tex, Rect2(r.position + Vector2(1.0, 1.0), Vector2(ic_sz, ic_sz)), false, Color(1.0, 1.0, 1.0, alpha))
 
 
 func _draw_bevel_frame(rect: Rect2, outer: Color, hi: Color, lo: Color) -> void:

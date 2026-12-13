@@ -24,6 +24,7 @@ signal darkness_lock_changed(locked: bool)
 signal warrior_summon_blocked()
 signal soul_orb_changed(active: bool)
 signal soul_orb_blocked(reason: String)
+signal relic_buffs_changed(has_health: bool, has_stamina: bool, has_corruption: bool)
 
 @export_group("Can")
 @export var max_health: int = 6
@@ -764,8 +765,6 @@ func _process_input(delta: float) -> void:
 			use_combo_finisher()
 	if Input.is_action_just_pressed("interact") and not _is_dialogue_blocking_interact():
 		interact()
-	if Input.is_action_just_pressed("respawn"):
-		respawn()
 
 
 ## Karanlık barı = savaşçının süresi. Savaşçı dışarıdayken dolar, büyücüyken boşalır.
@@ -936,6 +935,59 @@ func _refill_stamina() -> void:
 
 func get_stamina() -> float:
 	return _stamina[form]
+
+
+var relic_health: bool = false
+var relic_stamina: bool = false
+var relic_corruption: bool = false
+
+
+func has_relic(kind: int) -> bool:
+	match kind:
+		0:
+			return relic_health
+		1:
+			return relic_stamina
+		2:
+			return relic_corruption
+	return false
+
+
+func apply_relic_buff(kind: int) -> bool:
+	match kind:
+		0: # RelicPickup.Kind.HEALTH -> +2 Max HP & heal +2
+			if relic_health:
+				return false
+			relic_health = true
+			max_health += 2
+			health = mini(health + 2, max_health)
+			health_changed.emit(health, max_health)
+			relic_buffs_changed.emit(relic_health, relic_stamina, relic_corruption)
+			return true
+		1: # RelicPickup.Kind.STAMINA -> +30% Max Stamina & +35% Regen
+			if relic_stamina:
+				return false
+			relic_stamina = true
+			mage_stamina_max = roundf(mage_stamina_max * 1.30)
+			warrior_stamina_max = roundf(warrior_stamina_max * 1.30)
+			mage_regen *= 1.35
+			warrior_regen *= 1.35
+			for f: Form in [Form.WIZARD, Form.WARRIOR]:
+				_stamina[f] = _stamina_max_for(f)
+				_exhausted[f] = false
+			_emit_stamina(true)
+			relic_buffs_changed.emit(relic_health, relic_stamina, relic_corruption)
+			return true
+		2: # RelicPickup.Kind.CORRUPTION -> +2.5s Overn time & 25% faster purge
+			if relic_corruption:
+				return false
+			relic_corruption = true
+			warrior_time_limit += 2.5
+			darkness_recover_time = maxf(darkness_recover_time * 0.75, 2.5)
+			drain_darkness(35.0)
+			relic_buffs_changed.emit(relic_health, relic_stamina, relic_corruption)
+			return true
+	return false
 
 
 func _emit_stamina(force: bool = false) -> void:

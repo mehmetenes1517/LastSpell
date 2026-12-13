@@ -259,14 +259,6 @@ func _play_arrival() -> void:
 
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("regenerate_dungeon"):
-		if player.hollow_skills != null:
-			player.hollow_skills.reset_progression()
-		var regen_lvl: int = MAX_LEVELS if GameConfig.dungeon_mode == GameConfig.DungeonMode.BOSS_DEBUG else 1
-		generate(0, regen_lvl)
-		player.reset_inventory()
-		_play_arrival()
-		return
 	var cell: Vector2i = world_to_cell(player.global_position)
 	if cell != _current_cell:
 		_current_cell = cell
@@ -324,6 +316,8 @@ func generate(p_seed: int, p_level: int = 1) -> void:
 		player.add_boss_core("debug_warden_2", "Warden Core")
 		if player.hollow_souls < 3:
 			player.add_hollow_souls(3 - player.hollow_souls)
+		if not player.relic_health and not player.relic_stamina and not player.relic_corruption:
+			player.apply_relic_buff(randi() % 3)
 	_play_level_music(level)
 	generated.emit(layout)
 	level_started.emit(level)

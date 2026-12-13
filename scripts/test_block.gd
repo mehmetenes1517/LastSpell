@@ -144,6 +144,7 @@ func take_skill_damage(_amount: int, _knockback: Vector2, _source: String = "ski
 func _break_container() -> void:
 	_drop_gold()
 	if get_parent() != null:
+		RelicPickup.try_spawn_from_breakable(get_parent(), global_position + Vector2(0, -6))
 		HitSparks.spawn(get_parent(), global_position + Vector2(0, -8), Color(0.85, 0.78, 0.55), 6)
 	queue_free()
 
