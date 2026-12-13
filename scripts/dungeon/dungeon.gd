@@ -50,6 +50,9 @@ const WALL_VARS_TEX: Texture2D = preload("res://Assets/Tiles/dungeon_wall_variat
 const BANNERS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_banners_sheet_96x32.png")
 const SCONCES_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_broken_sconces_48x16.png")
 const DECALS_TEX: Texture2D = preload("res://Assets/Tiles/decors/dungeon_decals_sheet_96x32.png")
+const SFX_GATE_SLAM_CLANG: AudioStream = preload("res://Assets/SFX/SwordSounds/Sword Blocked 1.wav")
+const SFX_GATE_SLAM_THUD: AudioStream = preload("res://Assets/Animations/SUP_Hit_HollowThud.wav")
+const SFX_GATE_OPEN: AudioStream = preload("res://Assets/SFX/SwordSounds/Sword Blocked 2.wav")
 
 ## Meşale sprite'ındaki gömülü donuk haleden sadece net alev/meşale gövdesini bırakır;
 ## gerçek ışık parıltısı en dış katmanda (z_index = 30, additive glow) çizilir.
@@ -532,23 +535,27 @@ func _lock_room(r: DungeonLayout.Room) -> void:
 	var cam: GameCamera = GameCamera.get_current(player)
 	if cam != null:
 		cam.add_trauma(0.22)
+	if not _lock_gates.is_empty():
+		var sfx_pos: Vector2 = player.global_position if player != null else _lock_gates[0].global_position
+		Sfx.play_at(self, sfx_pos, SFX_GATE_SLAM_CLANG, -1.5, 0.04, 0.58)
+		Sfx.play_at(self, sfx_pos, SFX_GATE_SLAM_THUD, -2.5, 0.04, 0.72)
 
 
-func _create_door_gate(r: DungeonLayout.Room, nb: Vector2i, boss_room: bool) -> RoomLockGate:
+func _create_door_gate(r: DungeonLayout.Room, nb: Vector2i, boss_room: bool, magic_barrier: bool = false) -> RoomLockGate:
 	var center: Vector2i = _room_center(r)
 	var dir: Vector2i = nb - r.grid_pos
 	var gate: RoomLockGate = RoomLockGate.new()
 	if dir == Vector2i.UP:
-		gate.configure(Vector2(3 * TILE, TILE), boss_room)
+		gate.configure(Vector2(3 * TILE, TILE), boss_room, magic_barrier)
 		gate.position = Vector2(center.x * TILE + TILE * 0.5, (r.rect.position.y - 1) * TILE + TILE * 0.5)
 	elif dir == Vector2i.DOWN:
-		gate.configure(Vector2(3 * TILE, TILE), boss_room)
+		gate.configure(Vector2(3 * TILE, TILE), boss_room, magic_barrier)
 		gate.position = Vector2(center.x * TILE + TILE * 0.5, r.rect.end.y * TILE + TILE * 0.5)
 	elif dir == Vector2i.LEFT:
-		gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+		gate.configure(Vector2(TILE, 3 * TILE), boss_room, magic_barrier)
 		gate.position = Vector2((r.rect.position.x - 1) * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
 	elif dir == Vector2i.RIGHT:
-		gate.configure(Vector2(TILE, 3 * TILE), boss_room)
+		gate.configure(Vector2(TILE, 3 * TILE), boss_room, magic_barrier)
 		gate.position = Vector2(r.rect.end.x * TILE + TILE * 0.5, center.y * TILE + TILE * 0.5)
 	else:
 		gate.queue_free()
@@ -565,6 +572,8 @@ func _unlock_current_room(play_fx: bool) -> void:
 			g.unlock_and_free(play_fx)
 	_lock_gates.clear()
 	if play_fx:
+		if player != null:
+			Sfx.play_at(self, player.global_position, SFX_GATE_OPEN, -4.0, 0.05, 0.92)
 		var cam: GameCamera = GameCamera.get_current(player)
 		if cam != null:
 			cam.add_trauma(0.18)
@@ -1060,9 +1069,9 @@ func _build_boss_room(r: DungeonLayout.Room, c: Vector2) -> void:
 		_build_ardor_arena(c)
 	else:
 		_build_unsevered_arena(c)
-	# Boss'un ardındaki Tüccar odası kapısını boss yenilene kadar mühürle
+	# Boss'un ardındaki Tüccar odası kapısını boss yenilene kadar büyülü bariyerle mühürle
 	if layout.has_merchant and r.is_connected_to(layout.merchant_pos):
-		_boss_merchant_gate = _create_door_gate(r, layout.merchant_pos, true)
+		_boss_merchant_gate = _create_door_gate(r, layout.merchant_pos, true, true)
 	var boss: Enemy = boss_scene.instantiate() as Enemy
 	boss.position = c + Vector2(0, 6)
 	content.add_child(boss)
