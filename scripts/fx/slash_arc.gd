@@ -23,7 +23,10 @@ static func spawn(parent: Node, origin: Vector2, aim_dir: Vector2, p_flip: float
 	s.scale = Vector2(0.88, 0.88 * p_flip)
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.z_index = 25
+	s.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	parent.add_child(s)
+	s.global_position = origin
+	s.reset_physics_interpolation()
 
 
 func _process(delta: float) -> void:

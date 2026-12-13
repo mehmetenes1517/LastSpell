@@ -449,32 +449,13 @@ func _spawn_hit_feedback(amount: int, source: String, is_mirrored: bool) -> void
 	var parent: Node = get_parent()
 	if parent == null:
 		return
-	# Hasar çeşitliliği okunabilirliği: 1 (küçük çip) -> 2 (normal mavi) -> 3 (parlak camgöbeği) -> 4+ (büyük altın-camgöbeği!)
-	var col: Color = Color(0.45, 0.68, 0.92) if amount <= 1 else Color(0.28, 0.78, 1.0)
 	var spark_col: Color = Color(0.42, 0.8, 1.0)
-	var txt: String = str(amount)
-	var fsize: int = 9 if amount <= 1 else 11
 	if amount >= 4:
-		col = Color(1.0, 0.94, 0.52)
 		spark_col = Color(1.0, 0.95, 0.65)
-		txt = "%d!!" % amount
-		fsize = 14
 	elif is_mirrored or source == "tether_mirror" or source == "razor_chain":
-		col = Color(0.55, 0.98, 1.0)
 		spark_col = Color(0.5, 0.98, 1.0)
-		if amount >= 3:
-			txt = "%d!" % amount
-			fsize = 13
 	elif source == "blade_bound" or source == "reaper_whirl":
-		col = Color(0.25, 0.92, 1.0)
 		spark_col = Color(0.35, 0.9, 1.0)
-		txt = "%d!" % amount
-		fsize = 13
-	elif amount >= 3:
-		col = Color(0.45, 0.95, 1.0)
-		txt = "%d!" % amount
-		fsize = 12
-	DamageNumber.spawn(parent, get_tether_anchor_pos(), txt, col, fsize)
 	HitSparks.spawn(parent, get_tether_anchor_pos(), spark_col, 9 if amount >= 3 else (6 if amount == 2 else 3))
 
 

@@ -502,8 +502,10 @@ class _MistLob extends Node2D:
 		cloud.radius = 30.0
 		cloud.lifetime = 3.8
 		cloud.target = target
+		cloud.position = end_pos
 		world_parent.add_child(cloud)
 		cloud.global_position = end_pos
+		cloud.reset_physics_interpolation()
 		if owner_boss != null and is_instance_valid(owner_boss):
 			owner_boss._spawned_fx.append(cloud)
 

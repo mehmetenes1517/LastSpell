@@ -61,7 +61,7 @@ func _physics_process(delta: float) -> void:
 			_tick_timer -= delta
 			if _tick_timer <= 0.0:
 				var hp_before: int = target.health
-				target.take_damage(damage_per_second, global_position, false, "MIST")
+				target.take_damage(damage_per_second, global_position, false)
 				if target.health < hp_before:
 					_tick_timer = tick_interval
 					_hit_pulse = 1.0

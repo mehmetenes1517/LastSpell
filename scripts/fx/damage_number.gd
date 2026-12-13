@@ -27,10 +27,16 @@ static func spawn(
 	dn.color = p_color
 	dn.end_color = p_color if p_end_color.r < 0.0 else p_end_color
 	dn.font_size = p_size
-	dn._vel = Vector2(randf_range(-18.0, 18.0), -48.0)
+	var is_word_tag: bool = p_text.length() > 3
+	dn._lifetime = 0.95 if is_word_tag else 0.72
+	dn._vel = Vector2(randf_range(-10.0, 10.0), -44.0) if is_word_tag else Vector2(randf_range(-18.0, 18.0), -48.0)
 	dn.z_index = 60
+	dn.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var spawn_pos: Vector2 = world_pos + Vector2(randf_range(-5.0, 5.0), -14.0)
+	dn.position = spawn_pos
 	parent.add_child(dn)
-	dn.global_position = world_pos + Vector2(randf_range(-5.0, 5.0), -14.0)
+	dn.global_position = spawn_pos
+	dn.reset_physics_interpolation()
 
 
 func _process(delta: float) -> void:
@@ -53,8 +59,8 @@ func _draw() -> void:
 	var cur: Color = color.lerp(end_color, progress)
 	var outline_c: Color = Color(0.04, 0.03, 0.07, a * 0.95)
 	var main_c: Color = Color(cur.r, cur.g, cur.b, a)
-	var base: Vector2 = Vector2(-16, 0)
-	var w: float = 32.0
+	var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var base: Vector2 = Vector2(-roundf(tw * 0.5), 0.0)
 	for off: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-		draw_string(font, base + off, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, outline_c)
-	draw_string(font, base, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, main_c)
+		draw_string(font, base + off, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline_c)
+	draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, main_c)

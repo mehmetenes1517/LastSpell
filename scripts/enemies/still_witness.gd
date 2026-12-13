@@ -109,7 +109,6 @@ func _filter_damage(amount: int, source: String, hit_dir: Vector2, attacker: Nod
 		from = (attacker as Node2D).global_position
 	if _is_in_front(from):
 		_shield_flash = 0.25
-		DamageNumber.spawn(get_parent(), global_position, "0", Color(0.65, 0.72, 0.8))
 		HitSparks.spawn(get_parent(), get_tether_anchor_pos(), Color(0.85, 0.92, 1.0), 5)
 		if source == "melee" and attacker is Player:
 			(attacker as Player).bounce_back((from - global_position))

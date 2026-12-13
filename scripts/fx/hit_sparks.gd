@@ -23,7 +23,10 @@ static func spawn(parent: Node, world_pos: Vector2, p_color: Color, count: int =
 			"vel": Vector2.from_angle(ang) * spd,
 			"sz": randf_range(1.2, 2.6)
 		})
+	hs.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	parent.add_child(hs)
+	hs.global_position = world_pos
+	hs.reset_physics_interpolation()
 
 
 func _process(delta: float) -> void:

@@ -477,8 +477,7 @@ func _physics_process(delta: float) -> void:
 
 ## Düşmanlar çağırır. from_pos: vuranın konumu (geri savrulma yönü için).
 ## knockback=false: savrulma yok (ör. sis bulutu, donmuş bedene sarılma)
-## hit_tag: opsiyonel kısa kaynak etiketi (ör. "MIST", "BODY") — oyuncunun hasar kaynağını anında görmesi için.
-func take_damage(amount: int, from_pos: Vector2, knockback: bool = true, hit_tag: String = "") -> void:
+func take_damage(amount: int, from_pos: Vector2, knockback: bool = true) -> void:
 	# Dash, şiddetli Yank-Back veya İhanet atılışı sırasında dokunulmazsın
 	if is_dead or _invuln_timer > 0.0 or _dash_timer > 0.0 or _yanking_back or _betrayal_active:
 		return
@@ -510,8 +509,7 @@ func take_damage(amount: int, from_pos: Vector2, knockback: bool = true, hit_tag
 	if body_hit and _frozen_mage != null and is_instance_valid(_frozen_mage):
 		_frozen_mage.trigger_hurt_flash()
 	if get_parent() != null:
-		var dmg_txt: String = "-%d %s" % [amount, hit_tag] if hit_tag != "" else ("-%d BODY" % amount if body_hit else "-%d" % amount)
-		DamageNumber.spawn(get_parent(), hit_origin + Vector2(0, -14), dmg_txt, Color(1.0, 0.22, 0.26), 11, Color(1.0, 1.0, 1.0))
+		DamageNumber.spawn(get_parent(), hit_origin + Vector2(0, -14), "-%d" % amount, Color(1.0, 0.22, 0.26), 11, Color(1.0, 1.0, 1.0))
 		HitSparks.spawn(get_parent(), hit_origin + Vector2(0, -10), Color(1.0, 0.28, 0.32), 7)
 	var cam: GameCamera = GameCamera.get_current(self)
 	if cam != null:
@@ -1472,7 +1470,7 @@ func _do_melee() -> void:
 				impact = maxi(impact, 1)
 			else:
 				var n: Node = body as Node
-				var real_target: bool = n.is_queued_for_deletion() or body is BossPlaceholder or n.is_in_group("enemy")
+				var real_target: bool = n.is_queued_for_deletion() or n.is_in_group("enemy")
 				impact = maxi(impact, 2 if real_target else 1)
 		else:
 			impact = maxi(impact, 1)

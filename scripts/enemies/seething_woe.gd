@@ -69,7 +69,7 @@ func _burst() -> void:
 	_exploded = true
 	Sfx.play_at(self, global_position, SFX_BURST, -1.0, 0.05, 0.88)
 	if target_ok() and global_position.distance_to(_target.global_position) < burst_radius:
-		_target.take_damage(burst_damage, global_position, true, "BURST")
+		_target.take_damage(burst_damage, global_position, true)
 	var cloud: MistCloud = MistCloud.new()
 	cloud.radius = burst_radius
 	cloud.lifetime = cloud_time

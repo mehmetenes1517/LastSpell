@@ -5,18 +5,84 @@ extends Control
 
 var player: Player
 var _t: float = 0.0
+var _window_focused: bool = true
+var _mouse_inside: bool = true
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window_focused = DisplayServer.window_is_focused()
+	_sync_cursor_visibility()
+
+
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			_window_focused = true
+			_sync_cursor_visibility()
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			_window_focused = false
+			_sync_cursor_visibility()
+		NOTIFICATION_WM_MOUSE_ENTER:
+			_mouse_inside = true
+			_sync_cursor_visibility()
+		NOTIFICATION_WM_MOUSE_EXIT:
+			_mouse_inside = false
+			_sync_cursor_visibility()
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	visible = not get_tree().paused and player != null and is_instance_valid(player) and not player.is_dead and not player.peaceful_zone
+	_sync_cursor_visibility()
 	if visible:
 		queue_redraw()
+
+
+func _has_ui_overlay_open() -> bool:
+	var hud: HUD = get_parent() as HUD
+	if hud == null:
+		return false
+	if hud.pause_menu_ui != null and hud.pause_menu_ui.is_open:
+		return true
+	if hud.grimoire_ui != null and hud.grimoire_ui.is_open:
+		return true
+	if hud.merchant_ui != null and hud.merchant_ui.is_open:
+		return true
+	if hud.dialogue_ui != null and hud.dialogue_ui.is_open:
+		return true
+	return false
+
+
+func _is_hovering_button() -> bool:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return false
+	var hovered: Control = vp.gui_get_hovered_control()
+	return hovered is BaseButton
+
+
+func _sync_cursor_visibility() -> void:
+	var tree: SceneTree = get_tree()
+	var active_gameplay: bool = (
+		tree != null
+		and not tree.paused
+		and player != null
+		and is_instance_valid(player)
+		and not player.is_dead
+		and not player.peaceful_zone
+		and not _has_ui_overlay_open()
+	)
+	var show_reticle: bool = active_gameplay and _window_focused and _mouse_inside and not _is_hovering_button()
+	visible = show_reticle
+	var want_mode: Input.MouseMode = Input.MOUSE_MODE_HIDDEN if show_reticle else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want_mode:
+		Input.mouse_mode = want_mode
 
 
 func _draw() -> void:
